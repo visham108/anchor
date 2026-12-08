@@ -1,8 +1,11 @@
 import type { Day, MorningProgram, ProgramSection } from '../types'
-import { EMPTY_PROGRAM } from '../types'
+import { DEFAULT_CONFIG, EMPTY_PROGRAM } from '../types'
 import { blankDay } from '../day'
 import { isDayKey, isTime } from '../date'
 import { parseCsvRows } from './csv'
+
+/** The rate the app itself uses to link rounds and the japa time box. */
+const MINUTES_PER_ROUND = DEFAULT_CONFIG.minutesPerRound
 
 /**
  * Reads the Sādhana tracker's CSV export.
@@ -102,12 +105,20 @@ export function importSadhanaCsv(text: string): SadhanaImportResult {
     if (read != null && read > 0) log.read = Math.round(read) * 60
     if (seva != null && seva > 0) log.seva = Math.round(seva) * 60
 
+    // Japa is a time box here as well as a round count, and the old app
+    // recorded only the rounds. The two exports agree to the minute on every
+    // day they share, so the box's minutes are derived at the same rate the
+    // app itself uses when you type a round count. Without this the whole
+    // imported history would read as a japa box never filled.
+    const rounds = num(r.japa_rounds)
+    if (rounds != null && rounds > 0) log.japa = Math.round(rounds * MINUTES_PER_ROUND) * 60
+
     const day: Day = {
       ...blankDay(date),
       log,
       wakeAt: time(r.wake_time),
       sleepAt: time(r.sleep_time),
-      japaRounds: num(r.japa_rounds),
+      japaRounds: rounds,
       morningProgram: program,
       blooped: bool(r.blooped),
       legacyScores: Object.keys(legacy).length ? legacy : null,

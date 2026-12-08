@@ -148,6 +148,13 @@ export function planMerge(existing: Record<string, Day>, incoming: Day[]): Merge
   return { added, updated, unchanged, conflicts }
 }
 
+/** Writes an approved plan over what is already held. */
+export function applyPlan(existing: Record<string, Day>, plan: MergePlan): Record<string, Day> {
+  const out = { ...existing }
+  for (const day of [...plan.added, ...plan.updated]) out[day.date] = day
+  return out
+}
+
 /** Summary line for the preview. */
 export function describePlan(plan: MergePlan): string {
   const bits = [

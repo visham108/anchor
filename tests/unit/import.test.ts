@@ -62,6 +62,42 @@ describe('Timebox JSON import', () => {
   })
 })
 
+describe('Sādhana CSV import', () => {
+  const sadhana = importSadhanaCsv(fixture('sadhana-2026.csv'))
+
+  it('reads every row of the real export', () => {
+    expect(sadhana.days).toHaveLength(341)
+    expect(sadhana.skipped).toEqual([])
+  })
+
+  it('derives the japa box from the rounds, at the app’s own rate', () => {
+    const day = sadhana.days.find((d) => d.date === '2026-01-01')!
+    expect(day.japaRounds).toBe(18)
+    expect(Math.round(day.log.japa / 60)).toBe(135)
+  })
+
+  it('agrees with what Timebox logged on the days they share', () => {
+    const timebox = importTimeboxJson(fixture('timebox-export.json'))
+    const byDate = new Map(timebox.days.map((d) => [d.date, d]))
+    let compared = 0
+    for (const mine of sadhana.days) {
+      const theirs = byDate.get(mine.date)
+      if (!theirs || !theirs.log.japa || !mine.log.japa) continue
+      compared++
+      expect(Math.round(mine.log.japa / 60)).toBe(Math.round(theirs.log.japa / 60))
+    }
+    // Nine dates overlap; on 2026-11-29 Timebox logged no japa at all, so
+    // eight are actually comparable — and all eight agree to the minute.
+    expect(compared).toBe(8)
+  })
+
+  it('leaves the japa box alone when no rounds were recorded', () => {
+    const none = importSadhanaCsv('date,japa_rounds\n2026-01-01,0\n')
+    expect(none.days[0].log.japa).toBeUndefined()
+    expect(none.days[0].japaRounds).toBe(0)
+  })
+})
+
 describe('merging the two real exports', () => {
   const sadhana = importSadhanaCsv(fixture('sadhana-2026.csv'))
   const timebox = importTimeboxJson(fixture('timebox-export.json'))

@@ -1,0 +1,132 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Insights reads what the other two screens wrote, so each test puts the
+ * record there first, through the interface, rather than reaching into
+ * storage — which also proves the two screens agree on what a day is.
+ */
+
+/** Well inside a 30-day range, and a fortnight clear of any Ekādaśī. */
+const DAY = '2026-11-12'
+
+async function logMinutes(page: Page, box: string, minutes: number) {
+  await page.goto(`/#/day/${DAY}`)
+  await expect(page.getByRole('heading', { name: 'Anchor', level: 1 })).toBeVisible()
+  await page.getByLabel(`${box} minutes`).fill(String(minutes))
+  await expect(page.getByRole('listitem').filter({ hasText: box })).toContainText(/Minimum met|left/)
+}
+
+async function openInsights(page: Page, lens?: string) {
+  await page.goto('/#/insights')
+  await expect(page.getByRole('heading', { name: 'Insights', level: 1 })).toBeVisible()
+  if (lens) await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: lens, exact: true }).click()
+}
+
+test('an empty record says so rather than drawing empty charts', async ({ page }) => {
+  await openInsights(page)
+  await expect(page.getByText('Nothing recorded yet.')).toBeVisible()
+  await expect(page.locator('.card2')).toHaveCount(0)
+})
+
+test('a note alone is enough of a record to read', async ({ page }) => {
+  await page.goto('/#/journal')
+  await page.getByLabel('Write a new note').fill('The first thing written down. #start')
+  await page.getByRole('button', { name: 'Save note' }).click()
+
+  await openInsights(page, 'Journal')
+  await expect(page.getByText('Nothing recorded yet.')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /1 note over 1 day/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '#start is what you write about most' })).toBeVisible()
+})
+
+test('logged minutes reach the Boxes lens, and its summary agrees with the day', async ({ page }) => {
+  await logMinutes(page, 'Professional study', 120)
+
+  await openInsights(page, 'Boxes')
+  await expect(page.getByRole('heading', { name: /2h 00m given across 1 of \d+ days/ })).toBeVisible()
+  // The box's own row carries the same total.
+  const row = page.locator('.sr', { hasText: 'Professional study' }).first()
+  await expect(row).toContainText('2h 00m')
+})
+
+test('every chart offers the numbers behind it', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page, 'Boxes')
+
+  const figure = page.locator('.card2', { hasText: 'Minutes engaged each day' })
+  await expect(figure.locator('svg')).toBeVisible()
+  await figure.getByRole('button', { name: 'Table' }).click()
+  await expect(figure.getByRole('table')).toBeVisible()
+  await expect(figure.getByRole('columnheader', { name: 'Engaged' })).toBeVisible()
+  await expect(figure.getByRole('cell', { name: '45m' })).toBeVisible()
+
+  // And back, so the toggle is a view and not a one-way door.
+  await figure.getByRole('button', { name: 'Chart' }).click()
+  await expect(figure.getByRole('table')).toHaveCount(0)
+})
+
+test('no axis prints the same label twice', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page, 'Boxes')
+
+  const labels = await page.locator('.card2', { hasText: 'Minutes engaged each day' })
+    // textContent, not innerText: an SVG <text> has no innerText to read.
+    .locator('svg text[text-anchor="end"]').allTextContents()
+  expect(labels.length).toBeGreaterThan(2)
+  expect(new Set(labels).size).toBe(labels.length)
+})
+
+test('a grid cell opens the day it stands for', async ({ page }) => {
+  await logMinutes(page, 'Reading', 30)
+  await openInsights(page, 'Boxes')
+
+  await page.getByRole('button', { name: /^Reading, 12 Nov 2026/ }).click()
+  await expect(page).toHaveURL(new RegExp(`#/day/${DAY}$`))
+  await expect(page.getByLabel('Reading minutes')).toHaveValue('30')
+})
+
+test('the Sādhana lens scores what was entered, and says what it counted', async ({ page }) => {
+  await page.goto(`/#/day/${DAY}`)
+  await page.getByLabel('Japa rounds').fill('16')
+
+  await openInsights(page, 'Sādhana')
+  await expect(page.getByText('An unlogged past day counts as zero, as it always did.')).toBeVisible()
+  // Japa alone, at the target: 100 for that one component, nothing for the
+  // other six, which is 100 ÷ 7 on one day out of the range.
+  const barometer = page.locator('.barometer')
+  await expect(barometer).toContainText('Japa')
+  await expect(barometer.locator('.bigscore')).toContainText('0.')
+})
+
+test('the Together lens names what it is not showing', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page, 'Together')
+
+  await expect(page.getByRole('heading', { name: /comparisons are not shown/ })).toBeVisible()
+  await expect(page.locator('.withheld')).toContainText('no day in range was up by 05:15')
+  await expect(page.locator('.withheld')).toContainText('no day in range carried a note')
+})
+
+test('the range and the lens are still there on the next visit', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page, 'Journal')
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: '90 days' }).click()
+  await expect(page.getByText('What the record shows over the last 90 days.')).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByText('What the record shows over the last 90 days.')).toBeVisible()
+  await expect(
+    page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Journal', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a custom range asks for two dates and uses them', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page)
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'Custom' }).click()
+
+  await page.getByLabel('Range start').fill('2026-11-10')
+  await page.getByLabel('Range end').fill('2026-11-16')
+  await expect(page.getByText('What the record shows over 10–16 November 2026.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /45m given across 1 of 7 days/ })).toBeVisible()
+})

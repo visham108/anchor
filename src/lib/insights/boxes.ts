@@ -1,0 +1,174 @@
+import type { Activity, CategoryKey, Config, Day } from '../types'
+import { weekday, WEEKDAY_NAMES } from '../date'
+import { isTracked, met, mins, prog, target } from '../day'
+import type { Range } from './range'
+import { rangeDays, settledDays } from './range'
+
+/** What one cell of the day grid is saying. */
+export type CellState = 'met' | 'partial' | 'empty' | 'resting' | 'untracked'
+
+export interface Cell {
+  date: string
+  state: CellState
+  /** 0–1, for the height of the fill. */
+  progress: number
+  minutes: number
+  target: number
+  beyond: number
+  isToday: boolean
+}
+
+export interface BoxStat {
+  activity: Activity
+  /** Days the box was asked for at all. */
+  askedDays: number
+  metDays: number
+  totalMinutes: number
+  beyondMinutes: number
+  /** Mean over the days the box was asked for, today excluded. */
+  averageMinutes: number
+  cells: Cell[]
+  currentRun: number
+  longestRun: number
+}
+
+type DayLookup = (date: string) => Day
+
+function cellFor(a: Activity, day: Day, config: Config, tracked: boolean, isToday: boolean): Cell {
+  const t = target(a, day, config)
+  const m = mins(a, day)
+  const base = { date: day.date, minutes: m, target: t, beyond: Math.max(0, m - t), isToday }
+  if (t === 0) return { ...base, state: 'resting', progress: 0 }
+  if (!tracked) return { ...base, state: 'untracked', progress: 0 }
+  if (m <= 0) return { ...base, state: 'empty', progress: 0 }
+  if (met(a, day, config)) return { ...base, state: 'met', progress: 1 }
+  return { ...base, state: 'partial', progress: prog(a, day, config) }
+}
+
+/**
+ * Per-box figures over a range. Runs count consecutive days at the minimum;
+ * a resting day neither breaks a run nor extends it, because the box was not
+ * asked for.
+ */
+export function boxStats(
+  activities: Activity[],
+  dayFor: DayLookup,
+  config: Config,
+  range: Range,
+  today: string,
+): BoxStat[] {
+  const all = rangeDays(range)
+  const settled = new Set(settledDays(range, today))
+
+  return activities
+    .filter((a) => a.enabled)
+    .map((a) => {
+      const cells: Cell[] = []
+      let asked = 0
+      let metDays = 0
+      let total = 0
+      let beyond = 0
+      let run = 0
+      let longest = 0
+      let current = 0
+
+      for (const date of all) {
+        const day = dayFor(date)
+        const tracked = isTracked(day)
+        const cell = cellFor(a, day, config, tracked, date === today)
+        cells.push(cell)
+
+        total += cell.minutes
+        beyond += cell.beyond
+        if (!settled.has(date)) continue
+        if (cell.state === 'resting') continue
+
+        asked++
+        if (cell.state === 'met') {
+          metDays++
+          run++
+          longest = Math.max(longest, run)
+        } else {
+          run = 0
+        }
+      }
+      // The run as it stands at the latest settled day.
+      current = run
+
+      return {
+        activity: a,
+        askedDays: asked,
+        metDays,
+        totalMinutes: total,
+        beyondMinutes: beyond,
+        averageMinutes: asked ? total / asked : 0,
+        cells,
+        currentRun: current,
+        longestRun: longest,
+      }
+    })
+}
+
+/** Where the time went, by category, over the whole range. */
+export function categorySplit(stats: BoxStat[]): Array<{ key: CategoryKey; minutes: number; share: number }> {
+  const totals: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0 }
+  for (const s of stats) totals[s.activity.category] += s.totalMinutes
+  const sum = Object.values(totals).reduce((a, b) => a + b, 0)
+  return (Object.keys(totals) as CategoryKey[]).map((key) => ({
+    key,
+    minutes: totals[key],
+    share: sum ? totals[key] / sum : 0,
+  }))
+}
+
+export interface DayTotal {
+  date: string
+  minutes: number
+  budget: number
+  tracked: boolean
+  isToday: boolean
+}
+
+/** Minutes engaged each day, against that day's own budget. */
+export function engagedPerDay(
+  activities: Activity[],
+  dayFor: DayLookup,
+  config: Config,
+  range: Range,
+  today: string,
+): DayTotal[] {
+  const live = activities.filter((a) => a.enabled)
+  return rangeDays(range).map((date) => {
+    const day = dayFor(date)
+    return {
+      date,
+      minutes: live.reduce((s, a) => s + mins(a, day), 0),
+      budget: live.reduce((s, a) => s + target(a, day, config), 0),
+      tracked: isTracked(day),
+      isToday: date === today,
+    }
+  })
+}
+
+/** Average minutes engaged by day of the week, today excluded. */
+export function byWeekday(totals: DayTotal[]): Array<{ weekday: number; name: string; average: number; days: number }> {
+  const sum = new Array(7).fill(0) as number[]
+  const count = new Array(7).fill(0) as number[]
+  for (const t of totals) {
+    if (t.isToday || !t.tracked) continue
+    const w = weekday(t.date)
+    sum[w] += t.minutes
+    count[w]++
+  }
+  return sum.map((s, w) => ({
+    weekday: w,
+    name: WEEKDAY_NAMES[w],
+    average: count[w] ? s / count[w] : 0,
+    days: count[w],
+  }))
+}
+
+/** Days in the range that carry anything at all, today excluded. */
+export function trackedCount(totals: DayTotal[]): number {
+  return totals.filter((t) => t.tracked && !t.isToday).length
+}
