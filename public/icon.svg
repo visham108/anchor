@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Anchor">
+  <title>Anchor</title>
+  <defs>
+    <radialGradient id="lamp" cx="50%" cy="34%" r="72%">
+      <stop offset="0%" stop-color="#4a3020"/>
+      <stop offset="62%" stop-color="#2a1d14"/>
+      <stop offset="100%" stop-color="#191310"/>
+    </radialGradient>
+  </defs>
+
+  <!-- The ground: a temple at night, not a flat tile. -->
+  <rect width="512" height="512" fill="url(#lamp)"/>
+  <!-- Gold leaf, inset so it survives a maskable crop. -->
+  <rect x="44" y="44" width="424" height="424" rx="104" fill="none" stroke="#e0b45a" stroke-width="7" opacity=".85"/>
+
+  <g fill="none" stroke="#f4ead9" stroke-width="26" stroke-linecap="round">
+    <!-- shank, carried down into the arms so the anchor is one piece -->
+    <path d="M256 168v212"/>
+    <!-- stock -->
+    <path d="M186 214h140"/>
+  </g>
+
+  <!-- The arms: the one vermilion stroke, and where the eye lands. The tips
+       turn up, which is what tells an anchor from a smile. -->
+  <g fill="none" stroke="#e0482a" stroke-width="26" stroke-linecap="round">
+    <path d="M152 292a104 104 0 0 0 208 0"/>
+    <path d="M152 292l-18-38"/>
+    <path d="M360 292l18-38"/>
+  </g>
+
+  <!-- The ring at the crown, in gold leaf. -->
+  <circle cx="256" cy="140" r="32" fill="none" stroke="#e0b45a" stroke-width="24"/>
+</svg>

@@ -42,7 +42,15 @@ export function SettingsPage() {
           <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} />
           <Take snapshot={snapshot} />
           <Danger snapshot={snapshot} applySnapshot={applySnapshot} />
-          <p className="lab">{backend.describe()}</p>
+          <p className="lab">
+            {backend.describe()}{' · '}
+            {/* Relative, so it resolves under whatever path Anchor is served
+                from; the routes live behind the hash, so this is a real page
+                and not a route. */}
+            <a href="./privacy.html" target="_blank" rel="noopener noreferrer">
+              What happens to your data
+            </a>
+          </p>
         </div>
       </section>
     </>
@@ -372,17 +380,23 @@ function Bring({ snapshot, applySnapshot, setActivities }: {
 
   async function apply() {
     if (!preview) return
+    // The preview goes the moment it is acted on, and before the write is
+    // awaited. Clearing it afterwards would mean a stale preview sits on
+    // screen for the length of the write — and worse, that a second file
+    // dropped during the write has its preview wiped by this one finishing.
+    const taking = preview
+    setPreview(null)
+
     const before: Snapshot = { ...snapshot, days: { ...snapshot.days }, activities: snapshot.activities.map((a) => ({ ...a })) }
 
-    if (preview.mode === 'replace' && preview.snapshot) {
-      await applySnapshot(preview.snapshot)
-    } else if (preview.plan) {
-      await applySnapshot({ ...snapshot, days: applyPlan(snapshot.days, preview.plan) })
-      if (takeBoxes && preview.activities) setActivities(preview.activities.map((a) => ({ ...a })))
+    if (taking.mode === 'replace' && taking.snapshot) {
+      await applySnapshot(taking.snapshot)
+    } else if (taking.plan) {
+      await applySnapshot({ ...snapshot, days: applyPlan(snapshot.days, taking.plan) })
+      if (takeBoxes && taking.activities) setActivities(taking.activities.map((a) => ({ ...a })))
     }
 
-    setPreview(null)
-    toast.show(`Brought in ${preview.fileName}`, () => { void applySnapshot(before) })
+    toast.show(`Brought in ${taking.fileName}`, () => { void applySnapshot(before) })
   }
 
   return (

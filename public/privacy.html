@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Anchor — what happens to your data</title>
+<style>
+  /* System faces, not Anchor's two. A page whose subject is what leaves your
+     device should not itself fetch a font from Google to say so. */
+  :root { color-scheme: light dark }
+  body {
+    margin: 0; padding: 48px max(5vw, 20px) 96px;
+    background: light-dark(#fbf7f0, #141110);
+    color: light-dark(#231a14, #f2eae0);
+    font: 400 17px/1.7 ui-sans-serif, system-ui, sans-serif;
+  }
+  main { max-width: 34em; margin: 0 auto }
+  h1 { font: 700 clamp(30px, 5vw, 40px)/1.15 ui-serif, Georgia, serif; letter-spacing: -.02em; margin: 0 0 6px }
+  h2 { font: 600 20px/1.3 ui-sans-serif, system-ui, sans-serif; margin: 40px 0 10px }
+  p, li { margin: 0 0 14px }
+  ul { padding-left: 1.2em }
+  .date { color: light-dark(#7a6a5c, #a99a8c); font-size: 14px; margin-bottom: 36px }
+  a { color: inherit; text-decoration-color: #e0b45a; text-decoration-thickness: 2px; text-underline-offset: 3px }
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid light-dark(#e6ddd1, #2c2420); font-size: 14px; color: light-dark(#7a6a5c, #a99a8c) }
+</style>
+</head>
+<body>
+<main>
+  <h1>What happens to your data</h1>
+  <p class="date">Anchor · last updated 8 December 2026</p>
+
+  <p>Anchor is a personal record of how you spend your days. This page says
+    plainly where that record lives and who can read it. It describes the app
+    as it is now, not as it might become: if any of this changes, it changes
+    here first.</p>
+
+  <h2>Everything stays on your device</h2>
+  <p>What you type into Anchor — minutes against each box, wake and sleep
+    times, japa rounds, your journal — is written to your browser's own
+    storage (IndexedDB) on the device you typed it on. It is not sent
+    anywhere. There is no account, no server of ours, and nothing to sign in
+    to.</p>
+  <p>That has a consequence worth knowing: clearing your browser's site data
+    for Anchor deletes the record, and a second device starts empty. Settings
+    has <em>Take the record with you</em>, which downloads a complete backup
+    and three spreadsheets. Keep one somewhere safe.</p>
+
+  <h2>What leaves your device</h2>
+  <p>Only two things, and neither carries anything you wrote:</p>
+  <ul>
+    <li><strong>The app itself</strong>, served as static files from GitHub
+      Pages. GitHub sees the request, as any web host sees any request: an IP
+      address, a browser, a time.</li>
+    <li><strong>Two fonts</strong>, from Google Fonts
+      (<code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>),
+      which means Google also sees those requests. Your data is never part of
+      them.</li>
+  </ul>
+  <p>Anchor also asks its own host, once in a while, whether a newer version
+    has been published. That request sends nothing but the question.</p>
+
+  <h2>What Anchor does not do</h2>
+  <ul>
+    <li>No analytics, no telemetry, no error reporting, no session recording.</li>
+    <li>No advertising, and no third party with any interest in your record.</li>
+    <li>No cookies. Storage is used only to hold your own data and settings.</li>
+    <li>No AI service is called. Every score, badge and insight is computed on
+      your device by code you can read.</li>
+  </ul>
+
+  <h2>Imports</h2>
+  <p>When you bring in a file from another app, it is read in the page and
+    written to the same local storage. It is not uploaded. Anchor shows you
+    what the file will change before anything is written, and the whole import
+    can be undone.</p>
+
+  <h2>Deleting it</h2>
+  <p>Settings has a danger zone that clears a single day or the entire record.
+    Clearing your browser's storage for this site does the same thing. Because
+    nothing was ever copied elsewhere, deleting it locally deletes it.</p>
+
+  <h2>Reminders</h2>
+  <p>If you turn on reminders, Anchor asks your browser for permission to show
+    notifications and schedules them while the app is open. Nothing is sent
+    through a push service, and no notification contains the contents of a
+    note.</p>
+
+  <footer>
+    Anchor is open source. The code that does all of the above is at
+    <a href="https://github.com/visham108/anchor">github.com/visham108/anchor</a>,
+    and this page is part of it.
+  </footer>
+</main>
+</body>
+</html>

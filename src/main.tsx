@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { Store } from './state/store'
 import { Toasts } from './state/toasts'
+import { registerWorker } from './lib/updates'
 import './styles.css'
 
 const host = document.getElementById('root')
@@ -22,6 +23,8 @@ if (window.self !== window.top) {
   host.append(note)
   throw new Error('Anchor will not render in a frame.')
 }
+
+registerWorker()
 
 createRoot(host).render(
   <StrictMode>

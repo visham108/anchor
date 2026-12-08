@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { BookOpen, CalendarCheck, ChartNoAxesColumn, Settings as Cog } from 'lucide-react'
 import { Mark } from './components/ui'
@@ -8,6 +8,7 @@ import { Journal } from './pages/Journal'
 import { Insights } from './pages/Insights'
 import { SettingsPage } from './pages/Settings'
 import { useStore } from './state/store'
+import { reloadToNewBuild, watchForUpdates } from './lib/updates'
 
 /** The theme choice reaches the document, so `light-dark()` can resolve it. */
 function Theme() {
@@ -18,6 +19,25 @@ function Theme() {
     else root.dataset.theme = config.theme
   }, [config.theme])
   return null
+}
+
+/**
+ * A new build is offered, never imposed: a reload in the middle of writing a
+ * note would lose the sentence, so the choice is the person's.
+ */
+function NewBuild() {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const watch = watchForUpdates(() => setReady(true))
+    return () => watch.stop()
+  }, [])
+  if (!ready) return null
+  return (
+    <div className="newbuild" role="status">
+      <span>A newer Anchor is ready.</span>
+      <button type="button" onClick={() => void reloadToNewBuild()}>Reload</button>
+    </div>
+  )
 }
 
 function Tab({ to, match, label, children }: {
@@ -42,6 +62,7 @@ function Shell() {
     <div className="app">
       <Theme />
       <Palette />
+      <NewBuild />
       <nav className="rail" aria-label="Anchor">
         <span className="mark">
           <Mark />

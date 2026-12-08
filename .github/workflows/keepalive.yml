@@ -1,0 +1,39 @@
+name: Keepalive
+
+# A Supabase project on the free plan pauses after a week with no traffic, and
+# a paused project is a signed-in app that cannot load anything. One harmless
+# read a week keeps it awake.
+#
+# Until a Supabase project exists this does nothing: with no SUPABASE_URL
+# variable set the job reports that and stops, rather than failing weekly.
+on:
+  schedule:
+    - cron: '17 6 * * 2'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Touch the database
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo 'No Supabase project configured yet; nothing to keep alive.'
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "apikey: $KEY" \
+            -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/")
+          echo "Supabase answered $code"
+          # Anything that answers at all is awake. A 4xx from an anonymous
+          # read is a working project refusing a request, which is the point.
+          case "$code" in
+            000|5*) echo 'Supabase did not answer.'; exit 1 ;;
+          esac

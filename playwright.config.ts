@@ -1,12 +1,22 @@
+import { existsSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
 
 /**
  * End-to-end tests run against the production build, on this device only —
  * the same path a signed-out visitor takes, and the one that needs no network.
- * The browser is the one already installed in the container.
  */
 const PORT = 4318
-const EXECUTABLE = process.env.ANCHOR_CHROMIUM ?? '/opt/pw-browsers/chromium'
+
+/**
+ * The browser: whichever one is actually here. The development container has
+ * one at a fixed path and no matching download; CI installs its own and has
+ * nothing at that path. Naming a browser that does not exist fails every test
+ * with the same unhelpful error, so the path is only used when it is real and
+ * Playwright chooses for itself otherwise.
+ */
+const named = process.env.ANCHOR_CHROMIUM
+const bundled = '/opt/pw-browsers/chromium'
+const EXECUTABLE = named ?? (existsSync(bundled) ? bundled : undefined)
 
 export default defineConfig({
   testDir: './tests/e2e',

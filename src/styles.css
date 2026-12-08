@@ -193,6 +193,9 @@ button[disabled]:active { transform: none }
 .pane { background: transparent; border: 1px solid var(--glassb) }
 
 .lab { color: var(--mute); font-size: 14px; font-weight: 600 }
+/* A link in a quiet line still has to read as a link: the gold underline is
+   the only cue, since the colour is the same muted ink as its neighbours. */
+.lab a { text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 3px }
 .sub { color: var(--mute); margin: 6px 0 18px; max-width: 72ch }
 .cap { color: var(--mute); font-size: 14px; margin: 0 0 16px; max-width: 70ch }
 .row { display: flex; flex-wrap: wrap; gap: 10px }
@@ -684,6 +687,25 @@ button.danger.on { background: var(--saf); color: #fff; border-color: var(--saf)
   display: flex; gap: 14px; align-items: center; z-index: 20;
 }
 .toast button { min-height: 36px; background: transparent; color: var(--saf); padding: 0 6px }
+
+/* A new build is ready. It floats clear of the layout rather than pushing the
+   page down: the page may have been open for days, and nothing should move
+   under a thumb that is already somewhere. */
+.newbuild {
+  position: fixed; z-index: 25; left: 50%; transform: translateX(-50%);
+  top: calc(12px + env(safe-area-inset-top));
+  display: flex; gap: 12px; align-items: center;
+  padding: 8px 10px 8px 18px; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--gold);
+  box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .5);
+  font-size: 14px; max-width: min(92vw, 420px);
+}
+.newbuild button {
+  min-height: 34px; padding: 0 14px; border-radius: 999px;
+  /* The surface colour as ink: gold is dark in the light scheme and light in
+     the dark one, so a fixed ink would be unreadable in one of them. */
+  background: var(--gold); color: var(--bg); font-weight: 600; font-size: 13px;
+}
 
 .palette {
   position: fixed; inset: 0; z-index: 30; display: grid; place-items: start center;

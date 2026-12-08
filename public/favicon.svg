@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Anchor">
+  <title>Anchor</title>
+  <!-- A tab is 16 pixels wide. This is the same mark as icon.svg with the
+       frame dropped and the strokes thickened, because at that size a gold
+       hairline is noise and the anchor needs the whole tile. -->
+  <rect width="64" height="64" rx="14" fill="#2a1d14"/>
+  <g fill="none" stroke="#f4ead9" stroke-width="5.5" stroke-linecap="round">
+    <path d="M32 19v28"/>
+    <path d="M21 25h22"/>
+  </g>
+  <g fill="none" stroke="#e0482a" stroke-width="5.5" stroke-linecap="round">
+    <path d="M16 34a16 16 0 0 0 32 0"/>
+    <path d="M16 34l-2.5-6"/>
+    <path d="M48 34l2.5-6"/>
+  </g>
+  <circle cx="32" cy="15" r="5.2" fill="none" stroke="#e0b45a" stroke-width="5"/>
+</svg>
