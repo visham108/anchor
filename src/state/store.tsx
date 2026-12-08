@@ -97,13 +97,18 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     return () => clearInterval(id)
   }, [])
 
+  /** Writes still waiting out their delay, so a sudden close can flush them. */
+  const pending = useRef(new Map<string, () => Promise<void>>())
+
   const later = useCallback((key: string, run: () => Promise<void>) => {
     const existing = timers.current.get(key)
     if (existing) clearTimeout(existing)
+    pending.current.set(key, run)
     timers.current.set(
       key,
       setTimeout(() => {
         timers.current.delete(key)
+        pending.current.delete(key)
         run().then(
           () => setSaveNote(be.describe()),
           (e: unknown) => setSaveNote(`Not saved: ${(e as Error).message}`),
@@ -111,6 +116,31 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
       }, SAVE_DELAY),
     )
   }, [be])
+
+  /**
+   * A write is held back for a moment so that typing does not hit storage on
+   * every keystroke. That moment is also long enough to close a tab in, so
+   * the moment the page is hidden every waiting write goes out at once —
+   * otherwise the last thing you did is the one thing that is lost.
+   */
+  useEffect(() => {
+    function flush() {
+      for (const [key, run] of pending.current) {
+        const timer = timers.current.get(key)
+        if (timer) clearTimeout(timer)
+        timers.current.delete(key)
+        void run()
+      }
+      pending.current.clear()
+    }
+    const onHide = () => { if (document.visibilityState === 'hidden') flush() }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [])
 
   const dayFor = useCallback(
     (date: string): Day => {
@@ -152,11 +182,16 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     (change: (c: Config) => Config) => {
       setConfigState((prev) => {
         const next = change(prev)
-        later('config', () => be.saveConfig(next))
+        // Settings are chosen, not typed, so there is no storm to hold back:
+        // the write goes out at once and cannot be lost by closing the tab.
+        void be.saveConfig(next).then(
+          () => setSaveNote(be.describe()),
+          (e: unknown) => setSaveNote(`Not saved: ${(e as Error).message}`),
+        )
         return next
       })
     },
-    [be, later],
+    [be],
   )
 
   const setActivities = useCallback(

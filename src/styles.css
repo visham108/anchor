@@ -619,6 +619,62 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #c98f2a }
 .block { display: grid; gap: 14px; margin-bottom: 26px }
 .block > h3 { margin-bottom: 2px }
 
+/* ──────────────────────────── settings ─────────────────────────── */
+
+.sets { display: grid; gap: 18px }
+.sets .block { display: grid; gap: 16px; margin: 0 }
+.sets .block > div:first-child > .cap { margin-bottom: 0 }
+.sets .row.between { justify-content: space-between; align-items: center }
+.sets .big { font-size: 17px; margin: 0 }
+.sets .warn {
+  margin: 0; padding: 10px 14px; border-radius: 14px; font-size: 14px;
+  background: color-mix(in srgb, var(--saf) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--saf) 32%, transparent);
+}
+
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px 20px }
+.fld { display: grid; gap: 6px; align-content: start }
+.fld .cap { margin: 0; font-size: 13px }
+.fld input, .fld select { max-width: 14em }
+.fld .seg { background: var(--panel); border: 1px solid var(--line) }
+
+/* the boxes editor: one row a box, every field reachable by keyboard */
+.keyline { margin: 0; font-size: 13px }
+.keyline b { color: var(--ink); font-weight: 600 }
+.boxes { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.boxes li {
+  display: grid; align-items: center; gap: 8px 10px;
+  grid-template-columns: auto auto minmax(7em, 1.1fr) minmax(8em, 1.7fr) minmax(8em, auto) auto auto;
+  padding: 8px 0; border-bottom: 1px solid var(--line);
+}
+.boxes li:last-child { border-bottom: 0 }
+.boxes .nm { font-weight: 600 }
+.boxes .nm, .boxes .ds { width: 100%; min-width: 0 }
+.boxes .mins { display: flex; gap: 6px }
+.boxes .mins input { width: 4.6em }
+.boxes .ord { display: flex; gap: 4px }
+.boxes .ord button { min-height: 34px; min-width: 34px; padding: 0 }
+.on { display: inline-flex; gap: 8px; align-items: center; font-size: 14px }
+.on input { width: 18px; height: 18px }
+
+.days7 { display: flex; flex-wrap: wrap; gap: 8px }
+.days7 button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+
+/* bringing a file in */
+.drop {
+  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center;
+  padding: 22px; border: 1.5px dashed var(--glassb); border-radius: 20px; color: var(--mute);
+}
+.drop input[type=file] { display: none }
+.prev { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--glassb); border-radius: 20px }
+.prev h4 { margin: 0; font-size: 15px; color: var(--mute); font-weight: 600 }
+.conf { display: grid; gap: 6px }
+.conf ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px }
+.conf .cap { margin: 0 }
+
+button.danger { border: 1px solid color-mix(in srgb, var(--saf) 40%, transparent); background: transparent }
+button.danger.on { background: var(--saf); color: #fff; border-color: var(--saf) }
+
 /* ───────────────────────────── toast ───────────────────────────── */
 
 .toast {
@@ -705,6 +761,18 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #c98f2a }
   .modes { grid-template-columns: minmax(0, 1fr); gap: 2px 0 }
   .modes .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100% }
   .modes .seg button { padding: 0 8px; min-width: 0 }
+
+  /* The boxes editor folds into three rows rather than scrolling sideways:
+     seven columns do not fit a phone, and a sideways scroll hides fields. */
+  .boxes li { grid-template-columns: auto auto minmax(0, 1fr) auto; row-gap: 8px; padding: 12px 0 }
+  .boxes .on { grid-area: 1 / 1 }
+  .boxes .dot { grid-area: 1 / 2 }
+  .boxes .nm { grid-area: 1 / 3 }
+  .boxes .ord { grid-area: 1 / 4 }
+  .boxes .ds { grid-area: 2 / 1 / 3 / 5 }
+  .boxes select { grid-area: 3 / 1 / 4 / 4 }
+  .boxes .mins { grid-area: 3 / 4 / 4 / 5; justify-self: end }
+  .boxes .mins input { width: 3.6em }
 
   .set { display: block }
   .set .hd { display: none }

@@ -1,10 +1,575 @@
+import { useMemo, useRef, useState } from 'react'
+import { Download, Upload } from 'lucide-react'
+import { Seg } from '../components/ui'
+import { hm } from '../lib/date'
+import { describeExport, exportFiles } from '../lib/export'
+import { previewImport, SOURCE_NAMES, type ImportPreview } from '../lib/import/detect'
+import { applyPlan } from '../lib/import/merge'
+import { useStore } from '../state/store'
+import { useToast } from '../state/toasts'
+import type { Snapshot } from '../lib/backends/types'
+import {
+  CATEGORIES, DEFAULT_ACTIVITIES, type Activity, type CategoryKey, type Config,
+} from '../lib/types'
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
 export function SettingsPage() {
+  const store = useStore()
+  const { activities, config, days, journal, backend, setConfig, setActivities, applySnapshot } = store
+
+  const snapshot = useMemo<Snapshot>(
+    () => ({ config, activities, days, journal }),
+    [config, activities, days, journal],
+  )
+
   return (
-    <section className="band">
-      <div className="wrap">
-        <h1>Settings</h1>
-        <p className="sub">Being built.</p>
+    <>
+      <header className="band sky">
+        <div className="wrap">
+          <h1>Settings</h1>
+          <p className="sub">How Anchor counts, what it asks of you, and where your record lives.</p>
+        </div>
+      </header>
+
+      <section className="band">
+        <div className="wrap sets">
+          <Boxes activities={activities} onChange={setActivities} />
+          <Sadhana config={config} setConfig={setConfig} />
+          <Week config={config} setConfig={setConfig} />
+          <Reminders config={config} setConfig={setConfig} />
+          <Appearance config={config} setConfig={setConfig} />
+          <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} />
+          <Take snapshot={snapshot} />
+          <Danger snapshot={snapshot} applySnapshot={applySnapshot} />
+          <p className="lab">{backend.describe()}</p>
+        </div>
+      </section>
+    </>
+  )
+}
+
+function Block({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="card2 sheet block">
+      <div>
+        <h3>{title}</h3>
+        {note && <p className="cap">{note}</p>}
       </div>
+      {children}
     </section>
+  )
+}
+
+/* ─────────────────────────────── boxes ─────────────────────────────── */
+
+function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (next: Activity[]) => void }) {
+  const toast = useToast()
+
+  function edit(id: string, change: (a: Activity) => Activity) {
+    onChange(activities.map((a) => (a.id === id ? change(a) : a)))
+  }
+
+  function move(id: string, by: -1 | 1) {
+    const order = [...activities].sort((a, b) => a.position - b.position)
+    const i = order.findIndex((a) => a.id === id)
+    const j = i + by
+    if (i < 0 || j < 0 || j >= order.length) return
+    const swapped = [...order]
+    swapped[i] = order[j]!
+    swapped[j] = order[i]!
+    onChange(swapped.map((a, k) => ({ ...a, position: k + 1 })))
+  }
+
+  const total = activities
+    .filter((a) => a.enabled)
+    .reduce((sum, a) => sum + a.minWork, 0)
+
+  return (
+    <Block
+      title="The boxes"
+      note="A minimum is a floor, not a target. Turn one off and it stops being asked for; the ring and every count follow."
+    >
+      <p className="cap keyline">
+        Each box carries two minimums: the <b>work day</b> one, then the <b>non-work day</b> one.
+      </p>
+      <ul className="boxes">
+        {[...activities].sort((a, b) => a.position - b.position).map((a, i, all) => (
+          <li key={a.id}>
+            <label className="on">
+              <input
+                type="checkbox"
+                checked={a.enabled}
+                aria-label={`${a.name} is tracked`}
+                onChange={(e) => edit(a.id, (x) => ({ ...x, enabled: e.target.checked }))}
+              />
+            </label>
+            <span className="dot" style={{ background: `var(--${a.category})` }} />
+            <input
+              className="nm"
+              aria-label={`${a.name} name`}
+              value={a.name}
+              onChange={(e) => edit(a.id, (x) => ({ ...x, name: e.target.value }))}
+            />
+            <input
+              className="ds"
+              aria-label={`${a.name} description`}
+              value={a.description}
+              placeholder="What it is"
+              onChange={(e) => edit(a.id, (x) => ({ ...x, description: e.target.value }))}
+            />
+            <select
+              aria-label={`${a.name} category`}
+              value={a.category}
+              onChange={(e) => edit(a.id, (x) => ({ ...x, category: e.target.value as CategoryKey }))}
+            >
+              {(Object.keys(CATEGORIES) as CategoryKey[]).map((k) => (
+                <option key={k} value={k}>{CATEGORIES[k]}</option>
+              ))}
+            </select>
+            <span className="mins">
+              <input
+                type="number" min={0} max={900} step={5}
+                aria-label={`${a.name} work-day minimum in minutes`}
+                value={a.minWork}
+                onChange={(e) => edit(a.id, (x) => ({ ...x, minWork: clamp(e.target.value, 900) }))}
+              />
+              <input
+                type="number" min={0} max={900} step={5}
+                aria-label={`${a.name} non-work-day minimum in minutes`}
+                value={a.minOff}
+                onChange={(e) => edit(a.id, (x) => ({ ...x, minOff: clamp(e.target.value, 900) }))}
+              />
+            </span>
+            <span className="ord">
+              <button type="button" className="ghost" aria-label={`Move ${a.name} up`} disabled={i === 0} onClick={() => move(a.id, -1)}>↑</button>
+              <button type="button" className="ghost" aria-label={`Move ${a.name} down`} disabled={i === all.length - 1} onClick={() => move(a.id, 1)}>↓</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="row between">
+        <span className="lab">A work day asks for {hm(total)} across {activities.filter((a) => a.enabled).length} boxes.</span>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            const before = activities.map((a) => ({ ...a }))
+            onChange(DEFAULT_ACTIVITIES.map((a) => ({ ...a })))
+            toast.show('The twelve boxes are back as they were', () => onChange(before))
+          }}
+        >
+          Restore the original twelve
+        </button>
+      </div>
+    </Block>
+  )
+}
+
+function clamp(raw: string, max: number): number {
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return 0
+  return Math.max(0, Math.min(max, Math.round(n)))
+}
+
+/* ───────────────────────────── preferences ──────────────────────────── */
+
+type ConfigSetter = (change: (c: Config) => Config) => void
+
+function Field({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
+  return (
+    <div className="fld">
+      <span className="lab">{label}</span>
+      {children}
+      {note && <span className="cap">{note}</span>}
+    </div>
+  )
+}
+
+function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSetter }) {
+  return (
+    <Block title="Sādhana" note="What the score asks for. Nothing here can take a category above 100.">
+      <div className="grid2">
+        <Field label="Service is counted as" note="A temple devotee is asked for six hours; a gṛhastha for one.">
+          <Seg
+            label="Devotee type"
+            className=""
+            value={config.devoteeType}
+            options={[{ value: 'temple', label: 'Temple' }, { value: 'grhastha', label: 'Gṛhastha' }]}
+            onChange={(devoteeType) => setConfig((c) => ({ ...c, devoteeType }))}
+          />
+        </Field>
+
+        <Field label="Rounds that score 100" note="The vow, not the box: the japa box measures time given.">
+          <input
+            type="number" min={1} max={200} step={1}
+            aria-label="Rounds that score 100 on a regular day"
+            value={config.japaRoundsTarget}
+            onChange={(e) => setConfig((c) => ({ ...c, japaRoundsTarget: clamp(e.target.value, 200) || 1 }))}
+          />
+        </Field>
+
+        <Field label="Rounds on Ekādaśī" note={`At ${config.minutesPerRound} minutes a round, the box asks for ${hm(Math.round(config.japaEkadasiRounds * config.minutesPerRound))}.`}>
+          <input
+            type="number" min={1} max={200} step={1}
+            aria-label="Rounds that score 100 on Ekādaśī"
+            value={config.japaEkadasiRounds}
+            onChange={(e) => setConfig((c) => ({ ...c, japaEkadasiRounds: clamp(e.target.value, 200) || 1 }))}
+          />
+        </Field>
+
+        <Field label="Minutes a round" note="The link between a round count and the japa box.">
+          <input
+            type="number" min={1} max={60} step={0.5}
+            aria-label="Minutes a round"
+            value={config.minutesPerRound}
+            onChange={(e) => {
+              const n = Number(e.target.value)
+              if (Number.isFinite(n) && n > 0 && n <= 60) setConfig((c) => ({ ...c, minutesPerRound: n }))
+            }}
+          />
+        </Field>
+
+        <Field label="Immersion is measured against" note="The whole day, or only the hours you were awake.">
+          <Seg
+            label="Immersion basis"
+            className=""
+            value={config.immersionBasis}
+            options={[{ value: 'day', label: 'The full 24' }, { value: 'waking', label: 'Waking hours' }]}
+            onChange={(immersionBasis) => setConfig((c) => ({ ...c, immersionBasis }))}
+          />
+        </Field>
+
+        <Field label="Mark Ekādaśī automatically" note="The Vaiṣṇava calendar sets the default. Your choice on a date always wins.">
+          <Seg
+            label="Automatic Ekādaśī"
+            className=""
+            value={config.autoEkadasi ? 'on' : 'off'}
+            options={[{ value: 'on', label: 'Yes' }, { value: 'off', label: 'No' }]}
+            onChange={(v) => setConfig((c) => ({ ...c, autoEkadasi: v === 'on' }))}
+          />
+        </Field>
+      </div>
+    </Block>
+  )
+}
+
+function Week({ config, setConfig }: { config: Config; setConfig: ConfigSetter }) {
+  return (
+    <Block
+      title="The week"
+      note="A non-work day asks for the non-work minimums. Any single date can still be set either way on Today."
+    >
+      <div className="days7">
+        {WEEKDAYS.map((name, i) => {
+          const on = config.offDays.includes(i)
+          return (
+            <button
+              key={name}
+              type="button"
+              className="ghost"
+              aria-pressed={on}
+              onClick={() => setConfig((c) => ({
+                ...c,
+                offDays: on ? c.offDays.filter((d) => d !== i) : [...c.offDays, i].sort(),
+              }))}
+            >
+              {name.slice(0, 3)}
+            </button>
+          )
+        })}
+      </div>
+      <span className="cap">
+        {config.offDays.length === 0
+          ? 'Every day is a work day.'
+          : `Non-work: ${config.offDays.map((d) => WEEKDAYS[d]).join(', ')}.`}
+      </span>
+    </Block>
+  )
+}
+
+function Reminders({ config, setConfig }: { config: Config; setConfig: ConfigSetter }) {
+  return (
+    <Block title="Check-ins" note="A quiet nudge while Anchor is open, and never between these hours.">
+      <div className="grid2">
+        <Field label="Every">
+          <input
+            type="number" min={1} max={24} step={1}
+            aria-label="Hours between check-ins"
+            value={config.checkInHours}
+            onChange={(e) => setConfig((c) => ({ ...c, checkInHours: clamp(e.target.value, 24) || 1 }))}
+          />
+        </Field>
+        <Field label="Quiet from">
+          <input
+            type="time"
+            aria-label="Quiet hours start"
+            value={config.quietFrom}
+            onChange={(e) => setConfig((c) => ({ ...c, quietFrom: e.target.value }))}
+          />
+        </Field>
+        <Field label="Quiet until">
+          <input
+            type="time"
+            aria-label="Quiet hours end"
+            value={config.quietTo}
+            onChange={(e) => setConfig((c) => ({ ...c, quietTo: e.target.value }))}
+          />
+        </Field>
+      </div>
+    </Block>
+  )
+}
+
+function Appearance({ config, setConfig }: { config: Config; setConfig: ConfigSetter }) {
+  return (
+    <Block title="Appearance">
+      <Seg
+        label="Theme"
+        className=""
+        value={config.theme}
+        options={[
+          { value: 'system', label: 'Match the device' },
+          { value: 'light', label: 'Light' },
+          { value: 'dark', label: 'Dark' },
+        ]}
+        onChange={(theme) => setConfig((c) => ({ ...c, theme }))}
+      />
+    </Block>
+  )
+}
+
+/* ────────────────────────────── bring in ────────────────────────────── */
+
+function Bring({ snapshot, applySnapshot, setActivities }: {
+  snapshot: Snapshot
+  applySnapshot: (s: Snapshot) => Promise<void>
+  setActivities: (next: Activity[]) => void
+}) {
+  const toast = useToast()
+  const input = useRef<HTMLInputElement>(null)
+  const [preview, setPreview] = useState<ImportPreview | null>(null)
+  const [problem, setProblem] = useState('')
+  const [takeBoxes, setTakeBoxes] = useState(false)
+
+  async function read(file: File) {
+    setProblem('')
+    setPreview(null)
+    try {
+      const text = await file.text()
+      const found = previewImport(file.name, text, snapshot.days)
+      if (!found) {
+        setProblem(`${file.name} is not a file Anchor knows. It reads its own backups, a Sādhana tracker CSV, and a Daily Timebox JSON export.`)
+        return
+      }
+      setTakeBoxes(false)
+      setPreview(found)
+    } catch (e) {
+      setProblem(`${file.name} could not be read: ${e instanceof Error ? e.message : 'unknown reason'}`)
+    }
+  }
+
+  async function apply() {
+    if (!preview) return
+    const before: Snapshot = { ...snapshot, days: { ...snapshot.days }, activities: snapshot.activities.map((a) => ({ ...a })) }
+
+    if (preview.mode === 'replace' && preview.snapshot) {
+      await applySnapshot(preview.snapshot)
+    } else if (preview.plan) {
+      await applySnapshot({ ...snapshot, days: applyPlan(snapshot.days, preview.plan) })
+      if (takeBoxes && preview.activities) setActivities(preview.activities.map((a) => ({ ...a })))
+    }
+
+    setPreview(null)
+    toast.show(`Brought in ${preview.fileName}`, () => { void applySnapshot(before) })
+  }
+
+  return (
+    <Block
+      title="Bring your history across"
+      note="Nothing is written until you have read what it would do. Everything can be undone straight afterwards."
+    >
+      <div className="drop"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          const file = e.dataTransfer.files[0]
+          if (file) void read(file)
+        }}
+      >
+        <Upload size={18} aria-hidden="true" />
+        <span>Drop a file here, or</span>
+        <button type="button" onClick={() => input.current?.click()}>Choose a file</button>
+        <input
+          ref={input}
+          type="file"
+          accept=".json,.csv,application/json,text/csv"
+          aria-label="A file to bring in"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) void read(file)
+            e.target.value = ''
+          }}
+        />
+      </div>
+
+      {problem && <p className="warn" role="alert">{problem}</p>}
+
+      {preview && (
+        <div className="prev">
+          <h4>{preview.fileName} is {SOURCE_NAMES[preview.kind]}</h4>
+          <p className="big">It {preview.summary}.</p>
+
+          {preview.mode === 'replace' && (
+            <p className="warn">
+              A backup is the whole record, so it replaces what is held now rather than merging into it.
+            </p>
+          )}
+
+          {preview.plan && preview.plan.conflicts.length > 0 && (
+            <div className="conf">
+              <p className="cap">
+                These disagree. Nothing is written for them; the day keeps what it already holds.
+              </p>
+              <ul>
+                {preview.plan.conflicts.slice(0, 12).map((c) => (
+                  <li key={`${c.date}-${c.field}`}>
+                    <b>{c.date}</b> {c.field}: holds {c.mine}, the file says {c.theirs}
+                  </li>
+                ))}
+              </ul>
+              {preview.plan.conflicts.length > 12 && (
+                <p className="cap">and {preview.plan.conflicts.length - 12} more.</p>
+              )}
+            </div>
+          )}
+
+          {preview.skipped.length > 0 && (
+            <p className="cap">
+              {preview.skipped.length} {preview.skipped.length === 1 ? 'row was' : 'rows were'} not usable:{' '}
+              {preview.skipped.slice(0, 3).map((s) => `${s.what} (${s.reason})`).join(', ')}
+              {preview.skipped.length > 3 ? '…' : ''}
+            </p>
+          )}
+
+          {preview.mode === 'merge' && preview.activities && (
+            <label className="on">
+              <input type="checkbox" checked={takeBoxes} onChange={(e) => setTakeBoxes(e.target.checked)} />
+              Take the {preview.activities.length} boxes from the file too, replacing yours
+            </label>
+          )}
+
+          <div className="row">
+            <button type="button" onClick={() => void apply()}>Bring it in</button>
+            <button type="button" className="ghost" onClick={() => setPreview(null)}>Leave it</button>
+          </div>
+        </div>
+      )}
+    </Block>
+  )
+}
+
+/* ──────────────────────────────── take out ──────────────────────────── */
+
+function download(name: string, type: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  // Revoked on the next tick: the click is synchronous, the fetch is not.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** "anchor-days-2026-12-08.csv" → "Days". */
+function csvLabel(name: string): string {
+  const stem = name.replace(/^anchor-|-\d{4}-\d{2}-\d{2}\.csv$/g, '')
+  return stem.charAt(0).toUpperCase() + stem.slice(1)
+}
+
+function Take({ snapshot }: { snapshot: Snapshot }) {
+  const files = exportFiles(snapshot)
+  const [backup, ...csvs] = files
+
+  return (
+    <Block
+      title="Take it with you"
+      note="The backup is the file to keep: it restores everything, on any device, without duplicating a day."
+    >
+      <p className="big">{describeExport(snapshot)}</p>
+      <div className="row">
+        <button type="button" onClick={() => backup && download(backup.name, backup.type, backup.text)}>
+          <Download size={16} aria-hidden="true" /> Backup (JSON)
+        </button>
+        {csvs.map((f) => (
+          <button key={f.name} type="button" className="ghost" onClick={() => download(f.name, f.type, f.text)}>
+            {csvLabel(f.name)} (CSV)
+          </button>
+        ))}
+      </div>
+    </Block>
+  )
+}
+
+/* ─────────────────────────────── danger ─────────────────────────────── */
+
+function Danger({ snapshot, applySnapshot }: {
+  snapshot: Snapshot
+  applySnapshot: (s: Snapshot) => Promise<void>
+}) {
+  const toast = useToast()
+  const [arming, setArming] = useState<'days' | 'journal' | 'all' | null>(null)
+
+  function wipe(what: 'days' | 'journal' | 'all') {
+    const before: Snapshot = {
+      config: { ...snapshot.config },
+      activities: snapshot.activities.map((a) => ({ ...a })),
+      days: { ...snapshot.days },
+      journal: [...snapshot.journal],
+    }
+    const next: Snapshot = {
+      ...before,
+      days: what === 'journal' ? before.days : {},
+      journal: what === 'days' ? before.journal : [],
+    }
+    void applySnapshot(next)
+    setArming(null)
+    const gone = what === 'journal' ? 'Notes deleted' : what === 'days' ? 'Days deleted' : 'Everything deleted'
+    toast.show(gone, () => { void applySnapshot(before) })
+  }
+
+  const dayCount = Object.keys(snapshot.days).length
+  const noteCount = snapshot.journal.length
+  const labels = {
+    days: `Delete all ${dayCount} days`,
+    journal: `Delete all ${noteCount} notes`,
+    all: 'Delete everything',
+  } as const
+  const empty = { days: dayCount === 0, journal: noteCount === 0, all: dayCount + noteCount === 0 }
+
+  return (
+    <Block
+      title="Danger"
+      note="Take a backup first. Undo is offered for a few seconds afterwards, and then it is gone."
+    >
+      <div className="row">
+        {(['days', 'journal', 'all'] as const).map((what) => (
+          <button
+            key={what}
+            type="button"
+            className={arming === what ? 'danger on' : 'danger'}
+            // Nothing to delete is not a thing to offer, and a confirm step on
+            // an empty record would only teach the habit of confirming.
+            disabled={empty[what]}
+            aria-label={arming === what ? `Confirm: ${labels[what].toLowerCase()}` : labels[what]}
+            onClick={() => (arming === what ? wipe(what) : setArming(what))}
+            onBlur={() => setArming((a) => (a === what ? null : a))}
+          >
+            {arming === what ? 'Tap again to confirm' : labels[what]}
+          </button>
+        ))}
+      </div>
+    </Block>
   )
 }

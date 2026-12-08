@@ -1,0 +1,195 @@
+import { fileURLToPath } from 'node:url'
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * The import tests run the user's own exports through the real interface —
+ * the same two files the merge rule was written against. If these pass, the
+ * history moves across.
+ */
+
+const SADHANA = fileURLToPath(new URL('../fixtures/sadhana-2026.csv', import.meta.url))
+const TIMEBOX = fileURLToPath(new URL('../fixtures/timebox-export.json', import.meta.url))
+
+async function open(page: Page) {
+  await page.goto('/#/settings')
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+}
+
+async function bring(page: Page, file: string) {
+  await page.getByLabel('A file to bring in').setInputFiles(file)
+  // Reading and planning a year of days takes a moment on a loaded machine.
+  await expect(page.locator('.prev')).toBeVisible({ timeout: 20_000 })
+}
+
+test('a box can be renamed, recategorised, reordered and turned off', async ({ page }) => {
+  await open(page)
+
+  // The minimum first: every label on the row follows the name, so renaming
+  // the box renames the way you reach its fields.
+  await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
+  await page.getByLabel('Hearing name').fill('Śravaṇam')
+  await page.getByLabel('Gym category').selectOption('f')
+  await expect(page.getByText('A work day asks for 10h 43m across 12 boxes.')).toBeVisible()
+
+  await page.getByLabel('Japa is tracked').uncheck()
+  await expect(page.getByText('A work day asks for 8h 35m across 11 boxes.')).toBeVisible()
+
+  // The change reaches Today, which is the point of the editor.
+  await page.goto('/#/day/2026-11-12')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Śravaṇam' })).toContainText('45m')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Japa' })).toHaveCount(0)
+})
+
+test('moving a box down moves it down on Today too', async ({ page }) => {
+  await open(page)
+  await page.getByLabel('Move Japa down').click()
+
+  const names = page.locator('.boxes .nm')
+  await expect(names.nth(0)).toHaveValue('Hearing')
+  await expect(names.nth(1)).toHaveValue('Japa')
+
+  await page.goto('/#/day/2026-11-12')
+  await expect(page.locator('.list li').first()).toContainText('Hearing')
+})
+
+test('the Ekādaśī round count drives the japa minimum', async ({ page }) => {
+  await open(page)
+  await page.getByLabel('Rounds that score 100 on Ekādaśī').fill('20')
+  await expect(page.getByText('At 7.5 minutes a round, the box asks for 2h 30m.')).toBeVisible()
+
+  await page.goto('/#/day/2026-12-04')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Japa' }).first()).toContainText('2h 30m')
+})
+
+test('a non-work weekday changes what that day asks for', async ({ page }) => {
+  await open(page)
+  await expect(page.getByText('Every day is a work day.')).toBeVisible()
+
+  // 12 November 2026 is a Thursday.
+  await page.getByRole('button', { name: 'Thu' }).click()
+  await expect(page.getByText('Non-work: Thursday.')).toBeVisible()
+
+  await page.goto('/#/day/2026-11-12')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Hearing' })).toContainText('1h 00m')
+})
+
+test('the real sādhana export says what it will do before it does it', async ({ page }) => {
+  await open(page)
+  await bring(page, SADHANA)
+
+  await expect(page.locator('.prev h4')).toContainText('is a Sādhana tracker export')
+  await expect(page.locator('.prev .big')).toContainText('adds 341 days')
+  await expect(page.locator('.prev .big')).toContainText('finds nothing to disagree about')
+  // Nothing is written yet.
+  await expect(page.getByText('0 days · 0 notes · 0m logged')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.locator('.prev')).toHaveCount(0)
+  await expect(page.getByText(/^341 days · 0 notes/)).toBeVisible({ timeout: 20_000 })
+})
+
+test('leaving a file alone writes nothing', async ({ page }) => {
+  await open(page)
+  await bring(page, SADHANA)
+  await page.getByRole('button', { name: 'Leave it' }).click()
+  await expect(page.locator('.prev')).toHaveCount(0)
+  await expect(page.getByText('0 days · 0 notes · 0m logged')).toBeVisible()
+})
+
+test('both exports merge, and the overlap agrees', async ({ page }) => {
+  await open(page)
+  await bring(page, SADHANA)
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText(/^341 days/)).toBeVisible({ timeout: 20_000 })
+
+  await bring(page, TIMEBOX)
+  await expect(page.locator('.prev h4')).toContainText('is a Daily Timebox export')
+  await expect(page.locator('.prev .big')).toContainText('adds 1 day, updates 8 days')
+  await expect(page.locator('.prev .big')).toContainText('finds nothing to disagree about')
+
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText(/^342 days/)).toBeVisible()
+
+  // And the history is readable: a year's worth, not ten days. A year draws
+  // a cell per box per day — four thousand of them — so this one gets room.
+  await page.goto('/#/insights')
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'This year' }).click()
+  await expect(page.getByRole('heading', { name: /given across 34\d of 34\d days/ })).toBeVisible({ timeout: 20_000 })
+})
+
+test('an import can be undone', async ({ page }) => {
+  await open(page)
+  await bring(page, SADHANA)
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText(/^341 days/)).toBeVisible({ timeout: 20_000 })
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('0 days · 0 notes · 0m logged')).toBeVisible()
+})
+
+test('a file Anchor does not know is named, not guessed at', async ({ page }) => {
+  await open(page)
+  await page.getByLabel('A file to bring in').setInputFiles({
+    name: 'mystery.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('name,age\nAda,36\n'),
+  })
+  await expect(page.getByRole('alert')).toContainText('mystery.csv is not a file Anchor knows')
+  await expect(page.locator('.prev')).toHaveCount(0)
+})
+
+test('a backup restores everything, and restores it once', async ({ page }) => {
+  await open(page)
+  await bring(page, SADHANA)
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText(/^341 days/)).toBeVisible({ timeout: 20_000 })
+
+  // Take the backup the way a person does, then wipe and put it back.
+  const download = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Backup (JSON)' }).click(),
+  ]).then(([d]) => d)
+  const path = await download.path()
+  expect(download.suggestedFilename()).toMatch(/^anchor-backup-\d{4}-\d{2}-\d{2}\.json$/)
+
+  await page.getByRole('button', { name: 'Delete all 341 days' }).click()
+  await page.getByRole('button', { name: /^Confirm: delete all 341 days/ }).click()
+  await expect(page.getByText('0 days · 0 notes · 0m logged')).toBeVisible()
+
+  await bring(page, path!)
+  await expect(page.locator('.prev h4')).toContainText('is an Anchor backup')
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText(/^341 days/)).toBeVisible({ timeout: 20_000 })
+
+  // Again, to prove a restore does not double anything.
+  await bring(page, path!)
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText(/^341 days/)).toBeVisible({ timeout: 20_000 })
+})
+
+test('what is deleted can be put back', async ({ page }) => {
+  await open(page)
+  await bring(page, TIMEBOX)
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText(/^10 days/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Delete all 10 days' }).click()
+  await page.getByRole('button', { name: /^Confirm/ }).click()
+  await expect(page.getByText('0 days · 0 notes · 0m logged')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText(/^10 days/)).toBeVisible()
+})
+
+test('settings survive a reload', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'Temple' }).click()
+  await page.getByLabel('Hearing name').fill('Śravaṇam')
+  // A typed name is held back for a moment so storage is not hit on every
+  // keystroke; this waits that moment out rather than racing it.
+  await page.waitForTimeout(700)
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Temple' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Śravaṇam name')).toHaveValue('Śravaṇam')
+})
