@@ -1,8 +1,9 @@
 /** The smallest IndexedDB wrapper that does what Anchor needs. */
 
-const VERSION = 1
+// 2 added `outbox`, where writes wait while the network is away.
+const VERSION = 2
 
-export const STORES = ['meta', 'days', 'journal'] as const
+export const STORES = ['meta', 'days', 'journal', 'outbox'] as const
 export type StoreName = (typeof STORES)[number]
 
 export function openDb(name = 'anchor'): Promise<IDBDatabase> {
@@ -47,6 +48,13 @@ export async function idbDelete(db: IDBDatabase, store: StoreName, key: string):
 export async function idbClear(db: IDBDatabase, store: StoreName): Promise<void> {
   const tx = db.transaction(store, 'readwrite')
   await run(tx.objectStore(store).clear())
+}
+
+/** Every key in a store, in key order — which is also insertion order when
+ *  the keys are the padded sequence numbers the outbox uses. */
+export async function idbKeys(db: IDBDatabase, store: StoreName): Promise<string[]> {
+  const tx = db.transaction(store, 'readonly')
+  return run<string[]>(tx.objectStore(store).getAllKeys() as IDBRequest<string[]>)
 }
 
 /** Writes many records in one transaction. */

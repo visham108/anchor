@@ -1,8 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { App } from './App'
-import { Store } from './state/store'
-import { Toasts } from './state/toasts'
+import { Boot } from './Boot'
+import { SessionProvider } from './state/session'
 import { registerWorker } from './lib/updates'
 import './styles.css'
 
@@ -28,10 +27,8 @@ registerWorker()
 
 createRoot(host).render(
   <StrictMode>
-    <Store>
-      <Toasts>
-        <App />
-      </Toasts>
-    </Store>
+    <SessionProvider>
+      <Boot />
+    </SessionProvider>
   </StrictMode>,
 )

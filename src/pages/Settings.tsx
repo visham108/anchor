@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Download, Upload } from 'lucide-react'
 import { Seg } from '../components/ui'
 import { hm } from '../lib/date'
@@ -6,7 +6,10 @@ import { describeExport, exportFiles } from '../lib/export'
 import { previewImport, SOURCE_NAMES, type ImportPreview } from '../lib/import/detect'
 import { applyPlan } from '../lib/import/merge'
 import { useStore } from '../state/store'
+import { useSession } from '../state/session'
 import { useToast } from '../state/toasts'
+import { LocalBackend } from '../lib/backends/localBackend'
+import { SupabaseBackend } from '../lib/backends/supabaseBackend'
 import type { Snapshot } from '../lib/backends/types'
 import {
   CATEGORIES, DEFAULT_ACTIVITIES, type Activity, type CategoryKey, type Config,
@@ -39,6 +42,7 @@ export function SettingsPage() {
           <Week config={config} setConfig={setConfig} />
           <Reminders config={config} setConfig={setConfig} />
           <Appearance config={config} setConfig={setConfig} />
+          <Account applySnapshot={applySnapshot} />
           <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} />
           <Take snapshot={snapshot} />
           <Danger snapshot={snapshot} applySnapshot={applySnapshot} />
@@ -489,6 +493,113 @@ function Bring({ snapshot, applySnapshot, setActivities }: {
           </div>
         </div>
       )}
+    </Block>
+  )
+}
+
+/* ──────────────────────────────── account ───────────────────────────── */
+
+/**
+ * Signing in, and the one question it has to ask.
+ *
+ * An account that is empty and a device that is not is the ordinary way in:
+ * you used Anchor for a while, then decided you wanted it on your phone too.
+ * Anchor offers to carry the record up and never does it on its own, because
+ * the other reading — an account with history and a device with a day's
+ * worth — must not quietly overwrite the history.
+ */
+function Account({ applySnapshot }: { applySnapshot: (s: Snapshot) => Promise<void> }) {
+  const { session, available, signIn, signOut } = useSession()
+  const { backend } = useStore()
+  const toast = useToast()
+  const [problem, setProblem] = useState('')
+  const [offer, setOffer] = useState<Snapshot | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const cloud = backend instanceof SupabaseBackend ? backend : null
+
+  useEffect(() => {
+    if (!cloud) {
+      setOffer(null)
+      return
+    }
+    let live = true
+    void (async () => {
+      try {
+        if (!(await cloud.isEmpty())) return
+        // The record from before you signed in lives in its own database and
+        // is never written over; this is the only thing that reads it.
+        const device = await new LocalBackend().load()
+        const has = Object.keys(device.days).length + device.journal.length
+        if (live && has > 0) setOffer(device)
+      } catch {
+        // Offline, or the account could not be read. Nothing to offer, and
+        // nothing worth saying: the app works either way.
+      }
+    })()
+    return () => { live = false }
+  }, [cloud])
+
+  if (!available) return null
+
+  async function begin() {
+    setProblem('')
+    const failed = await signIn()
+    if (failed) setProblem(failed)
+  }
+
+  async function carryUp(device: Snapshot) {
+    setBusy(true)
+    try {
+      await applySnapshot(device)
+      setOffer(null)
+      toast.show('Your record is on this account now')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (session.status !== 'in') {
+    return (
+      <Block
+        title="Account"
+        note="Anchor works without one. Sign in only to carry the same record between devices."
+      >
+        <div className="row">
+          <button type="button" onClick={() => void begin()}>Sign in with Google</button>
+        </div>
+        {problem && <p className="warn" role="alert">{problem}</p>}
+      </Block>
+    )
+  }
+
+  return (
+    <Block title="Account" note={backend.describe()}>
+      <div className="row">
+        <span className="lab">{session.email}</span>
+        <button type="button" className="ghost" onClick={() => void signOut()}>Sign out</button>
+      </div>
+
+      {offer && (
+        <div className="prev">
+          <h4>This account is empty, and this device is not</h4>
+          <p className="cap">
+            {Object.keys(offer.days).length} days and {offer.journal.length} notes were recorded here
+            before you signed in. Nothing has been sent up, and nothing will be unless you say so.
+          </p>
+          <div className="row">
+            <button type="button" disabled={busy} onClick={() => void carryUp(offer)}>
+              Bring that record up
+            </button>
+            <button type="button" className="ghost" onClick={() => setOffer(null)}>Leave it here</button>
+          </div>
+        </div>
+      )}
+
+      <p className="cap">
+        Signing out leaves this account untouched and puts Anchor back on the record kept on this
+        device alone.
+      </p>
     </Block>
   )
 }

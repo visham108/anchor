@@ -193,3 +193,19 @@ test('settings survive a reload', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Temple' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Śravaṇam name')).toHaveValue('Śravaṇam')
 })
+
+test('an account is offered, never imposed', async ({ page }) => {
+  await open(page)
+
+  // Anchor opens into the on-device record with no account and no network.
+  // Signing in is a thing you may choose, at the bottom of Settings, not a
+  // wall in front of logging your minutes.
+  await expect(page.getByRole('heading', { name: 'Account', level: 3 })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
+  await expect(page.getByText('Anchor works without one.')).toBeVisible()
+  await expect(page.getByText('Saved on this device')).toBeVisible()
+
+  // And nothing about the offer stops the app working.
+  await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
+  await expect(page.getByText('A work day asks for 10h 35m across 12 boxes.')).toBeVisible()
+})

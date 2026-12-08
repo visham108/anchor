@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -69,7 +69,11 @@ function versionPlugin(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const supabaseUrl = process.env.VITE_SUPABASE_URL ?? ''
+  // From the .env files, not process.env: Vite does not put them there, and
+  // reading the wrong one silently widened the policy to the Supabase
+  // wildcard instead of this project's own host.
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const supabaseUrl = env.VITE_SUPABASE_URL ?? ''
   return {
     base: './',
     plugins: [react(), cspPlugin(supabaseUrl), versionPlugin()],

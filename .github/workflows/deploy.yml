@@ -28,13 +28,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build
-        # The Supabase URL shapes the Content-Security-Policy at build time.
-        # Absent, the policy falls back to the Supabase wildcard, which is
-        # correct but looser; set the variable in the repository's settings to
-        # narrow it. The anon key is not needed here — it is safe to commit and
-        # row-level security is what protects the data.
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+        # The Supabase URL and publishable key come from .env.production in
+        # the repository. Both are meant to be in the bundle, and row-level
+        # security is what protects the data, so there is nothing here for a
+        # repository secret to hold.
         run: npx vite build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
