@@ -1,0 +1,32 @@
+import type { Activity, Config, Day, JournalEntry } from '../types'
+
+/** Everything Anchor holds. Personal history is small enough to keep in memory. */
+export interface Snapshot {
+  config: Config
+  activities: Activity[]
+  days: Record<string, Day>
+  journal: JournalEntry[]
+}
+
+export function emptySnapshot(config: Config, activities: Activity[]): Snapshot {
+  return { config, activities, days: {}, journal: [] }
+}
+
+/**
+ * Where the data lives. Two implementations: this device only, and Supabase.
+ * Everything above this line is written once and works against either.
+ */
+export interface Backend {
+  readonly kind: 'local' | 'supabase'
+  /** A short line for the footer: what is saved, and where. */
+  describe(): string
+  load(): Promise<Snapshot>
+  saveConfig(config: Config): Promise<void>
+  saveActivities(activities: Activity[]): Promise<void>
+  saveDay(day: Day): Promise<void>
+  deleteDay(date: string): Promise<void>
+  saveEntry(entry: JournalEntry): Promise<void>
+  deleteEntry(id: string): Promise<void>
+  /** Used by restore and import; replaces wholesale. */
+  replaceAll(snapshot: Snapshot): Promise<void>
+}

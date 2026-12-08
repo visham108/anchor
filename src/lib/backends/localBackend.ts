@@ -1,0 +1,81 @@
+import type { Activity, Config, Day, JournalEntry } from '../types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG } from '../types'
+import { blankDay } from '../day'
+import { isDayKey } from '../date'
+import type { Backend, Snapshot } from './types'
+import { openDb, idbAll, idbGet, idbPut, idbDelete, idbClear, idbPutMany } from './idb'
+
+/**
+ * On-device storage. No account, no network — which is also how the
+ * end-to-end tests run the app, so this path stays honest.
+ */
+export class LocalBackend implements Backend {
+  readonly kind = 'local' as const
+  private db: IDBDatabase | null = null
+
+  constructor(private readonly dbName = 'anchor') {}
+
+  describe(): string {
+    return 'Saved on this device'
+  }
+
+  private async open(): Promise<IDBDatabase> {
+    if (!this.db) this.db = await openDb(this.dbName)
+    return this.db
+  }
+
+  async load(): Promise<Snapshot> {
+    const db = await this.open()
+    const [config, activities, days, journal] = await Promise.all([
+      idbGet<Config>(db, 'meta', 'config'),
+      idbGet<Activity[]>(db, 'meta', 'activities'),
+      idbAll<Day>(db, 'days'),
+      idbAll<JournalEntry>(db, 'journal'),
+    ])
+
+    const byDate: Record<string, Day> = {}
+    for (const d of days ?? []) {
+      if (d && isDayKey(d.date)) byDate[d.date] = { ...blankDay(d.date), ...d }
+    }
+
+    return {
+      config: { ...DEFAULT_CONFIG, ...(config ?? {}) },
+      activities: activities?.length ? activities : DEFAULT_ACTIVITIES.map((a) => ({ ...a })),
+      days: byDate,
+      journal: (journal ?? []).filter((e) => e && typeof e.id === 'string'),
+    }
+  }
+
+  async saveConfig(config: Config): Promise<void> {
+    await idbPut(await this.open(), 'meta', 'config', config)
+  }
+
+  async saveActivities(activities: Activity[]): Promise<void> {
+    await idbPut(await this.open(), 'meta', 'activities', activities)
+  }
+
+  async saveDay(day: Day): Promise<void> {
+    await idbPut(await this.open(), 'days', day.date, day)
+  }
+
+  async deleteDay(date: string): Promise<void> {
+    await idbDelete(await this.open(), 'days', date)
+  }
+
+  async saveEntry(entry: JournalEntry): Promise<void> {
+    await idbPut(await this.open(), 'journal', entry.id, entry)
+  }
+
+  async deleteEntry(id: string): Promise<void> {
+    await idbDelete(await this.open(), 'journal', id)
+  }
+
+  async replaceAll(snapshot: Snapshot): Promise<void> {
+    const db = await this.open()
+    await Promise.all([idbClear(db, 'days'), idbClear(db, 'journal')])
+    await idbPut(db, 'meta', 'config', snapshot.config)
+    await idbPut(db, 'meta', 'activities', snapshot.activities)
+    await idbPutMany(db, 'days', Object.entries(snapshot.days))
+    await idbPutMany(db, 'journal', snapshot.journal.map((e) => [e.id, e]))
+  }
+}

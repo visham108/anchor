@@ -1,0 +1,225 @@
+import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
+} from 'react'
+import type { Activity, Config, Day, JournalEntry } from '../lib/types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG } from '../lib/types'
+import { blankDay, orderActivities } from '../lib/day'
+import { todayKey } from '../lib/date'
+import type { Backend, Snapshot } from '../lib/backends/types'
+import { LocalBackend } from '../lib/backends/localBackend'
+import { loadCalendar, type VaisnavaCalendar } from '../lib/calendar'
+
+interface StoreValue {
+  ready: boolean
+  config: Config
+  activities: Activity[]
+  days: Record<string, Day>
+  journal: JournalEntry[]
+  calendar: VaisnavaCalendar | null
+  today: string
+  backend: Backend
+  saveNote: string
+
+  /** The stored day, or a blank one with the calendar's Ekādaśī applied. */
+  dayFor: (date: string) => Day
+  updateDay: (date: string, change: (day: Day) => Day) => void
+  replaceDay: (day: Day) => void
+  setConfig: (change: (c: Config) => Config) => void
+  setActivities: (next: Activity[]) => void
+  addEntry: (entry: JournalEntry) => void
+  updateEntry: (id: string, change: (e: JournalEntry) => JournalEntry) => void
+  removeEntry: (id: string) => void
+  applySnapshot: (next: Snapshot) => Promise<void>
+}
+
+const Ctx = createContext<StoreValue | null>(null)
+
+export function useStore(): StoreValue {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore must be used inside <Store>')
+  return s
+}
+
+/** Writes are optimistic: state first, storage a moment later. */
+const SAVE_DELAY = 400
+
+export function Store({ children, backend }: { children: ReactNode; backend?: Backend }) {
+  const be = useMemo(() => backend ?? new LocalBackend(), [backend])
+  const [ready, setReady] = useState(false)
+  const [config, setConfigState] = useState<Config>(DEFAULT_CONFIG)
+  const [activities, setActivitiesState] = useState<Activity[]>(() => DEFAULT_ACTIVITIES.map((a) => ({ ...a })))
+  const [days, setDays] = useState<Record<string, Day>>({})
+  const [journal, setJournal] = useState<JournalEntry[]>([])
+  const [calendar, setCalendar] = useState<VaisnavaCalendar | null>(null)
+  const [today, setToday] = useState(() => todayKey())
+  const [saveNote, setSaveNote] = useState('Opening…')
+
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+
+  useEffect(() => {
+    let live = true
+    be.load().then(
+      (snap) => {
+        if (!live) return
+        setConfigState(snap.config)
+        setActivitiesState(orderActivities(snap.activities))
+        setDays(snap.days)
+        setJournal(snap.journal)
+        setReady(true)
+        setSaveNote(be.describe())
+      },
+      (e: unknown) => {
+        if (!live) return
+        setReady(true)
+        setSaveNote(`Could not open your data: ${(e as Error).message}`)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [be])
+
+  // The Ekādaśī table for the chosen place.
+  useEffect(() => {
+    let live = true
+    loadCalendar(config.calendarPlace).then(
+      (c) => live && setCalendar(c),
+      () => undefined,
+    )
+  }, [config.calendarPlace])
+
+  // Roll over at midnight without a reload.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const k = todayKey()
+      setToday((prev) => (prev === k ? prev : k))
+    }, 30_000)
+    return () => clearInterval(id)
+  }, [])
+
+  const later = useCallback((key: string, run: () => Promise<void>) => {
+    const existing = timers.current.get(key)
+    if (existing) clearTimeout(existing)
+    timers.current.set(
+      key,
+      setTimeout(() => {
+        timers.current.delete(key)
+        run().then(
+          () => setSaveNote(be.describe()),
+          (e: unknown) => setSaveNote(`Not saved: ${(e as Error).message}`),
+        )
+      }, SAVE_DELAY),
+    )
+  }, [be])
+
+  const dayFor = useCallback(
+    (date: string): Day => {
+      const held = days[date]
+      if (held) return held
+      const fresh = blankDay(date)
+      // A date never touched takes its Ekādaśī from the calendar.
+      if (config.autoEkadasi && calendar?.isEkadasi(date)) fresh.type = 'ek'
+      return fresh
+    },
+    [days, calendar, config.autoEkadasi],
+  )
+
+  const replaceDay = useCallback(
+    (day: Day) => {
+      setDays((prev) => ({ ...prev, [day.date]: day }))
+      later(`day:${day.date}`, () => be.saveDay(day))
+    },
+    [be, later],
+  )
+
+  const updateDay = useCallback(
+    (date: string, change: (day: Day) => Day) => {
+      setDays((prev) => {
+        const base = prev[date] ?? (() => {
+          const d = blankDay(date)
+          if (config.autoEkadasi && calendar?.isEkadasi(date)) d.type = 'ek'
+          return d
+        })()
+        const next = change(base)
+        later(`day:${date}`, () => be.saveDay(next))
+        return { ...prev, [date]: next }
+      })
+    },
+    [be, later, calendar, config.autoEkadasi],
+  )
+
+  const setConfig = useCallback(
+    (change: (c: Config) => Config) => {
+      setConfigState((prev) => {
+        const next = change(prev)
+        later('config', () => be.saveConfig(next))
+        return next
+      })
+    },
+    [be, later],
+  )
+
+  const setActivities = useCallback(
+    (next: Activity[]) => {
+      const ordered = orderActivities(next)
+      setActivitiesState(ordered)
+      later('activities', () => be.saveActivities(ordered))
+    },
+    [be, later],
+  )
+
+  const addEntry = useCallback(
+    (entry: JournalEntry) => {
+      setJournal((prev) => [entry, ...prev])
+      later(`entry:${entry.id}`, () => be.saveEntry(entry))
+    },
+    [be, later],
+  )
+
+  const updateEntry = useCallback(
+    (id: string, change: (e: JournalEntry) => JournalEntry) => {
+      setJournal((prev) => {
+        const next = prev.map((e) => (e.id === id ? change(e) : e))
+        const changed = next.find((e) => e.id === id)
+        if (changed) later(`entry:${id}`, () => be.saveEntry(changed))
+        return next
+      })
+    },
+    [be, later],
+  )
+
+  const removeEntry = useCallback(
+    (id: string) => {
+      setJournal((prev) => prev.filter((e) => e.id !== id))
+      later(`entry:${id}`, () => be.deleteEntry(id))
+    },
+    [be, later],
+  )
+
+  const applySnapshot = useCallback(
+    async (next: Snapshot) => {
+      setConfigState(next.config)
+      setActivitiesState(orderActivities(next.activities))
+      setDays(next.days)
+      setJournal(next.journal)
+      await be.replaceAll(next)
+      setSaveNote(be.describe())
+    },
+    [be],
+  )
+
+  const value = useMemo<StoreValue>(
+    () => ({
+      ready, config, activities, days, journal, calendar, today, backend: be, saveNote,
+      dayFor, updateDay, replaceDay, setConfig, setActivities,
+      addEntry, updateEntry, removeEntry, applySnapshot,
+    }),
+    [
+      ready, config, activities, days, journal, calendar, today, be, saveNote,
+      dayFor, updateDay, replaceDay, setConfig, setActivities,
+      addEntry, updateEntry, removeEntry, applySnapshot,
+    ],
+  )
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
