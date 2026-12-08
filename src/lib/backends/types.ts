@@ -29,4 +29,6 @@ export interface Backend {
   deleteEntry(id: string): Promise<void>
   /** Used by restore and import; replaces wholesale. */
   replaceAll(snapshot: Snapshot): Promise<void>
+  /** Lets go of anything the backend is listening to. Not every one listens. */
+  dispose?(): void
 }

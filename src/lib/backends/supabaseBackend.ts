@@ -171,6 +171,7 @@ export class SupabaseBackend implements Backend {
   private outbox: Outbox | null = null
   private waiting = 0
   private note = 'Syncing…'
+  private unwatch: (() => void) | null = null
 
   constructor(
     private readonly client: SupabaseClient,
@@ -180,6 +181,22 @@ export class SupabaseBackend implements Backend {
     // Named for the account, so two people on one browser never meet, and so
     // the on-device-only record keeps its own database untouched.
     this.mirror = new LocalBackend(`anchor-cloud-${userId}`)
+
+    // Coming back into signal is when the queue should empty, and it can be
+    // the only chance: someone who edits on a plane and then puts the phone
+    // away makes no further write to carry the backlog out behind it.
+    const host = typeof window === 'undefined' ? null : window
+    if (host) {
+      const onBack = () => void this.flush()
+      host.addEventListener('online', onBack)
+      this.unwatch = () => host.removeEventListener('online', onBack)
+    }
+  }
+
+  /** Lets go of the reconnect listener; called when the account changes. */
+  dispose(): void {
+    this.unwatch?.()
+    this.unwatch = null
   }
 
   describe(): string {
@@ -199,11 +216,23 @@ export class SupabaseBackend implements Backend {
    * already shown the change on screen.
    */
   private async send(item: Pending): Promise<void> {
+    const q = await this.queue()
+
+    // If anything is already waiting, this change joins the back of the queue
+    // instead of going straight out. Sending it first would put it on the
+    // server ahead of writes that were made before it, and draining would
+    // then lay those older writes back over the top of it — clear a day on a
+    // plane, fill it in again after landing, and the day would end up empty.
+    if ((await q.size()) > 0) {
+      await q.add(item)
+      this.waiting = await q.size()
+      await this.flush()
+      return
+    }
+
     try {
       await this.push(item)
-      await this.flush()
     } catch {
-      const q = await this.queue()
       await q.add(item)
       this.waiting = await q.size()
     }

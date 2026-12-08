@@ -209,3 +209,35 @@ test('an account is offered, never imposed', async ({ page }) => {
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
   await expect(page.getByText('A work day asks for 10h 35m across 12 boxes.')).toBeVisible()
 })
+
+test('signing in asks Supabase for Google, with PKCE and a way back here', async ({ page }) => {
+  // The journey stops at Supabase's door. What Google does next is Google's,
+  // and needs a real password; what belongs to Anchor is the request it makes
+  // — the provider, the proof key, and an address that comes back to this app
+  // rather than to the root of the domain, which under a project page is a
+  // different site. A wrong value here is silent: the round trip simply
+  // strands you somewhere else, so it is worth asserting rather than trying.
+  const asked: string[] = []
+  await page.route('**/auth/v1/authorize*', (route) => {
+    asked.push(route.request().url())
+    return route.abort()
+  })
+
+  await open(page)
+  // Read it before the click: aborting the navigation leaves `page.url()`
+  // saying something other than where the app was.
+  const here = new URL(page.url()).origin
+  await page.getByRole('button', { name: 'Sign in with Google' }).click()
+  await expect.poll(() => asked.length, { timeout: 5000 }).toBe(1)
+
+  const query = new URL(asked[0]).searchParams
+  expect(query.get('provider')).toBe('google')
+  expect(query.get('code_challenge_method')).toBe('s256')
+  expect(query.get('code_challenge')).toBeTruthy()
+
+  // Back to the page we left, not to the origin.
+  const back = new URL(query.get('redirect_to') ?? '')
+  expect(back.origin).toBe(here)
+  expect(back.pathname).toBe('/')
+  expect(back.hash).toBe('')
+})
