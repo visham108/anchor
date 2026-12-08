@@ -25,7 +25,10 @@ function cspPlugin(supabaseUrl: string): Plugin {
     `default-src 'self'`,
     `base-uri 'self'`,
     `object-src 'none'`,
-    `frame-ancestors 'none'`,
+    // frame-ancestors is deliberately absent: a browser ignores it in a meta
+    // tag, and GitHub Pages cannot send response headers. main.tsx refuses to
+    // mount inside a frame instead, which is the defence that actually works
+    // here. Move it back into the policy if Anchor ever serves its own headers.
     `form-action 'self'`,
     // Inline styles are needed: CSS custom properties set per element and
     // framer-motion's animated transforms are written as style attributes.

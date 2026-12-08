@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * These run on this device only — IndexedDB, no account, no network — which is
+ * both the signed-out path and the one a test can trust.
+ */
+
+/** A known Ekādaśī in the generated New Delhi table, and a mahādvādaśī. */
+const EKADASI = '2026-12-04'
+const MAHADVADASI = '2026-11-21'
+/** An ordinary day a fortnight clear of either. */
+const REGULAR = '2026-11-12'
+
+async function open(page: Page, hash = '') {
+  await page.goto(`/#/${hash}`)
+  await expect(page.getByRole('heading', { name: 'Anchor', level: 1 })).toBeVisible()
+}
+
+test('logging minutes moves the ring, the totals and the chips', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+
+  const chips = page.getByRole('button', { name: /^Professional study/ })
+  await expect(chips).toBeVisible()
+
+  await page.getByLabel('Professional study minutes').fill('120')
+
+  // The chip clears once the minimum is met.
+  await expect(chips).toHaveCount(0)
+  await expect(page.getByRole('listitem').filter({ hasText: 'Professional study' })).toContainText('Minimum met')
+
+  // The ring reports the same thing to a screen reader.
+  await expect(page.getByRole('img', { name: /Day ring/ })).toHaveAccessibleName(/1 of 12 minimums met/)
+})
+
+test('Full fills a box and Clear can be undone', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const row = page.getByRole('listitem').filter({ hasText: 'Ārati and kīrtana' })
+
+  await row.getByRole('button', { name: 'Full' }).click()
+  await expect(row.getByLabel('Ārati and kīrtana minutes')).toHaveValue('15')
+
+  await row.getByRole('button', { name: 'Clear' }).click()
+  await expect(row.getByLabel('Ārati and kīrtana minutes')).toHaveValue('0')
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row.getByLabel('Ārati and kīrtana minutes')).toHaveValue('15')
+})
+
+test('an Ekādaśī is recognised, and japa asks for 25 rounds', async ({ page }) => {
+  await open(page, `day/${EKADASI}`)
+
+  await expect(page.getByRole('group', { name: 'Day type' }).getByRole('button', { name: 'Ekādaśī' }))
+    .toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Ekādaśī', { exact: false }).first()).toBeVisible()
+
+  // 25 rounds × 7.5 minutes = 188, the Ekādaśī japa minimum.
+  const japa = page.getByRole('listitem').filter({ hasText: 'Japa' })
+  await expect(japa).toContainText('3h 08m to go of 3h 08m')
+
+  await page.getByLabel('Japa rounds').fill('25')
+  await expect(japa.getByLabel('Japa minutes')).toHaveValue('188')
+  await expect(japa).toContainText('Minimum met')
+})
+
+test('a mahādvādaśī names itself and gives its pāraṇa window', async ({ page }) => {
+  await open(page, `day/${MAHADVADASI}`)
+  await expect(page.getByText(/Mahādvādaśī · pāraṇa 22 Nov, 06:49–08:49/)).toBeVisible()
+})
+
+test('an ordinary day is not marked Ekādaśī', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await expect(page.getByRole('group', { name: 'Day type' }).getByRole('button', { name: 'Regular' }))
+    .toHaveAttribute('aria-pressed', 'true')
+})
+
+test('rounds set the japa box, and the score follows', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+
+  await page.getByLabel('Japa rounds').fill('16')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Japa' }).getByLabel('Japa minutes'))
+    .toHaveValue('120')
+
+  await page.getByLabel('Woke at').fill('04:12')
+
+  const score = page.locator('.score')
+  // Wake 80, japa 100, and hearing, reading, sevā and the morning program all
+  // genuinely at zero. Only "in bed" is unknown, so it stays out of the mean:
+  // (80 + 0 + 0 + 0 + 100 + 0) / 6 = 30.
+  await expect(score.locator('.scoreTop .n')).toHaveText('30.0')
+  await expect(score.locator('.bars .r', { hasText: 'In bed' })).toContainText('—')
+  await expect(score).toContainText('Left out of the mean: In bed')
+})
+
+test('nothing scores above 100, however many rounds are chanted', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Japa rounds').fill('32')
+
+  // Twice the target. The component stops at 100 and the rest is reported as
+  // rounds beyond, never as more score.
+  const score = page.locator('.score')
+  await expect(score.locator('.bars .r', { hasText: 'Japa' })).toContainText('100')
+  await expect(score).toContainText('16 rounds beyond the minimum')
+  await expect(score.locator('.scoreTop .n')).not.toHaveText(/^(1[0-9][0-9]|[2-9][0-9][0-9])/)
+})
+
+test('a note is saved, tagged and shown under today', async ({ page }) => {
+  await open(page)
+
+  await page.getByLabel('Today’s note').fill('Heard the Bhāgavatam class twice. #hearing')
+  await page.getByRole('button', { name: 'Save note' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Notes today' })).toBeVisible()
+  const note = page.locator('.jcard').first()
+  await expect(note).toContainText('Heard the Bhāgavatam class twice.')
+  await expect(note).toContainText('#hearing')
+})
+
+test('what is entered survives a reload', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Reading minutes').fill('45')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Reading' })).toContainText('Minimum met')
+
+  await page.waitForTimeout(900) // the store writes a moment after the keystroke
+  await page.reload()
+
+  await expect(page.getByLabel('Reading minutes')).toHaveValue('45')
+})
