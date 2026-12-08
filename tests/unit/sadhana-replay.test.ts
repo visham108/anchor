@@ -1,0 +1,153 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { parseCsvRows } from '../../src/lib/import/csv'
+import { importSadhanaCsv } from '../../src/lib/import/sadhana'
+import {
+  scoreWake, scoreSleep, scoreMinutes, scoreSeva,
+  scoreMorningProgram, scoreInputs,
+} from '../../src/lib/sadhana/scoring'
+import { immersionPct } from '../../src/lib/sadhana/immersion'
+import { DEFAULT_CONFIG } from '../../src/lib/types'
+
+/**
+ * Replays the real 341-day export through the ported scoring engine.
+ *
+ * This is the test that proves the port is faithful: every component score the
+ * old app recorded must come back out of Anchor's own functions, for every
+ * single day, and the immersion percentage must match to the decimal place the
+ * export carries. Only japa is expected to differ, and only by the cap.
+ */
+
+const csv = readFileSync(resolve(__dirname, '../fixtures/sadhana-2026.csv'), 'utf8')
+const rows = parseCsvRows(csv)
+const devoteeType = 'grhastha' as const
+
+/** The japa tiers as the old app scored them, before the 100 ceiling. */
+function legacyJapaScore(rounds: number): number {
+  if (rounds >= 25) return 150
+  if (rounds >= 17) return 125
+  if (rounds >= 16) return 100
+  if (rounds >= 8) return 50
+  if (rounds >= 4) return 25
+  if (rounds >= 1) return 10
+  return 0
+}
+
+describe('sādhana export replay', () => {
+  it('reads all 341 days', () => {
+    expect(rows.length).toBe(341)
+    const { days, skipped } = importSadhanaCsv(csv)
+    expect(skipped).toEqual([])
+    expect(days.length).toBe(341)
+  })
+
+  it('reproduces every wake score', () => {
+    for (const r of rows) {
+      expect(scoreWake(r.wake_time), `wake ${r.wake_time} on ${r.date}`).toBe(Number(r.wake_score))
+    }
+  })
+
+  it('reproduces every sleep score', () => {
+    for (const r of rows) {
+      expect(scoreSleep(r.sleep_time), `sleep ${r.sleep_time} on ${r.date}`).toBe(Number(r.sleep_score))
+    }
+  })
+
+  it('reproduces every hearing and reading score', () => {
+    for (const r of rows) {
+      expect(scoreMinutes(Number(r.hearing_minutes)), `hearing on ${r.date}`).toBe(Number(r.hearing_score))
+      expect(scoreMinutes(Number(r.reading_minutes)), `reading on ${r.date}`).toBe(Number(r.reading_score))
+    }
+  })
+
+  it('reproduces every sevā score', () => {
+    for (const r of rows) {
+      expect(scoreSeva(Number(r.seva_minutes), devoteeType), `sevā on ${r.date}`).toBe(Number(r.seva_score))
+    }
+  })
+
+  it('reproduces every morning-program score', () => {
+    const { days } = importSadhanaCsv(csv)
+    days.forEach((day, i) => {
+      expect(scoreMorningProgram(day.morningProgram), `program on ${day.date}`).toBe(
+        Number(rows[i].morning_program_score),
+      )
+    })
+  })
+
+  it('reproduces every overall score under the old japa tiers', () => {
+    const { days } = importSadhanaCsv(csv)
+    days.forEach((day, i) => {
+      const r = rows[i]
+      const parts = [
+        scoreWake(day.wakeAt),
+        scoreSleep(day.sleepAt),
+        scoreMinutes(Number(r.hearing_minutes)),
+        scoreMinutes(Number(r.reading_minutes)),
+        scoreSeva(Number(r.seva_minutes), devoteeType),
+        legacyJapaScore(day.japaRounds ?? 0),
+        scoreMorningProgram(day.morningProgram),
+      ].filter((v): v is number => v != null)
+      const mean = parts.reduce((a, b) => a + b, 0) / parts.length
+      expect(mean, `overall on ${day.date}`).toBeCloseTo(Number(r.overall_score), 2)
+    })
+  })
+
+  it('reproduces every immersion percentage', () => {
+    const { days } = importSadhanaCsv(csv)
+    days.forEach((day, i) => {
+      const r = rows[i]
+      const pct = immersionPct({
+        japaRounds: day.japaRounds,
+        hearingMinutes: Number(r.hearing_minutes),
+        readingMinutes: Number(r.reading_minutes),
+        sevaMinutes: Number(r.seva_minutes),
+        morningProgram: day.morningProgram,
+        minutesPerRound: DEFAULT_CONFIG.minutesPerRound,
+      })
+      // The export carries one decimal place.
+      expect(Number(pct.toFixed(1)), `immersion on ${day.date}`).toBeCloseTo(Number(r.sadhana_immersion_pct), 1)
+    })
+  })
+
+  it('caps japa at 100 and reports the rest as beyond', () => {
+    const { days } = importSadhanaCsv(csv)
+    for (const day of days) {
+      const score = scoreInputs({
+        wakeAt: day.wakeAt,
+        sleepAt: day.sleepAt,
+        hearingMinutes: 0,
+        readingMinutes: 0,
+        sevaMinutes: 0,
+        japaRounds: day.japaRounds,
+        morningProgram: day.morningProgram,
+        roundTarget: DEFAULT_CONFIG.japaRoundsTarget,
+        devoteeType,
+      })
+      expect(score.components.japa).toBe(100)
+      expect(score.beyondRounds).toBe((day.japaRounds ?? 0) - DEFAULT_CONFIG.japaRoundsTarget)
+      expect(score.overall!).toBeLessThanOrEqual(100)
+    }
+  })
+
+  it('never produces an overall above 100 across the whole history', () => {
+    const { days } = importSadhanaCsv(csv)
+    for (const day of days) {
+      const mins = (id: string) => Math.round((day.log[id] ?? 0) / 60)
+      const score = scoreInputs({
+        wakeAt: day.wakeAt,
+        sleepAt: day.sleepAt,
+        hearingMinutes: mins('hear'),
+        readingMinutes: mins('read'),
+        sevaMinutes: mins('seva'),
+        japaRounds: day.japaRounds,
+        morningProgram: day.morningProgram,
+        roundTarget: DEFAULT_CONFIG.japaRoundsTarget,
+        devoteeType,
+      })
+      expect(score.overall!).toBeLessThanOrEqual(100)
+      expect(score.overall!).toBeGreaterThanOrEqual(0)
+    }
+  })
+})

@@ -1,0 +1,125 @@
+import type { Activity, Config, Day, CategoryKey, MorningProgram } from './types'
+import { EMPTY_PROGRAM } from './types'
+import { weekday } from './date'
+
+/** A day with nothing recorded. */
+export function blankDay(date: string): Day {
+  return {
+    date,
+    type: 'reg',
+    off: null,
+    gymOff: false,
+    log: {},
+    wakeAt: null,
+    sleepAt: null,
+    japaRounds: null,
+    morningProgram: { ...EMPTY_PROGRAM },
+    blooped: false,
+    bloopNote: '',
+    legacyScores: null,
+  }
+}
+
+/** Whether this date counts as a non-work day: explicit choice wins. */
+export function isOffDay(day: Day, config: Config): boolean {
+  if (typeof day.off === 'boolean') return day.off
+  return config.offDays.includes(weekday(day.date))
+}
+
+/** The japa time box's minimum on Ekādaśī, derived from the round target. */
+export function ekadasiJapaMinutes(config: Config): number {
+  return Math.round(config.japaEkadasiRounds * config.minutesPerRound)
+}
+
+/** The rounds that score full marks on this day. */
+export function japaRoundTarget(day: Day, config: Config): number {
+  return day.type === 'ek' ? config.japaEkadasiRounds : config.japaRoundsTarget
+}
+
+/** Daily minimum in minutes for an activity on a given day. 0 means "off". */
+export function target(activity: Activity, day: Day, config: Config): number {
+  if (!activity.enabled) return 0
+  if (activity.id === 'gym' && day.gymOff) return 0
+  if (activity.id === 'japa' && day.type === 'ek') return ekadasiJapaMinutes(config)
+  return isOffDay(day, config) ? activity.minOff : activity.minWork
+}
+
+/** Minutes logged against an activity, rounded as the app displays them. */
+export function mins(activity: Activity, day: Day): number {
+  return Math.round((day.log[activity.id] ?? 0) / 60)
+}
+
+/** Progress toward the minimum, capped at 1. */
+export function prog(activity: Activity, day: Day, config: Config): number {
+  const t = target(activity, day, config)
+  return t ? Math.min(1, mins(activity, day) / t) : 0
+}
+
+export function met(activity: Activity, day: Day, config: Config): boolean {
+  const t = target(activity, day, config)
+  return t > 0 && mins(activity, day) >= t
+}
+
+/** Sum of every active minimum: the day's budget. */
+export function budget(activities: Activity[], day: Day, config: Config): number {
+  return activities.reduce((s, a) => s + target(a, day, config), 0)
+}
+
+/** Minutes beyond the minimums, summed across boxes. */
+export function extra(activities: Activity[], day: Day, config: Config): number {
+  return activities.reduce((s, a) => {
+    const t = target(a, day, config)
+    return s + (t ? Math.max(0, mins(a, day) - t) : 0)
+  }, 0)
+}
+
+/** Total minutes engaged across enabled boxes, minimums or not. */
+export function logged(activities: Activity[], day: Day): number {
+  return activities.reduce((s, a) => s + (a.enabled ? mins(a, day) : 0), 0)
+}
+
+/** Minutes that counted toward a minimum (engaged, less the overflow). */
+export function toward(activities: Activity[], day: Day, config: Config): number {
+  return activities.reduce((s, a) => s + Math.min(mins(a, day), target(a, day, config)), 0)
+}
+
+/** Minutes still open across all minimums. */
+export function openMinutes(activities: Activity[], day: Day, config: Config): number {
+  return activities.reduce((s, a) => s + Math.max(0, target(a, day, config) - mins(a, day)), 0)
+}
+
+/** A day is tracked once anything at all has been logged against it. */
+export function isTracked(day: Day | undefined): boolean {
+  if (!day) return false
+  if (Object.values(day.log).some((v) => v > 0)) return true
+  // Sādhana-only entries count too: a day may carry a wake time and rounds
+  // without a single time box filled in.
+  return day.japaRounds != null || day.wakeAt != null || day.sleepAt != null || anyProgram(day.morningProgram)
+}
+
+export function anyProgram(p: MorningProgram): boolean {
+  return Boolean(p.mangala || p.japaSession || p.guruPuja || p.bhagavatam)
+}
+
+export function allMet(activities: Activity[], day: Day, config: Config): boolean {
+  const live = activities.filter((a) => target(a, day, config) > 0)
+  return live.length > 0 && live.every((a) => met(a, day, config))
+}
+
+/** Minutes engaged per category. */
+export function byCategory(activities: Activity[], day: Day): Record<CategoryKey, number> {
+  const out: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0 }
+  for (const a of activities) if (a.enabled) out[a.category] += mins(a, day)
+  return out
+}
+
+/** Sorted, enabled-first view of the activity list. */
+export function orderActivities(activities: Activity[]): Activity[] {
+  return [...activities].sort((a, b) => a.position - b.position)
+}
+
+/** Writes minutes to a day's log, clamped to the input's own limits. */
+export function withMinutes(day: Day, activityId: string, minutes: number): Day {
+  const v = Math.max(0, Math.min(900, Math.round(minutes)))
+  return { ...day, log: { ...day.log, [activityId]: v * 60 } }
+}

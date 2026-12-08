@@ -1,0 +1,146 @@
+/** Category keys, as used by the reference app and the CSS custom properties. */
+export type CategoryKey = 's' | 'm' | 'f' | 'b'
+
+export const CATEGORIES: Record<CategoryKey, string> = {
+  s: 'Spiritual',
+  m: 'Professional and growth',
+  f: 'Family',
+  b: 'Body',
+}
+
+/** Maps the category labels used in the Timebox CSV exports back to keys. */
+export const CATEGORY_BY_LABEL: Record<string, CategoryKey> = {
+  Spiritual: 's',
+  'Professional and growth': 'm',
+  Family: 'f',
+  Body: 'b',
+}
+
+export interface Activity {
+  id: string
+  name: string
+  description: string
+  category: CategoryKey
+  /** Daily minimum in minutes on a work day. */
+  minWork: number
+  /** Daily minimum in minutes on a non-work day. */
+  minOff: number
+  position: number
+  enabled: boolean
+}
+
+export type DayType = 'reg' | 'ek'
+
+/** A morning-program section: not attended, attended, or attended at a time. */
+export type ProgramSection = false | true | string
+
+export interface MorningProgram {
+  mangala: ProgramSection
+  japaSession: ProgramSection
+  guruPuja: ProgramSection
+  bhagavatam: ProgramSection
+}
+
+export const EMPTY_PROGRAM: MorningProgram = {
+  mangala: false,
+  japaSession: false,
+  guruPuja: false,
+  bhagavatam: false,
+}
+
+export interface Day {
+  /** 'YYYY-MM-DD' in the user's timezone. */
+  date: string
+  type: DayType
+  /** Explicit non-work choice. `null` means "use the weekday default". */
+  off: boolean | null
+  gymOff: boolean
+  /** Seconds logged per activity id. Stored in seconds, shown in minutes. */
+  log: Record<string, number>
+  wakeAt: string | null
+  sleepAt: string | null
+  japaRounds: number | null
+  morningProgram: MorningProgram
+  blooped: boolean
+  bloopNote: string
+  /** Scores the old Sādhana app recorded, kept for reference only. */
+  legacyScores: Record<string, number> | null
+}
+
+export interface JournalEntry {
+  id: string
+  /** ISO timestamp of when it was written. */
+  at: string
+  /** 'YYYY-MM-DD' local day the entry belongs to. */
+  date: string
+  title: string
+  body: string
+  tags: string[]
+  mood: number | null
+  pinned: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type DevoteeType = 'temple' | 'grhastha'
+export type ImmersionBasis = 'day' | 'waking'
+export type ThemeChoice = 'system' | 'light' | 'dark'
+
+export interface Config {
+  devoteeType: DevoteeType
+  /**
+   * Rounds that score 100 on a regular day. Note this is deliberately not the
+   * same as the japa time box's minimum (128 min ≈ 17 rounds): the box tracks
+   * time given, the score rewards the vow of 16. On Ekādaśī the two are aligned.
+   */
+  japaRoundsTarget: number
+  /** Rounds that score 100 on Ekādaśī; also drives the Ekādaśī japa minimum. */
+  japaEkadasiRounds: number
+  /** Minutes per round, the link between rounds and the japa time box. */
+  minutesPerRound: number
+  /** Weekdays (0 = Sunday) that default to non-work. */
+  offDays: number[]
+  immersionBasis: ImmersionBasis
+  calendarPlace: string
+  autoEkadasi: boolean
+  checkInHours: number
+  quietFrom: string
+  quietTo: string
+  theme: ThemeChoice
+  timezone: string
+}
+
+export const DEFAULT_CONFIG: Config = {
+  devoteeType: 'grhastha',
+  japaRoundsTarget: 16,
+  japaEkadasiRounds: 25,
+  minutesPerRound: 7.5,
+  offDays: [],
+  immersionBasis: 'day',
+  calendarPlace: 'new-delhi',
+  autoEkadasi: true,
+  checkInHours: 3,
+  quietFrom: '22:00',
+  quietTo: '05:00',
+  theme: 'system',
+  timezone: 'Asia/Kolkata',
+}
+
+/** The twelve boxes from SPEC §2, in display order. */
+export const DEFAULT_ACTIVITIES: Activity[] = [
+  { id: 'japa', name: 'Japa', description: '17 rounds ≈ 2h 08m', category: 's', minWork: 128, minOff: 128, position: 1, enabled: true },
+  { id: 'hear', name: 'Hearing', description: 'Lectures, kīrtana, kathā', category: 's', minWork: 30, minOff: 60, position: 2, enabled: true },
+  { id: 'read', name: 'Reading', description: 'Śrīla Prabhupāda’s books', category: 's', minWork: 30, minOff: 60, position: 3, enabled: true },
+  { id: 'shloka', name: 'Śloka recitation', description: 'Preferably with the children', category: 's', minWork: 20, minOff: 20, position: 4, enabled: true },
+  { id: 'study', name: 'Professional study', description: 'Deep study, phone away', category: 'm', minWork: 120, minOff: 120, position: 5, enabled: true },
+  { id: 'pod', name: 'Podcasts and webinars', description: 'Professional podcasts, webinars, video lessons, articles', category: 'm', minWork: 30, minOff: 30, position: 6, enabled: true },
+  { id: 'work', name: 'Professional work', description: 'Focused work', category: 'm', minWork: 120, minOff: 30, position: 7, enabled: true },
+  { id: 'seva', name: 'Seva', description: 'Serving Guru Mahārāja, Śrīla Prabhupāda and the mission', category: 's', minWork: 30, minOff: 60, position: 8, enabled: true },
+  { id: 'idea', name: 'Ideation', description: 'Thought leadership: ideas for the movement, ventures and business', category: 'm', minWork: 30, minOff: 30, position: 9, enabled: true },
+  { id: 'teach', name: 'Teaching children', description: 'Lessons, stories, one-to-one time', category: 'f', minWork: 30, minOff: 30, position: 10, enabled: true },
+  { id: 'arati', name: 'Ārati and kīrtana', description: 'Preferably with the children', category: 's', minWork: 15, minOff: 15, position: 11, enabled: true },
+  { id: 'gym', name: 'Gym', description: 'Strength and conditioning', category: 'b', minWork: 45, minOff: 45, position: 12, enabled: true },
+]
+
+/** Activity ids the sādhana score reads. */
+export const SADHANA_IDS = { hearing: 'hear', reading: 'read', seva: 'seva', japa: 'japa' } as const

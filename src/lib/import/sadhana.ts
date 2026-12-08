@@ -1,0 +1,119 @@
+import type { Day, MorningProgram, ProgramSection } from '../types'
+import { EMPTY_PROGRAM } from '../types'
+import { blankDay } from '../day'
+import { isDayKey, isTime } from '../date'
+import { parseCsvRows } from './csv'
+
+/**
+ * Reads the Sādhana tracker's CSV export.
+ *
+ * Header, as exported:
+ *   date, wake_time, sleep_time, hearing_minutes, reading_minutes,
+ *   seva_minutes, japa_rounds, mangala_arati, japa, guru_puja, bhagavatam,
+ *   blooped, wake_score, sleep_score, hearing_score, reading_score,
+ *   seva_score, japa_score, morning_program_score, overall_score,
+ *   sadhana_immersion_pct
+ *
+ * Note `japa` is the morning *japa session* attendance, not rounds — rounds
+ * live in `japa_rounds`. The `*_score` columns are not trusted as scores: they
+ * were produced under the old rules where japa could reach 150. They are kept
+ * verbatim in `legacyScores` and every score is recomputed from the raw inputs.
+ */
+
+export const SADHANA_COLUMNS = [
+  'date', 'wake_time', 'sleep_time', 'hearing_minutes', 'reading_minutes',
+  'seva_minutes', 'japa_rounds', 'mangala_arati', 'japa', 'guru_puja',
+  'bhagavatam', 'blooped',
+] as const
+
+const LEGACY_COLUMNS = [
+  'wake_score', 'sleep_score', 'hearing_score', 'reading_score', 'seva_score',
+  'japa_score', 'morning_program_score', 'overall_score', 'sadhana_immersion_pct',
+] as const
+
+export interface SadhanaImportResult {
+  days: Day[]
+  skipped: Array<{ row: number; reason: string }>
+}
+
+function bool(v: string | undefined): boolean {
+  const s = (v ?? '').trim().toLowerCase()
+  return s === 'true' || s === 'yes' || s === 'y' || s === '1'
+}
+
+/** `yes`/`no` or an `HH:MM` arrival time. */
+function section(v: string | undefined): ProgramSection {
+  const s = (v ?? '').trim()
+  if (!s) return false
+  if (isTime(s)) return s
+  return bool(s)
+}
+
+function num(v: string | undefined): number | null {
+  const s = (v ?? '').trim()
+  if (s === '') return null
+  const n = Number(s)
+  return Number.isFinite(n) ? n : null
+}
+
+function time(v: string | undefined): string | null {
+  const s = (v ?? '').trim()
+  return isTime(s) ? s : null
+}
+
+export function looksLikeSadhanaCsv(text: string): boolean {
+  const first = text.slice(0, 400).toLowerCase()
+  return first.includes('japa_rounds') && first.includes('date')
+}
+
+export function importSadhanaCsv(text: string): SadhanaImportResult {
+  const rows = parseCsvRows(text)
+  const days: Day[] = []
+  const skipped: Array<{ row: number; reason: string }> = []
+
+  rows.forEach((r, idx) => {
+    const date = (r.date ?? '').trim()
+    if (!isDayKey(date)) {
+      skipped.push({ row: idx + 2, reason: `"${date}" is not a date` })
+      return
+    }
+
+    const program: MorningProgram = {
+      ...EMPTY_PROGRAM,
+      mangala: section(r.mangala_arati),
+      japaSession: section(r.japa),
+      guruPuja: section(r.guru_puja),
+      bhagavatam: section(r.bhagavatam),
+    }
+
+    const legacy: Record<string, number> = {}
+    for (const c of LEGACY_COLUMNS) {
+      const n = num(r[c])
+      if (n != null) legacy[c] = n
+    }
+
+    // Hearing, reading and sevā are time boxes in Anchor, so they go into the
+    // day's log in seconds rather than living as separate sādhana fields.
+    const log: Record<string, number> = {}
+    const hear = num(r.hearing_minutes)
+    const read = num(r.reading_minutes)
+    const seva = num(r.seva_minutes)
+    if (hear != null && hear > 0) log.hear = Math.round(hear) * 60
+    if (read != null && read > 0) log.read = Math.round(read) * 60
+    if (seva != null && seva > 0) log.seva = Math.round(seva) * 60
+
+    const day: Day = {
+      ...blankDay(date),
+      log,
+      wakeAt: time(r.wake_time),
+      sleepAt: time(r.sleep_time),
+      japaRounds: num(r.japa_rounds),
+      morningProgram: program,
+      blooped: bool(r.blooped),
+      legacyScores: Object.keys(legacy).length ? legacy : null,
+    }
+    days.push(day)
+  })
+
+  return { days, skipped }
+}

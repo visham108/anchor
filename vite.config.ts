@@ -1,0 +1,78 @@
+import { defineConfig, type Plugin } from 'vite'
+import react from '@vitejs/plugin-react'
+import { writeFileSync, mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+/**
+ * Builds the Content-Security-Policy and injects it into index.html.
+ * The allow-list is deliberately tiny: our own origin, Supabase, Google
+ * Fonts, and Google's OAuth endpoint. Nothing else can be reached.
+ */
+function cspPlugin(supabaseUrl: string): Plugin {
+  let host = 'https://*.supabase.co'
+  let wsHost = 'wss://*.supabase.co'
+  try {
+    if (supabaseUrl) {
+      const u = new URL(supabaseUrl)
+      host = u.origin
+      wsHost = `wss://${u.host}`
+    }
+  } catch {
+    /* fall back to the wildcard */
+  }
+
+  const csp = [
+    `default-src 'self'`,
+    `base-uri 'self'`,
+    `object-src 'none'`,
+    `frame-ancestors 'none'`,
+    `form-action 'self'`,
+    // Inline styles are needed: CSS custom properties set per element and
+    // framer-motion's animated transforms are written as style attributes.
+    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
+    `font-src 'self' https://fonts.gstatic.com`,
+    `script-src 'self'`,
+    `img-src 'self' data: blob:`,
+    `connect-src 'self' ${host} ${wsHost}`,
+    `worker-src 'self'`,
+    `manifest-src 'self'`,
+  ].join('; ')
+
+  return {
+    name: 'anchor-csp',
+    transformIndexHtml(html) {
+      return html.replace(
+        '<!--CSP-->',
+        `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
+      )
+    },
+  }
+}
+
+/** Writes a build id the running app polls, so it can offer "Reload". */
+function versionPlugin(): Plugin {
+  return {
+    name: 'anchor-version',
+    apply: 'build',
+    closeBundle() {
+      const dir = resolve(process.cwd(), 'dist')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(
+        resolve(dir, 'version.json'),
+        JSON.stringify({ build: Date.now().toString(36), at: new Date().toISOString() }),
+      )
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const supabaseUrl = process.env.VITE_SUPABASE_URL ?? ''
+  return {
+    base: './',
+    plugins: [react(), cspPlugin(supabaseUrl), versionPlugin()],
+    build: {
+      target: 'es2022',
+      sourcemap: mode !== 'production',
+    },
+  }
+})
