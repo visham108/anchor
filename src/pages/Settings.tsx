@@ -209,7 +209,7 @@ function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSette
           />
         </Field>
 
-        <Field label="Rounds that score 100" note="The vow, not the box: the japa box measures time given.">
+        <Field label="Rounds that score 100" note={`The japa box asks for the same: ${hm(Math.round(config.japaRoundsTarget * config.minutesPerRound))} on a regular day.`}>
           <input
             type="number" min={1} max={200} step={1}
             aria-label="Rounds that score 100 on a regular day"
@@ -236,6 +236,15 @@ function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSette
               const n = Number(e.target.value)
               if (Number.isFinite(n) && n > 0 && n <= 60) setConfig((c) => ({ ...c, minutesPerRound: n }))
             }}
+          />
+        </Field>
+
+        <Field label="How long your ārati runs" note="Ticking Maṅgala Ārati puts this in the Ārati box. Type over it any time; the toggle only takes back what it put there.">
+          <input
+            type="number" min={0} max={900} step={5}
+            aria-label="Minutes an ārati runs"
+            value={config.aratiMinutes}
+            onChange={(e) => setConfig((c) => ({ ...c, aratiMinutes: clamp(e.target.value, 900) }))}
           />
         </Field>
 

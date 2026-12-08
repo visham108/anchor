@@ -139,7 +139,7 @@ describe('the CSV exports', () => {
     const rows = parseCsvRows(activitiesCsv(SNAPSHOT))
     expect(rows).toHaveLength(12)
     expect(rows[0]!.id).toBe('japa')
-    expect(rows[0]!.min_work).toBe('128')
+    expect(rows[0]!.min_work).toBe('120')
   })
 
   it('hands over four files, named by date', () => {

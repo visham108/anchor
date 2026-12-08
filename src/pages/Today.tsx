@@ -6,7 +6,7 @@ import { MorningProgramCard, SadhanaQuick, ScoreCard } from '../components/sadha
 import { NumberField, Seg } from '../components/ui'
 import { addDays, formatDay, formatDayLong, hm, isDayKey } from '../lib/date'
 import {
-  extra, isOffDay, logged, met, mins, openMinutes, target, withMinutes,
+  extra, isOffDay, logged, met, mins, openMinutes, target, withMinutes, withProgram,
 } from '../lib/day'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
@@ -219,7 +219,7 @@ export function Today() {
           <div className="strip2">
             <MorningProgramCard
               program={day.morningProgram}
-              onChange={(next) => change((d) => ({ ...d, morningProgram: next }))}
+              onChange={(next) => change((d) => withProgram(d, next, config))}
               blooped={day.blooped}
               bloopNote={day.bloopNote}
               onBloop={(blooped, note) => change((d) => ({ ...d, blooped, bloopNote: note }))}

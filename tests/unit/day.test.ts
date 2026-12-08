@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   blankDay, target, mins, met, prog, budget, extra, logged, toward,
-  openMinutes, isTracked, allMet, isOffDay, ekadasiJapaMinutes, withMinutes, byCategory,
+  openMinutes, isTracked, allMet, isOffDay, ekadasiJapaMinutes, withMinutes, withProgram, byCategory,
 } from '../../src/lib/day'
-import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Config, type Day } from '../../src/lib/types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, type Config, type Day } from '../../src/lib/types'
 import { hm, addDays, daysBetween, weekStart, keysBetween } from '../../src/lib/date'
 
 const acts = DEFAULT_ACTIVITIES
@@ -11,13 +11,15 @@ const cfg: Config = DEFAULT_CONFIG
 const day = (over: Partial<Day> = {}): Day => ({ ...blankDay('2026-12-07'), ...over })
 
 describe('daily budgets from SPEC §2', () => {
-  it('a work day asks for 10h 28m', () => {
-    expect(budget(acts, day(), cfg)).toBe(628)
-    expect(hm(628)).toBe('10h 28m')
+  // 620, not the SPEC's 628: the japa box now asks for the 16 rounds that
+  // score 100 rather than 17, so the two numbers are one number.
+  it('a work day asks for 10h 20m', () => {
+    expect(budget(acts, day(), cfg)).toBe(620)
+    expect(hm(620)).toBe('10h 20m')
   })
 
-  it('a non-work day also asks for 10h 28m', () => {
-    expect(budget(acts, day({ off: true }), cfg)).toBe(628)
+  it('a non-work day also asks for 10h 20m', () => {
+    expect(budget(acts, day({ off: true }), cfg)).toBe(620)
   })
 
   it('Ekādaśī asks for 11h 28m under the 25-round target', () => {
@@ -26,15 +28,21 @@ describe('daily budgets from SPEC §2', () => {
     expect(hm(688)).toBe('11h 28m')
   })
 
+  it('the japa box is exactly the round target, so chanting it fills it', () => {
+    const japa = acts.find((a) => a.id === 'japa')!
+    expect(japa.minWork).toBe(Math.round(cfg.japaRoundsTarget * cfg.minutesPerRound))
+    expect(japa.minWork).toBe(japa.minOff)
+  })
+
   it('a rest day drops the gym box out of the budget', () => {
-    expect(budget(acts, day({ gymOff: true }), cfg)).toBe(628 - 45)
+    expect(budget(acts, day({ gymOff: true }), cfg)).toBe(620 - 45)
     const gym = acts.find((a) => a.id === 'gym')!
     expect(target(gym, day({ gymOff: true }), cfg)).toBe(0)
   })
 
   it('a disabled box drops out entirely', () => {
     const without = acts.map((a) => (a.id === 'pod' ? { ...a, enabled: false } : a))
-    expect(budget(without, day(), cfg)).toBe(628 - 30)
+    expect(budget(without, day(), cfg)).toBe(620 - 30)
   })
 })
 
@@ -73,7 +81,7 @@ describe('progress against a minimum', () => {
     expect(toward(acts, d, cfg)).toBe(30)
     expect(extra(acts, d, cfg)).toBe(20)
     expect(logged(acts, d)).toBe(50)
-    expect(openMinutes(acts, d, cfg)).toBe(628 - 30)
+    expect(openMinutes(acts, d, cfg)).toBe(620 - 30)
   })
 
   it('never counts an off box as met', () => {
@@ -124,7 +132,7 @@ describe('category totals', () => {
 describe('date helpers', () => {
   it('formats durations the way both apps do', () => {
     expect(hm(128)).toBe('2h 08m')
-    expect(hm(628)).toBe('10h 28m')
+    expect(hm(620)).toBe('10h 20m')
     expect(hm(45)).toBe('45m')
     expect(hm(0)).toBe('0m')
   })
@@ -148,5 +156,45 @@ describe('date helpers', () => {
 
   it('lists an inclusive range', () => {
     expect(keysBetween('2026-12-05', '2026-12-08')).toEqual(['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'])
+  })
+})
+
+describe('ārati fills itself from the morning program', () => {
+  const on = { ...EMPTY_PROGRAM, mangala: true as const }
+  const off = { ...EMPTY_PROGRAM }
+
+  it('ticking Maṅgala Ārati puts the configured length in the box', () => {
+    const d = withProgram(day(), on, cfg)
+    expect(mins(acts.find((a) => a.id === 'arati')!, d)).toBe(45)
+    expect(d.morningProgram.mangala).toBe(true)
+  })
+
+  it('un-ticking takes back exactly what it put there', () => {
+    const d = withProgram(withProgram(day(), on, cfg), off, cfg)
+    expect(d.log.arati).toBe(0)
+  })
+
+  it('leaves a longer entry alone, both ways', () => {
+    const longer = { ...day({ log: { arati: 70 * 60 } }), morningProgram: off }
+    const ticked = withProgram(longer, on, cfg)
+    expect(ticked.log.arati).toBe(70 * 60)
+    // And un-ticking does not take 45 off a figure it never wrote.
+    expect(withProgram(ticked, off, cfg).log.arati).toBe(70 * 60)
+  })
+
+  it('tops a shorter entry up, because attending is at least the ārati', () => {
+    const shorter = { ...day({ log: { arati: 10 * 60 } }), morningProgram: off }
+    expect(withProgram(shorter, on, cfg).log.arati).toBe(45 * 60)
+  })
+
+  it('touches no box when another section is toggled', () => {
+    const d = withProgram(day({ log: { arati: 12 * 60 } }), { ...EMPTY_PROGRAM, guruPuja: true }, cfg)
+    expect(d.log.arati).toBe(12 * 60)
+    expect(d.morningProgram.guruPuja).toBe(true)
+  })
+
+  it('does nothing at all when the length is set to zero', () => {
+    const none: Config = { ...cfg, aratiMinutes: 0 }
+    expect(withProgram(day(), on, none).log.arati).toBeUndefined()
   })
 })

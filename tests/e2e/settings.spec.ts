@@ -29,7 +29,7 @@ test('a box can be renamed, recategorised, reordered and turned off', async ({ p
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
   await page.getByLabel('Hearing name').fill('Śravaṇam')
   await page.getByLabel('Gym category').selectOption('f')
-  await expect(page.getByText('A work day asks for 10h 43m across 12 boxes.')).toBeVisible()
+  await expect(page.getByText('A work day asks for 10h 35m across 12 boxes.')).toBeVisible()
 
   await page.getByLabel('Japa is tracked').uncheck()
   await expect(page.getByText('A work day asks for 8h 35m across 11 boxes.')).toBeVisible()

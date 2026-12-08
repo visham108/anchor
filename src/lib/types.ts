@@ -89,15 +89,22 @@ export type ThemeChoice = 'system' | 'light' | 'dark'
 export interface Config {
   devoteeType: DevoteeType
   /**
-   * Rounds that score 100 on a regular day. Note this is deliberately not the
-   * same as the japa time box's minimum (128 min ≈ 17 rounds): the box tracks
-   * time given, the score rewards the vow of 16. On Ekādaśī the two are aligned.
+   * Rounds that score 100 on a regular day. The japa box's minimum is this
+   * many rounds' worth of minutes, so entering the rounds fills the box
+   * exactly: one number, asked once.
    */
   japaRoundsTarget: number
   /** Rounds that score 100 on Ekādaśī; also drives the Ekādaśī japa minimum. */
   japaEkadasiRounds: number
   /** Minutes per round, the link between rounds and the japa time box. */
   minutesPerRound: number
+  /**
+   * How long your ārati runs. Ticking Maṅgala Ārati in the morning program
+   * puts this many minutes in the Ārati box, because attending is the time:
+   * being there and then typing how long you were there is the same answer
+   * twice.
+   */
+  aratiMinutes: number
   /** Weekdays (0 = Sunday) that default to non-work. */
   offDays: number[]
   immersionBasis: ImmersionBasis
@@ -115,6 +122,7 @@ export const DEFAULT_CONFIG: Config = {
   japaRoundsTarget: 16,
   japaEkadasiRounds: 25,
   minutesPerRound: 7.5,
+  aratiMinutes: 45,
   offDays: [],
   immersionBasis: 'day',
   calendarPlace: 'new-delhi',
@@ -128,7 +136,9 @@ export const DEFAULT_CONFIG: Config = {
 
 /** The twelve boxes from SPEC §2, in display order. */
 export const DEFAULT_ACTIVITIES: Activity[] = [
-  { id: 'japa', name: 'Japa', description: '17 rounds ≈ 2h 08m', category: 's', minWork: 128, minOff: 128, position: 1, enabled: true },
+  // 120 minutes is 16 rounds at 7.5 each — the same 16 that scores 100, so
+  // chanting your vow fills the box exactly rather than leaving it just short.
+  { id: 'japa', name: 'Japa', description: '16 rounds · 2h', category: 's', minWork: 120, minOff: 120, position: 1, enabled: true },
   { id: 'hear', name: 'Hearing', description: 'Lectures, kīrtana, kathā', category: 's', minWork: 30, minOff: 60, position: 2, enabled: true },
   { id: 'read', name: 'Reading', description: 'Śrīla Prabhupāda’s books', category: 's', minWork: 30, minOff: 60, position: 3, enabled: true },
   { id: 'shloka', name: 'Śloka recitation', description: 'Preferably with the children', category: 's', minWork: 20, minOff: 20, position: 4, enabled: true },

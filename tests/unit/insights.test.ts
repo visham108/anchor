@@ -135,8 +135,8 @@ describe('box statistics', () => {
     const totals = engagedPerDay(DEFAULT_ACTIVITIES, lookup, DEFAULT_CONFIG, range, TODAY)
     const normal = totals.find((t) => t.date === '2026-12-03')!
     const ekadasi = totals.find((t) => t.date === '2026-12-04')!
-    // 25 rounds at 7.5 minutes is 188, against the regular 128.
-    expect(ekadasi.budget - normal.budget).toBe(60)
+    // 25 rounds at 7.5 minutes is 188, against the regular 120.
+    expect(ekadasi.budget - normal.budget).toBe(68)
   })
 })
 

@@ -91,6 +91,40 @@ test('rounds set the japa box, and the score follows', async ({ page }) => {
   await expect(score).toContainText('Left out of the mean: In bed')
 })
 
+test('16 rounds fills the japa box exactly, with nothing left to meet', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const row = page.getByRole('listitem').filter({ hasText: 'Japa' })
+
+  await page.getByLabel('Japa rounds').fill('16')
+  await expect(row.getByLabel('Japa minutes')).toHaveValue('120')
+  // The point of the change: the vow and the box are one number, so chanting
+  // the vow does not leave the box eight minutes short.
+  await expect(row).toContainText('Minimum met')
+  // Scoped to the chips: the morning program has a "Japa Session" button too.
+  await expect(page.locator('.chips').getByRole('button', { name: /^Japa/ })).toHaveCount(0)
+})
+
+test('attending Maṅgala Ārati fills the Ārati box, and typing over it wins', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const row = page.getByRole('listitem').filter({ hasText: 'Ārati and kīrtana' })
+  const mangala = page.getByRole('button', { name: /^Maṅgala Ārati/ })
+
+  await mangala.click()
+  await expect(row.getByLabel('Ārati and kīrtana minutes')).toHaveValue('45')
+  await expect(row).toContainText('Minimum met')
+
+  // A kīrtana that ran on is yours: the toggle does not take back more than
+  // it put there.
+  await row.getByLabel('Ārati and kīrtana minutes').fill('70')
+  await mangala.click()
+  await expect(row.getByLabel('Ārati and kīrtana minutes')).toHaveValue('70')
+
+  // But a figure the toggle wrote, it clears.
+  await mangala.click()
+  await mangala.click()
+  await expect(row.getByLabel('Ārati and kīrtana minutes')).toHaveValue('70')
+})
+
 test('nothing scores above 100, however many rounds are chanted', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
   await page.getByLabel('Japa rounds').fill('32')

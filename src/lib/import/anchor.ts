@@ -149,6 +149,7 @@ function readConfig(raw: unknown): Config {
     minutesPerRound: typeof raw.minutesPerRound === 'number' && raw.minutesPerRound > 0 && raw.minutesPerRound <= 60
       ? raw.minutesPerRound
       : d.minutesPerRound,
+    aratiMinutes: count(raw.aratiMinutes, 900) ?? d.aratiMinutes,
     offDays: Array.isArray(raw.offDays)
       ? [...new Set(raw.offDays.filter((n): n is number => typeof n === 'number' && n >= 0 && n <= 6))].sort()
       : d.offDays,

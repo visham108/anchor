@@ -123,3 +123,31 @@ export function withMinutes(day: Day, activityId: string, minutes: number): Day 
   const v = Math.max(0, Math.min(900, Math.round(minutes)))
   return { ...day, log: { ...day.log, [activityId]: v * 60 } }
 }
+
+/** The box the morning program's ārati fills. */
+const ARATI_ID = 'arati'
+
+/**
+ * Changes the morning program, and lets Maṅgala Ārati fill the Ārati box.
+ *
+ * Attending is the time: being at ārati and then typing how long you were
+ * there is the same answer asked twice. So ticking it writes the configured
+ * length, and un-ticking takes back exactly that length and nothing else.
+ *
+ * What you typed always wins. A box already holding more than the ārati's
+ * length is left alone — a kīrtana that ran on is yours, not the toggle's —
+ * and un-ticking only clears a figure the toggle itself put there.
+ */
+export function withProgram(day: Day, next: MorningProgram, config: Config): Day {
+  const was = Boolean(day.morningProgram.mangala)
+  const now = Boolean(next.mangala)
+  const withProgramSet: Day = { ...day, morningProgram: next }
+  if (was === now) return withProgramSet
+
+  const length = Math.max(0, Math.round(config.aratiMinutes))
+  if (length === 0) return withProgramSet
+
+  const have = Math.round((day.log[ARATI_ID] ?? 0) / 60)
+  if (now) return have >= length ? withProgramSet : withMinutes(withProgramSet, ARATI_ID, length)
+  return have === length ? withMinutes(withProgramSet, ARATI_ID, 0) : withProgramSet
+}
