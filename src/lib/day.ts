@@ -108,7 +108,7 @@ export function allMet(activities: Activity[], day: Day, config: Config): boolea
 
 /** Minutes engaged per category. */
 export function byCategory(activities: Activity[], day: Day): Record<CategoryKey, number> {
-  const out: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0 }
+  const out: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
   for (const a of activities) if (a.enabled) out[a.category] += mins(a, day)
   return out
 }

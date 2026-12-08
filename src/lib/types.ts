@@ -1,11 +1,12 @@
 /** Category keys, as used by the reference app and the CSS custom properties. */
-export type CategoryKey = 's' | 'm' | 'f' | 'b'
+export type CategoryKey = 's' | 'm' | 'f' | 'b' | 'p'
 
 export const CATEGORIES: Record<CategoryKey, string> = {
   s: 'Spiritual',
   m: 'Professional and growth',
   f: 'Family',
   b: 'Body',
+  p: 'Projects',
 }
 
 /** Maps the category labels used in the Timebox CSV exports back to keys. */
@@ -14,6 +15,7 @@ export const CATEGORY_BY_LABEL: Record<string, CategoryKey> = {
   'Professional and growth': 'm',
   Family: 'f',
   Body: 'b',
+  Projects: 'p',
 }
 
 export interface Activity {
@@ -134,7 +136,16 @@ export const DEFAULT_CONFIG: Config = {
   timezone: 'Asia/Kolkata',
 }
 
-/** The twelve boxes from SPEC §2, in display order. */
+/**
+ * The thirteen boxes, in display order — the twelve of SPEC §2 and one more.
+ *
+ * Project work is the newest and the only one not in the original spec. It is
+ * there because building something of your own had nowhere to go: Professional
+ * work is the job, Professional study is input, and Ideation is explicitly the
+ * thinking about ventures rather than the making of them. Without a box of its
+ * own, the hours spent building land under whichever of those is least wrong,
+ * and then cannot be seen.
+ */
 export const DEFAULT_ACTIVITIES: Activity[] = [
   // 120 minutes is 16 rounds at 7.5 each — the same 16 that scores 100, so
   // chanting your vow fills the box exactly rather than leaving it just short.
@@ -150,6 +161,7 @@ export const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'teach', name: 'Teaching children', description: 'Lessons, stories, one-to-one time', category: 'f', minWork: 30, minOff: 30, position: 10, enabled: true },
   { id: 'arati', name: 'Ārati and kīrtana', description: 'Preferably with the children', category: 's', minWork: 15, minOff: 15, position: 11, enabled: true },
   { id: 'gym', name: 'Gym', description: 'Strength and conditioning', category: 'b', minWork: 45, minOff: 45, position: 12, enabled: true },
+  { id: 'proj', name: 'Project work', description: 'Building your own: apps, writing, ventures', category: 'p', minWork: 30, minOff: 30, position: 13, enabled: true },
 ]
 
 /** Activity ids the sādhana score reads. */

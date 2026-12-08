@@ -111,7 +111,7 @@ export function boxStats(
 
 /** Where the time went, by category, over the whole range. */
 export function categorySplit(stats: BoxStat[]): Array<{ key: CategoryKey; minutes: number; share: number }> {
-  const totals: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0 }
+  const totals: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
   for (const s of stats) totals[s.activity.category] += s.totalMinutes
   const sum = Object.values(totals).reduce((a, b) => a + b, 0)
   return (Object.keys(totals) as CategoryKey[]).map((key) => ({

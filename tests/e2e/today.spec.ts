@@ -29,7 +29,7 @@ test('logging minutes moves the ring, the totals and the chips', async ({ page }
   await expect(page.getByRole('listitem').filter({ hasText: 'Professional study' })).toContainText('Minimum met')
 
   // The ring reports the same thing to a screen reader.
-  await expect(page.getByRole('img', { name: /Day ring/ })).toHaveAccessibleName(/1 of 12 minimums met/)
+  await expect(page.getByRole('img', { name: /Day ring/ })).toHaveAccessibleName(/1 of 13 minimums met/)
 })
 
 test('Full fills a box and Clear can be undone', async ({ page }) => {
@@ -158,4 +158,27 @@ test('what is entered survives a reload', async ({ page }) => {
   await page.reload()
 
   await expect(page.getByLabel('Reading minutes')).toHaveValue('45')
+})
+
+test('Project work has a box of its own, in a category of its own', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+
+  // The box exists, asks for the same half hour whatever kind of day it is,
+  // and carries the fifth category's colour rather than borrowing one.
+  const row = page.getByRole('listitem').filter({ hasText: 'Project work' })
+  await expect(row).toContainText('Building your own')
+  await page.getByLabel('Project work minutes').fill('30')
+  await expect(row).toContainText('Minimum met')
+
+  const bar = row.locator('.bar i, [style*="--p"]').first()
+  const colour = await bar.evaluate((el) => getComputedStyle(el).backgroundColor)
+  const projects = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--p').trim(),
+  )
+  expect(projects).not.toBe('')
+  expect(colour).not.toBe('rgba(0, 0, 0, 0)')
+
+  // And it is listed under Projects in the editor, not under the job.
+  await page.goto('/#/settings')
+  await expect(page.getByLabel('Project work category')).toHaveValue('p')
 })

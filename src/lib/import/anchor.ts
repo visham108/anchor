@@ -122,7 +122,7 @@ function readActivity(raw: unknown, position: number): Activity | null {
     id,
     name: str(raw.name) || id,
     description: str(raw.description),
-    category: (['s', 'm', 'f', 'b'].includes(category) ? category : 's') as CategoryKey,
+    category: (['s', 'm', 'f', 'b', 'p'].includes(category) ? category : 's') as CategoryKey,
     minWork: count(raw.minWork, 900) ?? 0,
     minOff: count(raw.minOff, 900) ?? 0,
     position: count(raw.position, 999) ?? position,

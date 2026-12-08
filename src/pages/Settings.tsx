@@ -169,10 +169,10 @@ function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (ne
           onClick={() => {
             const before = activities.map((a) => ({ ...a }))
             onChange(DEFAULT_ACTIVITIES.map((a) => ({ ...a })))
-            toast.show('The twelve boxes are back as they were', () => onChange(before))
+            toast.show('The original boxes are back as they were', () => onChange(before))
           }}
         >
-          Restore the original twelve
+          Restore the original boxes
         </button>
       </div>
     </Block>

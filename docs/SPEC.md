@@ -234,3 +234,43 @@ daily-timebox/
   README.md
   SPEC.md   ← this file
 ```
+
+---
+
+## 10. Where the build departs from this spec
+
+This file is the specification Anchor was built from, kept as written. The
+build differs from it in the places below, each for a reason. Where the two
+disagree, the build is what ships and this section is why.
+
+**Japa: 120 minutes, not 128.** The spec sets the box at 17 rounds while the
+score reaches 100 at 16. Two numbers for one vow meant chanting your rounds
+left the box visibly short. The box is now 16 rounds × 7.5 minutes, so filling
+it and scoring it are the same act. Ekādaśī follows the same rule: 25 rounds,
+188 minutes, not 26 and 195.
+
+**A fifth category: Projects.** The original four had nowhere to put building
+something of your own — Professional work is the job, Professional study is
+input, and Ideation is explicitly the thinking about ventures rather than the
+making of them. Projects (`p`, `#007a44` light / `#008952` dark) holds one box,
+Project work, at 30 minutes on any kind of day.
+
+**The category colours moved.** The spec's four were chosen by eye. Replacing
+them with hues checked against simulated protanopia, deuteranopia and
+tritanopia, on both surfaces, put the worst-separated adjacent pair at ΔE 8.3
+in light and 9.4 in dark — above the 8 that makes a pair legible when colour is
+not the only cue, which here it never is: every segment carries its own name.
+The fifth colour was searched for on the same terms and leaves that worst pair
+exactly where it was, so Projects costs the other four nothing.
+
+**Daily totals follow from the above.** Work day and non-work day 10h 50m,
+Ekādaśī 11h 58m — where the spec says 10h 28m and 11h 35m.
+
+**No score above 100.** The spec allowed japa to carry a day past 100 on a big
+morning. It is capped, and rounds beyond the target are shown in gold as
+"beyond" rather than folded into the score. Every historical overall score
+reads 3.57 lower than it would have under the uncapped rule.
+
+**Storage.** §8 suggests localStorage. The build uses IndexedDB on the device
+and Supabase Postgres for an account, with the device kept as a mirror so a
+signed-in Anchor still opens on a plane.

@@ -11,21 +11,22 @@ const cfg: Config = DEFAULT_CONFIG
 const day = (over: Partial<Day> = {}): Day => ({ ...blankDay('2026-12-07'), ...over })
 
 describe('daily budgets from SPEC §2', () => {
-  // 620, not the SPEC's 628: the japa box now asks for the 16 rounds that
-  // score 100 rather than 17, so the two numbers are one number.
-  it('a work day asks for 10h 20m', () => {
-    expect(budget(acts, day(), cfg)).toBe(620)
-    expect(hm(620)).toBe('10h 20m')
+  // 650, where the SPEC says 628. Two deliberate departures: the japa box asks
+  // for the 16 rounds that score 100 rather than 17, which took 8 minutes off,
+  // and Project work was added afterwards, which put 30 on.
+  it('a work day asks for 10h 50m', () => {
+    expect(budget(acts, day(), cfg)).toBe(650)
+    expect(hm(650)).toBe('10h 50m')
   })
 
-  it('a non-work day also asks for 10h 20m', () => {
-    expect(budget(acts, day({ off: true }), cfg)).toBe(620)
+  it('a non-work day also asks for 10h 50m', () => {
+    expect(budget(acts, day({ off: true }), cfg)).toBe(650)
   })
 
-  it('Ekādaśī asks for 11h 28m under the 25-round target', () => {
+  it('Ekādaśī asks for 11h 58m under the 25-round target', () => {
     expect(ekadasiJapaMinutes(cfg)).toBe(188)
-    expect(budget(acts, day({ type: 'ek' }), cfg)).toBe(688)
-    expect(hm(688)).toBe('11h 28m')
+    expect(budget(acts, day({ type: 'ek' }), cfg)).toBe(718)
+    expect(hm(718)).toBe('11h 58m')
   })
 
   it('the japa box is exactly the round target, so chanting it fills it', () => {
@@ -35,14 +36,14 @@ describe('daily budgets from SPEC §2', () => {
   })
 
   it('a rest day drops the gym box out of the budget', () => {
-    expect(budget(acts, day({ gymOff: true }), cfg)).toBe(620 - 45)
+    expect(budget(acts, day({ gymOff: true }), cfg)).toBe(650 - 45)
     const gym = acts.find((a) => a.id === 'gym')!
     expect(target(gym, day({ gymOff: true }), cfg)).toBe(0)
   })
 
   it('a disabled box drops out entirely', () => {
     const without = acts.map((a) => (a.id === 'pod' ? { ...a, enabled: false } : a))
-    expect(budget(without, day(), cfg)).toBe(620 - 30)
+    expect(budget(without, day(), cfg)).toBe(650 - 30)
   })
 })
 
@@ -81,7 +82,7 @@ describe('progress against a minimum', () => {
     expect(toward(acts, d, cfg)).toBe(30)
     expect(extra(acts, d, cfg)).toBe(20)
     expect(logged(acts, d)).toBe(50)
-    expect(openMinutes(acts, d, cfg)).toBe(620 - 30)
+    expect(openMinutes(acts, d, cfg)).toBe(650 - 30)
   })
 
   it('never counts an off box as met', () => {
@@ -125,14 +126,14 @@ describe('writing minutes', () => {
 describe('category totals', () => {
   it('sums minutes by category', () => {
     const d = day({ log: { japa: 120 * 60, work: 60 * 60, teach: 30 * 60, gym: 45 * 60 } })
-    expect(byCategory(acts, d)).toEqual({ s: 120, m: 60, f: 30, b: 45 })
+    expect(byCategory(acts, d)).toEqual({ s: 120, m: 60, f: 30, b: 45, p: 0 })
   })
 })
 
 describe('date helpers', () => {
   it('formats durations the way both apps do', () => {
     expect(hm(128)).toBe('2h 08m')
-    expect(hm(620)).toBe('10h 20m')
+    expect(hm(650)).toBe('10h 50m')
     expect(hm(45)).toBe('45m')
     expect(hm(0)).toBe('0m')
   })

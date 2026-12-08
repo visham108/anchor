@@ -38,6 +38,11 @@
   --m: light-dark(#b08900, #c39600);
   --f: light-dark(#c4447a, #d5608e);
   --b: light-dark(#2f66ad, #4788dd);
+  /* Projects. Searched for rather than picked: of every hue that clears the
+     lightness band, the chroma floor and 3:1 against both surfaces, this one
+     leaves the palette's worst-separated pair exactly where it already was,
+     so adding a fifth category costs the other four nothing. */
+  --p: light-dark(#007a44, #008952);
 
   --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;

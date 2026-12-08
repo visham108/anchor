@@ -29,10 +29,10 @@ test('a box can be renamed, recategorised, reordered and turned off', async ({ p
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
   await page.getByLabel('Hearing name').fill('Śravaṇam')
   await page.getByLabel('Gym category').selectOption('f')
-  await expect(page.getByText('A work day asks for 10h 35m across 12 boxes.')).toBeVisible()
+  await expect(page.getByText('A work day asks for 11h 05m across 13 boxes.')).toBeVisible()
 
   await page.getByLabel('Japa is tracked').uncheck()
-  await expect(page.getByText('A work day asks for 8h 35m across 11 boxes.')).toBeVisible()
+  await expect(page.getByText('A work day asks for 9h 05m across 12 boxes.')).toBeVisible()
 
   // The change reaches Today, which is the point of the editor.
   await page.goto('/#/day/2026-11-12')
@@ -207,7 +207,7 @@ test('an account is offered, never imposed', async ({ page }) => {
 
   // And nothing about the offer stops the app working.
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
-  await expect(page.getByText('A work day asks for 10h 35m across 12 boxes.')).toBeVisible()
+  await expect(page.getByText('A work day asks for 11h 05m across 13 boxes.')).toBeVisible()
 })
 
 test('signing in asks Supabase for Google, with PKCE and a way back here', async ({ page }) => {

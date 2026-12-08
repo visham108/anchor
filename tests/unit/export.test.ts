@@ -137,7 +137,7 @@ describe('the CSV exports', () => {
 
   it('says what each minimum was, so the numbers can be read later', () => {
     const rows = parseCsvRows(activitiesCsv(SNAPSHOT))
-    expect(rows).toHaveLength(12)
+    expect(rows).toHaveLength(13)
     expect(rows[0]!.id).toBe('japa')
     expect(rows[0]!.min_work).toBe('120')
   })
