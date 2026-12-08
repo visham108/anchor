@@ -145,3 +145,21 @@ export function writingHeat(entries: JournalEntry[], from: string, to: string): 
   }
   return out
 }
+
+/** The longest run of consecutive days with at least one entry, ever. */
+export function longestWritingRun(entries: JournalEntry[]): { days: number; from: string; to: string } | null {
+  const dates = [...new Set(entries.map((e) => e.date))].sort()
+  if (!dates.length) return null
+  let best = { days: 1, from: dates[0], to: dates[0] }
+  let runFrom = dates[0]
+  let run = 1
+  for (let i = 1; i < dates.length; i++) {
+    if (daysBetween(dates[i - 1], dates[i]) === 1) run++
+    else {
+      runFrom = dates[i]
+      run = 1
+    }
+    if (run > best.days) best = { days: run, from: runFrom, to: dates[i] }
+  }
+  return best
+}

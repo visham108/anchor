@@ -421,7 +421,28 @@ button[disabled]:active { transform: none }
 .jbody p { margin: 0 0 .7em }
 .jbody p:last-child { margin-bottom: 0 }
 .jtags { display: flex; flex-wrap: wrap; gap: 6px }
-.jtags .tg { font-size: 13px; color: var(--gold); font-weight: 600 }
+.jtags .tg {
+  font-size: 13px; color: var(--gold); font-weight: 600;
+  background: transparent; border: 0; padding: 0; min-height: 0; border-radius: 6px;
+}
+.jtags .tg:hover { text-decoration: underline }
+
+.jcard .meta .jacts { margin-left: auto; display: flex; gap: 2px }
+.jcard .icon {
+  background: transparent; min-height: 34px; min-width: 34px; padding: 0;
+  display: grid; place-items: center; color: var(--mute); border-radius: 10px;
+}
+.jcard .icon:hover { color: var(--ink); background: var(--track) }
+.jcard .icon[aria-pressed=true] { color: var(--gold) }
+
+/* The body doubles as the way in to editing, so it is a button that has been
+   told to behave like a paragraph. */
+.jbody.asText {
+  display: block; width: 100%; text-align: left; background: transparent;
+  border: 0; border-radius: 10px; padding: 0; min-height: 0; font-weight: 400;
+  cursor: text; color: inherit;
+}
+.jbody.asText:hover { background: color-mix(in srgb, var(--gold) 5%, transparent) }
 
 .compose { display: grid; gap: 10px }
 .compose textarea {
@@ -434,8 +455,30 @@ button[disabled]:active { transform: none }
 .compose .hint { color: var(--mute); font-size: 13px }
 
 /* writing heatmap */
-.heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; overflow-x: auto; padding: 2px }
-.heat i { width: 12px; height: 12px; border-radius: 3px; background: var(--track) }
+.heatCard { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: clamp(18px, 3vw, 40px) }
+.heatCard .cap { margin-bottom: 12px }
+.heatWrap { --cell: 15px; display: flex; gap: 6px; align-items: flex-start; overflow-x: auto; padding-bottom: 2px }
+.heatDays {
+  display: grid; grid-template-rows: repeat(8, var(--cell)); gap: 3px;
+  font-size: 10px; color: var(--mute); text-align: right;
+}
+.heatDays span { line-height: var(--cell) }
+.heatCols { display: grid; gap: 3px }
+.heatMonths {
+  display: grid; grid-auto-flow: column; grid-auto-columns: var(--cell); gap: 3px;
+  font-size: 10px; color: var(--mute); line-height: var(--cell); white-space: nowrap;
+}
+.heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); gap: 3px }
+.heat i { width: var(--cell); height: var(--cell); border-radius: 3px; background: var(--track) }
+
+.heatFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10em, 1fr)); gap: 16px 20px; margin: 0; align-content: start }
+.heatFacts div { display: grid; gap: 2px }
+.heatFacts dt { color: var(--mute); font-size: 13px; font-weight: 600 }
+.heatFacts dd {
+  margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums; line-height: 1.15;
+}
+.heatFacts dd small { display: block; font-size: 12px; font-weight: 500; color: var(--mute); letter-spacing: 0 }
 .heat i[data-n="1"] { background: color-mix(in srgb, var(--gold) 35%, var(--track)) }
 .heat i[data-n="2"] { background: color-mix(in srgb, var(--gold) 65%, var(--track)) }
 .heat i[data-n="3"] { background: var(--gold) }
@@ -577,6 +620,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #c98f2a }
 }
 
 @media (max-width: 860px) {
+  .heatCard { grid-template-columns: minmax(0, 1fr) }
   .hero { grid-template-columns: minmax(0, 1fr) }
   .fig { max-width: 390px }
   .jday { grid-template-columns: minmax(0, 1fr); gap: 10px }

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { BookOpen, CalendarCheck, ChartNoAxesColumn, Settings as Cog } from 'lucide-react'
 import { Mark } from './components/ui'
+import { Palette } from './components/Palette'
 import { Today } from './pages/Today'
 import { Journal } from './pages/Journal'
 import { Insights } from './pages/Insights'
@@ -40,6 +41,7 @@ function Shell() {
   return (
     <div className="app">
       <Theme />
+      <Palette />
       <nav className="rail" aria-label="Anchor">
         <span className="mark">
           <Mark />
