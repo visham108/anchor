@@ -73,7 +73,7 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
 }) {
   const [showTable, setShowTable] = useState(false)
   return (
-    <section className={`card2 sheet${wide ? ' wide' : ''}${flex ? ' flex' : ''}`}>
+    <section className={`card2${wide ? ' wide' : ''}${flex ? ' flex' : ''}`}>
       <div className="hd3">
         <div>
           <h3>{title}</h3>
@@ -425,8 +425,9 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
             <b>{total ? Math.round((p.value / total) * 100) : 0}%</b>
             <span>
               <span className="dot" style={{ background: p.colour }} />
-              {p.name} · {format(p.value)}
+              {p.name}
             </span>
+            <small>{format(p.value)}</small>
           </button>
         ))}
       </div>

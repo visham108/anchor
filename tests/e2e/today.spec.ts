@@ -16,7 +16,7 @@ async function open(page: Page, hash = '') {
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
 }
 
-test('logging minutes moves the ring, the totals and the chips', async ({ page }) => {
+test('logging minutes moves the mālā, the totals and the chips', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
 
   const chips = page.getByRole('button', { name: /^Professional study/ })
@@ -28,8 +28,8 @@ test('logging minutes moves the ring, the totals and the chips', async ({ page }
   await expect(chips).toHaveCount(0)
   await expect(page.getByRole('listitem').filter({ hasText: 'Professional study' })).toContainText('Minimum met')
 
-  // The ring reports the same thing to a screen reader.
-  await expect(page.getByRole('img', { name: /Day ring/ })).toHaveAccessibleName(/1 of 13 minimums met/)
+  // The mālā reports the same thing to a screen reader.
+  await expect(page.getByRole('img', { name: /Day mālā/ })).toHaveAccessibleName(/1 of 13 minimums met/)
 })
 
 test('Full fills a box and Clear can be undone', async ({ page }) => {
@@ -49,13 +49,14 @@ test('Full fills a box and Clear can be undone', async ({ page }) => {
 test('an Ekādaśī is recognised, and japa asks for 25 rounds', async ({ page }) => {
   await open(page, `day/${EKADASI}`)
 
-  await expect(page.getByRole('group', { name: 'Day type' }).getByRole('button', { name: 'Ekādaśī' }))
+  await expect(page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' }))
     .toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByText('Ekādaśī', { exact: false }).first()).toBeVisible()
 
   // 25 rounds × 7.5 minutes = 188, the Ekādaśī japa minimum.
   const japa = page.getByRole('listitem').filter({ hasText: 'Japa' })
-  await expect(japa).toContainText('3h 08m to go of 3h 08m')
+  await expect(japa).toContainText('3h 08m to go')
+  await expect(japa).toContainText('of 188 min')
 
   await page.getByLabel('Japa rounds').fill('25')
   await expect(japa.getByLabel('Japa minutes')).toHaveValue('188')
@@ -64,13 +65,13 @@ test('an Ekādaśī is recognised, and japa asks for 25 rounds', async ({ page }
 
 test('a mahādvādaśī names itself and gives its pāraṇa window', async ({ page }) => {
   await open(page, `day/${MAHADVADASI}`)
-  await expect(page.getByText(/Mahādvādaśī · pāraṇa 22 Nov, 06:49–08:49/)).toBeVisible()
+  await expect(page.getByText(/Mahādvādaśī, pāraṇa 22 Nov, 06:49–08:49/)).toBeVisible()
 })
 
 test('an ordinary day is not marked Ekādaśī', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
-  await expect(page.getByRole('group', { name: 'Day type' }).getByRole('button', { name: 'Regular' }))
-    .toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' }))
+    .toHaveAttribute('aria-pressed', 'false')
 })
 
 test('rounds set the japa box, and the score follows', async ({ page }) => {
@@ -170,7 +171,7 @@ test('Project work has a box of its own, in a category of its own', async ({ pag
   await page.getByLabel('Project work minutes').fill('30')
   await expect(row).toContainText('Minimum met')
 
-  const bar = row.locator('.bar i, [style*="--p"]').first()
+  const bar = row.locator('.thread .fl')
   const colour = await bar.evaluate((el) => getComputedStyle(el).backgroundColor)
   const projects = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--p').trim(),
@@ -186,7 +187,7 @@ test('Project work has a box of its own, in a category of its own', async ({ pag
 test('kīrtana counts towards immersion, as every spiritual box does', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
 
-  const immersion = page.locator('.sc').filter({ hasText: 'Immersion' })
+  const immersion = page.locator('.immersion')
   const read = async () => Number((await immersion.locator('.v').innerText()).replace('%', ''))
 
   await page.getByLabel('Japa rounds').fill('16')
@@ -208,7 +209,7 @@ test('kīrtana counts towards immersion, as every spiritual box does', async ({ 
 
 test('attending maṅgala ārati is not counted twice over', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
-  const immersion = page.locator('.sc').filter({ hasText: 'Immersion' })
+  const immersion = page.locator('.immersion')
   const read = async () => Number((await immersion.locator('.v').innerText()).replace('%', ''))
 
   // Attending fills the Ārati box, so the box is the record of that time.
@@ -216,4 +217,37 @@ test('attending maṅgala ārati is not counted twice over', async ({ page }) =>
   await page.getByRole('button', { name: /^Maṅgala Ārati/ }).click()
   await expect(page.getByLabel('Ārati and kīrtana minutes')).toHaveValue('45')
   expect(await read()).toBeCloseTo((45 / 1440) * 100, 1)
+})
+
+test('touching a thread at its knot meets the minimum', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const row = page.getByRole('listitem').filter({ hasText: 'Reading' })
+  const thread = row.locator('.thread')
+  await thread.scrollIntoViewIfNeeded()
+  const box = await thread.boundingBox()
+  if (!box) throw new Error('the thread has no box')
+
+  // Every knot sits two thirds of the way along, and it pulls a near miss in.
+  await page.mouse.click(box.x + box.width * 0.67, box.y + box.height / 2)
+  await expect(row.getByLabel('Reading minutes')).toHaveValue('30')
+  await expect(row).toContainText('Minimum met')
+
+  // The far end is half as much again; anything past the knot reads as beyond.
+  await page.mouse.click(box.x + box.width - 1, box.y + box.height / 2)
+  await expect(row.getByLabel('Reading minutes')).toHaveValue('45')
+  await expect(row).toContainText('Minimum met, 15m beyond')
+})
+
+test('the morning program keeps a total in minutes, and nothing else about time', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const field = page.getByLabel('Morning program minutes')
+
+  await page.getByRole('button', { name: 'Five minutes more' }).click()
+  await expect(field).toHaveValue('5')
+  await field.fill('95')
+  await expect(field).toHaveValue('95')
+
+  await page.waitForTimeout(900)
+  await page.reload()
+  await expect(page.getByLabel('Morning program minutes')).toHaveValue('95')
 })

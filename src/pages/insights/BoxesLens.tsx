@@ -280,9 +280,8 @@ export function BoxesLens({ range }: { range: Range }) {
             .map((b) => (
               <div className={b.currentRun > 0 ? 'stk lit' : 'stk'} key={b.activity.id}>
                 <b>{b.currentRun}</b>
-                <span>
-                  {b.activity.name} · best {b.longestRun}
-                </span>
+                <span>{b.activity.name}</span>
+                <small>Longest {b.longestRun}</small>
               </div>
             ))}
         </div>

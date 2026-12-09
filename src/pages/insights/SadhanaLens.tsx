@@ -285,9 +285,9 @@ export function SadhanaLens({ range }: { range: Range }) {
                 <b>{b.def.name}</b>
                 <span>
                   {b.active
-                    ? `Live · ${b.currentRun} ${b.currentRun === 1 ? 'day' : 'days'} running`
+                    ? `Live, ${b.currentRun} ${b.currentRun === 1 ? 'day' : 'days'} running`
                     : b.timesWon > 0
-                      ? `${b.def.description} · best run ${b.bestRun}`
+                      ? `${b.def.description}. Best run ${b.bestRun}.`
                       : `${b.currentRun} of the ${b.def.days} days needed`}
                 </span>
               </span>

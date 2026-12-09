@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { BookOpen, CalendarCheck, ChartNoAxesColumn, Settings as Cog } from 'lucide-react'
+import { ChartNoAxesColumnIncreasing, Feather, SlidersHorizontal } from 'lucide-react'
 import { Mark } from './components/ui'
 import { Palette } from './components/Palette'
 import { Today } from './pages/Today'
@@ -51,8 +51,22 @@ function Tab({ to, match, label, children }: {
   return (
     <Link to={to} aria-current={on ? 'page' : undefined}>
       {children}
-      {label}
+      <span>{label}</span>
     </Link>
+  )
+}
+
+/** Today's icon is a small mālā: the day is the round of beads. */
+function MalaIcon() {
+  const beads = Array.from({ length: 9 }, (_, i) => {
+    const a = ((i + 0.5) / 9) * 2 * Math.PI * (300 / 360) + (Math.PI * 2 * 30) / 360 - Math.PI / 2
+    return [12 + 8 * Math.cos(a), 13 + 8 * Math.sin(a)] as const
+  })
+  return (
+    <svg viewBox="0 0 24 24" className="navIcon" aria-hidden="true">
+      {beads.map(([x, y], i) => <circle key={i} cx={x.toFixed(2)} cy={y.toFixed(2)} r="1.55" />)}
+      <circle cx="12" cy="5" r="2.1" className="head" />
+    </svg>
   )
 }
 
@@ -64,31 +78,30 @@ function Shell() {
       <Palette />
       <NewBuild />
       <nav className="rail" aria-label="Anchor">
-        <span className="mark">
-          <Mark />
+        <span className="brand" title="Anchor">
+          <Mark size={34} />
         </span>
         <Tab to="/" match={['/', '/day']} label="Today">
-          <CalendarCheck aria-hidden="true" />
+          <MalaIcon />
         </Tab>
         <Tab to="/journal" match={['/journal']} label="Journal">
-          <BookOpen aria-hidden="true" />
+          <Feather className="navIcon" aria-hidden="true" />
         </Tab>
         <Tab to="/insights" match={['/insights']} label="Insights">
-          <ChartNoAxesColumn aria-hidden="true" />
+          <ChartNoAxesColumnIncreasing className="navIcon" aria-hidden="true" />
         </Tab>
         <span className="spacer" />
         <Tab to="/settings" match={['/settings']} label="Settings">
-          <Cog aria-hidden="true" />
+          <SlidersHorizontal className="navIcon" aria-hidden="true" />
         </Tab>
       </nav>
 
       <main className="main">
         {!ready ? (
-          <section className="band">
-            <div className="wrap">
-              <p className="lab" role="status">{saveNote}</p>
-            </div>
-          </section>
+          <div className="waiting">
+            <Mark size={44} />
+            <p role="status">{saveNote}</p>
+          </div>
         ) : (
           <Routes>
             <Route path="/" element={<Today />} />

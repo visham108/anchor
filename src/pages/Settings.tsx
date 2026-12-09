@@ -28,16 +28,15 @@ export function SettingsPage() {
   )
 
   return (
-    <>
-      <header className="band sky">
-        <div className="wrap">
-          <h1>Settings</h1>
-          <p className="sub">How Anchor counts, what it asks of you, and where your record lives.</p>
-        </div>
+    <div className="page settings">
+      <header className="pageHead">
+        <h1>Settings</h1>
+        <p className="sub">How Anchor counts, what it asks of you, and where your record lives.</p>
       </header>
 
-      <section className="band">
-        <div className="wrap sets">
+      <div className="setLayout">
+        <Contents />
+        <div className="sets">
           {/*
             Account first. It was sixth, three quarters of the way down a page
             that scrolls for several screens, which on a phone means signing in
@@ -53,8 +52,8 @@ export function SettingsPage() {
           <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} />
           <Take snapshot={snapshot} />
           <Danger snapshot={snapshot} applySnapshot={applySnapshot} />
-          <p className="lab">
-            {backend.describe()}{' · '}
+          <p className="lab setFoot">
+            <span>{backend.describe()}</span>
             {/* Relative, so it resolves under whatever path Anchor is served
                 from; the routes live behind the hash, so this is a real page
                 and not a route. */}
@@ -63,16 +62,72 @@ export function SettingsPage() {
             </a>
           </p>
         </div>
-      </section>
-    </>
+      </div>
+    </div>
+  )
+}
+
+const SECTIONS = [
+  'Account', 'The boxes', 'Sādhana', 'The week', 'Check-ins', 'Appearance',
+  'Bring your history across', 'Take it with you', 'Danger',
+]
+
+function sectionId(title: string): string {
+  return 'set-' + title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+}
+
+/**
+ * The page is long, so a wide screen keeps its contents beside it. These are
+ * buttons, not links: the routes live behind the hash, and an in-page anchor
+ * would be read as a route.
+ */
+function Contents() {
+  const [here, setHere] = useState(SECTIONS[0])
+
+  useEffect(() => {
+    const seen = new Map<string, boolean>()
+    const watch = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) seen.set(e.target.id, e.isIntersecting)
+        const first = SECTIONS.find((t) => seen.get(sectionId(t)))
+        if (first) setHere(first)
+      },
+      { rootMargin: '-20% 0px -55% 0px' },
+    )
+    for (const t of SECTIONS) {
+      const el = document.getElementById(sectionId(t))
+      if (el) watch.observe(el)
+    }
+    return () => watch.disconnect()
+  }, [])
+
+  return (
+    <nav className="setIndex" aria-label="Settings sections">
+      {SECTIONS.map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-current={here === t ? 'location' : undefined}
+          onClick={() => {
+            const el = document.getElementById(sectionId(t))
+            if (!el) return
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+          }}
+        >
+          {t}
+        </button>
+      ))}
+    </nav>
   )
 }
 
 function Block({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  const id = sectionId(title)
   return (
-    <section className="card2 sheet block">
-      <div>
-        <h3>{title}</h3>
+    <section className="block" id={id} aria-labelledby={`${id}-h`}>
+      <div className="blockHead">
+        <h2 id={`${id}-h`} tabIndex={-1}>{title}</h2>
         {note && <p className="cap">{note}</p>}
       </div>
       {children}
@@ -107,12 +162,20 @@ function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (ne
   return (
     <Block
       title="The boxes"
-      note="A minimum is a floor, not a target. Turn one off and it stops being asked for; the ring and every count follow."
+      note="A minimum is a floor, not a target. Turn one off and it stops being asked for; the mālā and every count follow."
     >
       <p className="cap keyline">
         Each box carries two minimums: the <b>work day</b> one, then the <b>non-work day</b> one.
       </p>
       <ul className="boxes">
+        <li className="boxHead" aria-hidden="true">
+          <span />
+          <span />
+          <span>Box, and what it is</span>
+          <span>Category</span>
+          <span className="mins"><span>Work day</span><span>Off day</span></span>
+          <span />
+        </li>
         {[...activities].sort((a, b) => a.position - b.position).map((a, i, all) => (
           <li key={a.id}>
             <label className="on">
@@ -124,19 +187,21 @@ function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (ne
               />
             </label>
             <span className="dot" style={{ background: `var(--${a.category})` }} />
-            <input
-              className="nm"
-              aria-label={`${a.name} name`}
-              value={a.name}
-              onChange={(e) => edit(a.id, (x) => ({ ...x, name: e.target.value }))}
-            />
-            <input
-              className="ds"
-              aria-label={`${a.name} description`}
-              value={a.description}
-              placeholder="What it is"
-              onChange={(e) => edit(a.id, (x) => ({ ...x, description: e.target.value }))}
-            />
+            <span className="nd">
+              <input
+                className="nm"
+                aria-label={`${a.name} name`}
+                value={a.name}
+                onChange={(e) => edit(a.id, (x) => ({ ...x, name: e.target.value }))}
+              />
+              <input
+                className="ds"
+                aria-label={`${a.name} description`}
+                value={a.description}
+                placeholder="What it is"
+                onChange={(e) => edit(a.id, (x) => ({ ...x, description: e.target.value }))}
+              />
+            </span>
             <select
               aria-label={`${a.name} category`}
               value={a.category}
@@ -213,7 +278,6 @@ function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSette
         <Field label="Service is counted as" note="A temple devotee is asked for six hours; a gṛhastha for one.">
           <Seg
             label="Devotee type"
-            className=""
             value={config.devoteeType}
             options={[{ value: 'temple', label: 'Temple' }, { value: 'grhastha', label: 'Gṛhastha' }]}
             onChange={(devoteeType) => setConfig((c) => ({ ...c, devoteeType }))}
@@ -262,7 +326,6 @@ function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSette
         <Field label="Immersion is measured against" note="The whole day, or only the hours you were awake.">
           <Seg
             label="Immersion basis"
-            className=""
             value={config.immersionBasis}
             options={[{ value: 'day', label: 'The full 24' }, { value: 'waking', label: 'Waking hours' }]}
             onChange={(immersionBasis) => setConfig((c) => ({ ...c, immersionBasis }))}
@@ -272,7 +335,6 @@ function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSette
         <Field label="Mark Ekādaśī automatically" note="The Vaiṣṇava calendar sets the default. Your choice on a date always wins.">
           <Seg
             label="Automatic Ekādaśī"
-            className=""
             value={config.autoEkadasi ? 'on' : 'off'}
             options={[{ value: 'on', label: 'Yes' }, { value: 'off', label: 'No' }]}
             onChange={(v) => setConfig((c) => ({ ...c, autoEkadasi: v === 'on' }))}
@@ -355,7 +417,6 @@ function Appearance({ config, setConfig }: { config: Config; setConfig: ConfigSe
     <Block title="Appearance">
       <Seg
         label="Theme"
-        className=""
         value={config.theme}
         options={[
           { value: 'system', label: 'Match the device' },

@@ -73,20 +73,22 @@ export function Insights() {
   const anything = Object.keys(stored).length > 0 || journal.length > 0
 
   return (
-    <>
-      <header className="band sky">
-        <div className="wrap">
-          <div className="head">
-            <div>
-              <h1>Insights</h1>
-              <p>What the record shows over {range.label}.</p>
-            </div>
-          </div>
+    <div className="page insights">
+      <header className="pageHead">
+        <h1>Insights</h1>
+        <p className="sub">What the record shows over {range.label}.</p>
 
-          <div className="hist-ctrl">
+        <div className="controls">
+          <Seg
+            label="Lens"
+            look="tabs"
+            value={state.lens}
+            options={LENSES}
+            onChange={(lens) => setState((s) => ({ ...s, lens }))}
+          />
+          <div className="rangeRow">
             <Seg
               label="Range"
-              className=""
               value={state.preset}
               options={PRESETS}
               onChange={(preset) => setState((s) => ({ ...s, preset }))}
@@ -125,41 +127,27 @@ export function Insights() {
               </div>
             )}
           </div>
-
-          <div className="hist-ctrl" style={{ marginBottom: 0 }}>
-            <Seg
-              label="Lens"
-              className=""
-              value={state.lens}
-              options={LENSES}
-              onChange={(lens) => setState((s) => ({ ...s, lens }))}
-            />
-            <span className="lab">
-              {state.lens === 'boxes' && 'Time given, no scores. Today is shown but never counted.'}
-              {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
-              {state.lens === 'journal' && 'What was written, and what it was about.'}
-              {state.lens === 'together' && 'Associations across the three, never causes.'}
-            </span>
-          </div>
+          <p className="lensNote">
+            {state.lens === 'boxes' && 'Time given, no scores. Today is shown but never counted.'}
+            {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
+            {state.lens === 'journal' && 'What was written, and what it was about.'}
+            {state.lens === 'together' && 'Associations across the three, never causes.'}
+          </p>
         </div>
       </header>
 
-      <section className="band">
-        <div className="wrap">
-          {!anything ? (
-            <p className="empty">
-              Nothing recorded yet. Fill in a day on Today, or bring your history across in Settings.
-            </p>
-          ) : (
-            <div className="ins">
-              {state.lens === 'boxes' && <BoxesLens range={range} />}
-              {state.lens === 'sadhana' && <SadhanaLens range={range} />}
-              {state.lens === 'journal' && <JournalLens range={range} />}
-              {state.lens === 'together' && <TogetherLens range={range} />}
-            </div>
-          )}
+      {!anything ? (
+        <p className="empty">
+          Nothing recorded yet. Fill in a day on Today, or bring your history across in Settings.
+        </p>
+      ) : (
+        <div className="ins">
+          {state.lens === 'boxes' && <BoxesLens range={range} />}
+          {state.lens === 'sadhana' && <SadhanaLens range={range} />}
+          {state.lens === 'journal' && <JournalLens range={range} />}
+          {state.lens === 'together' && <TogetherLens range={range} />}
         </div>
-      </section>
-    </>
+      )}
+    </div>
   )
 }
