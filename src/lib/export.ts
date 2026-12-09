@@ -11,7 +11,7 @@
 import { toCsv } from './import/csv'
 import { hm } from './date'
 import type { Snapshot } from './backends/types'
-import type { Day, JournalEntry, MorningProgram, ProgramSection } from './types'
+import type { Day, JournalEntry, MorningProgram } from './types'
 
 /** Bumped only when the file's shape changes in a way a reader must know. */
 export const BACKUP_VERSION = 1
@@ -33,12 +33,12 @@ export function backupName(at = new Date()): string {
   return `anchor-backup-${at.toISOString().slice(0, 10)}.json`
 }
 
-function section(v: ProgramSection): string {
-  return v === false ? '' : v === true ? 'yes' : v
+function section(v: boolean): string {
+  return v ? 'yes' : ''
 }
 
-function programOf(p: MorningProgram): string[] {
-  return [section(p.mangala), section(p.japaSession), section(p.guruPuja), section(p.bhagavatam)]
+function programOf(p: MorningProgram): Array<string | number> {
+  return [section(p.mangala), section(p.japaSession), section(p.guruPuja), section(p.bhagavatam), p.minutes ?? '']
 }
 
 /**
@@ -52,7 +52,7 @@ export function daysCsv(snapshot: Snapshot): string {
     'date', 'day_type', 'non_work', 'gym_rest',
     ...boxes.map((a) => `${a.id}_minutes`),
     'wake_at', 'sleep_at', 'japa_rounds',
-    'mangala', 'japa_session', 'guru_puja', 'bhagavatam',
+    'mangala', 'japa_session', 'guru_puja', 'bhagavatam', 'program_minutes',
     'blooped', 'bloop_note',
   ]
   const rows = Object.values(snapshot.days)

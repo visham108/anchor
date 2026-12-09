@@ -23,6 +23,7 @@ export type Pending =
   | { op: 'deleteDay'; date: string }
   | { op: 'entry'; entry: JournalEntry }
   | { op: 'deleteEntry'; id: string }
+  | { op: 'many'; days: Day[]; entries: JournalEntry[] }
   | { op: 'replaceAll'; snapshot: Snapshot }
 
 const STORE = 'outbox' as const

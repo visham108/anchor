@@ -119,7 +119,7 @@ describe('perfect week', () => {
   const def = byId('perfect-week')
 
   const flawless = (date: string): BadgeDay => {
-    const program = { mangala: true as const, japaSession: true as const, guruPuja: true as const, bhagavatam: true as const }
+    const program = { mangala: true as const, japaSession: true as const, guruPuja: true as const, bhagavatam: true as const, minutes: null }
     return {
       date,
       japaRounds: 16,
@@ -146,7 +146,7 @@ describe('perfect week', () => {
     days[3] = { ...days[3], score: scoreInputs({
       wakeAt: '04:45', sleepAt: '21:00', hearingMinutes: 60, readingMinutes: 60,
       sevaMinutes: 60, japaRounds: 16,
-      morningProgram: { mangala: true, japaSession: true, guruPuja: true, bhagavatam: true },
+      morningProgram: { mangala: true, japaSession: true, guruPuja: true, bhagavatam: true, minutes: null },
       roundTarget: 16, devoteeType: 'grhastha',
     }) }
     expect(evaluateBadge(def, days, 'grhastha', '2026-06-07').active).toBe(false)
@@ -157,7 +157,7 @@ describe('perfect week', () => {
     days[0] = { ...days[0], score: scoreInputs({
       wakeAt: null, sleepAt: '21:00', hearingMinutes: 60, readingMinutes: 60,
       sevaMinutes: 60, japaRounds: 16,
-      morningProgram: { mangala: true, japaSession: true, guruPuja: true, bhagavatam: true },
+      morningProgram: { mangala: true, japaSession: true, guruPuja: true, bhagavatam: true, minutes: null },
       roundTarget: 16, devoteeType: 'grhastha',
     }) }
     expect(evaluateBadge(def, days, 'grhastha', '2026-06-07').active).toBe(false)

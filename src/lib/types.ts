@@ -33,14 +33,22 @@ export interface Activity {
 
 export type DayType = 'reg' | 'ek'
 
-/** A morning-program section: not attended, attended, or attended at a time. */
-export type ProgramSection = false | true | string
-
+/**
+ * The morning program: which parts you were at, and how long you were there
+ * in all.
+ *
+ * Arrival times were dropped at the user's request. Each part is simply
+ * attended or not, and the time is one number for the whole morning rather
+ * than a clock reading per part. A record from before that change, holding an
+ * arrival time, reads as attended (see readProgram).
+ */
 export interface MorningProgram {
-  mangala: ProgramSection
-  japaSession: ProgramSection
-  guruPuja: ProgramSection
-  bhagavatam: ProgramSection
+  mangala: boolean
+  japaSession: boolean
+  guruPuja: boolean
+  bhagavatam: boolean
+  /** Minutes at the program in all. Null when not given. */
+  minutes: number | null
 }
 
 export const EMPTY_PROGRAM: MorningProgram = {
@@ -48,6 +56,28 @@ export const EMPTY_PROGRAM: MorningProgram = {
   japaSession: false,
   guruPuja: false,
   bhagavatam: false,
+  minutes: null,
+}
+
+/** The most minutes the program's total accepts: six hours. */
+export const PROGRAM_MINUTES_MAX = 360
+
+function attended(v: unknown): boolean {
+  // An arrival time from before times were dropped still means "I was there".
+  return v === true || (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v))
+}
+
+/** Reads a stored morning program of any vintage. */
+export function readProgram(raw: unknown): MorningProgram {
+  const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const m = typeof o.minutes === 'number' && Number.isFinite(o.minutes) ? Math.round(o.minutes) : null
+  return {
+    mangala: attended(o.mangala),
+    japaSession: attended(o.japaSession),
+    guruPuja: attended(o.guruPuja),
+    bhagavatam: attended(o.bhagavatam),
+    minutes: m != null && m > 0 ? Math.min(m, PROGRAM_MINUTES_MAX) : null,
+  }
 }
 
 export interface Day {

@@ -1,4 +1,4 @@
-import type { Config, Day, DevoteeType, MorningProgram, ProgramSection } from '../types'
+import type { Config, Day, DevoteeType, MorningProgram } from '../types'
 import { toMinutes } from '../date'
 import { japaRoundTarget } from '../day'
 
@@ -112,63 +112,29 @@ export function beyondRounds(rounds: number | null | undefined, roundTarget: num
 }
 
 interface SectionSpec {
-  key: keyof MorningProgram
+  key: 'mangala' | 'japaSession' | 'guruPuja' | 'bhagavatam'
   label: string
+  /** Points for being there. The four add up to 100. */
   max: number
-  steps: ReadonlyArray<readonly [string, number]>
-  /** Points for arriving later than every tier above. */
-  late: number
 }
 
 /**
- * Morning program sections and their arrival-time tiers.
+ * The morning program's four parts and what each is worth.
  *
- * The Guru Pūjā row is the corrected form. The old app's offline fallback read
- * `time <= "07:31" && time <= "08:00"`, so an arrival between 07:32 and 08:00
- * silently scored 0 instead of 10. Anchor scores it 10, as the rules intend.
+ * These used to be tiered by arrival time. Times were dropped at the user's
+ * request, so a part is worth its full points for being there. Imported
+ * history recorded attendance only, so its scores do not move.
  */
 export const PROGRAM_SECTIONS: SectionSpec[] = [
-  {
-    key: 'mangala',
-    label: 'Maṅgala Ārati',
-    max: 50,
-    steps: [['04:30', 50], ['04:45', 40], ['05:00', 30], ['05:15', 20]],
-    late: 10,
-  },
-  {
-    key: 'japaSession',
-    label: 'Japa Session',
-    max: 15,
-    steps: [['05:15', 15], ['05:45', 12], ['06:15', 9], ['07:15', 6]],
-    late: 3,
-  },
-  {
-    key: 'guruPuja',
-    label: 'Guru Pūjā',
-    max: 20,
-    steps: [['07:15', 20], ['07:30', 15], ['08:00', 10]],
-    late: 5,
-  },
-  {
-    key: 'bhagavatam',
-    label: 'Śrīmad Bhāgavatam',
-    max: 15,
-    steps: [['08:00', 15], ['08:15', 12], ['08:30', 9], ['09:00', 6]],
-    late: 3,
-  },
+  { key: 'mangala', label: 'Maṅgala Ārati', max: 50 },
+  { key: 'japaSession', label: 'Japa Session', max: 15 },
+  { key: 'guruPuja', label: 'Guru Pūjā', max: 20 },
+  { key: 'bhagavatam', label: 'Śrīmad Bhāgavatam', max: 15 },
 ]
 
-/** Points for one section: 0 if absent, full if attended untimed, else tiered. */
-export function scoreSection(value: ProgramSection, spec: SectionSpec): number {
-  if (!value) return 0
-  if (value === true) return spec.max
-  const m = toMinutes(value)
-  if (m == null) return spec.max
-  for (const [at, points] of spec.steps) {
-    const limit = toMinutes(at)
-    if (limit != null && m <= limit) return points
-  }
-  return spec.late
+/** Points for one part: all of them for being there, none for not. */
+export function scoreSection(attended: boolean, spec: SectionSpec): number {
+  return attended ? spec.max : 0
 }
 
 /** The four sections summed, 0–100. */
@@ -177,7 +143,7 @@ export function scoreMorningProgram(program: MorningProgram): number {
 }
 
 /** Per-section breakdown, for the card that shows how the 100 was reached. */
-export function programBreakdown(program: MorningProgram): Array<{ key: keyof MorningProgram; label: string; points: number; max: number }> {
+export function programBreakdown(program: MorningProgram): Array<{ key: SectionSpec['key']; label: string; points: number; max: number }> {
   return PROGRAM_SECTIONS.map((spec) => ({
     key: spec.key,
     label: spec.label,

@@ -38,7 +38,7 @@ const SNAPSHOT: Snapshot = {
       wakeAt: '04:20',
       sleepAt: '22:10',
       japaRounds: 17,
-      morningProgram: { mangala: '04:28', japaSession: true, guruPuja: false, bhagavatam: false },
+      morningProgram: { mangala: true, japaSession: true, guruPuja: false, bhagavatam: false, minutes: 150 },
       blooped: true,
       bloopNote: 'Late, tired',
       legacyScores: { overall: 67.14 },
@@ -119,7 +119,9 @@ describe('the CSV exports', () => {
     expect(rows[0]!.read_minutes).toBe('45')
     expect(rows[0]!.shloka_minutes).toBe('0')
     expect(rows[0]!.day_type).toBe('regular')
-    expect(rows[0]!.mangala).toBe('04:28')
+    expect(rows[0]!.mangala).toBe('yes')
+    expect(rows[0]!.program_minutes).toBe('150')
+    expect(rows[1]!.program_minutes).toBe('')
     expect(rows[0]!.japa_session).toBe('yes')
     expect(rows[0]!.guru_puja).toBe('')
     expect(rows[0]!.blooped).toBe('yes')
@@ -159,15 +161,15 @@ describe('the CSV exports', () => {
 
 describe('working out what a dropped file is', () => {
   it('knows each of the three by its contents, not its name', () => {
-    expect(detect(fixture('sadhana-2026.csv'))).toBe('sadhana')
-    expect(detect(fixture('timebox-export.json'))).toBe('timebox')
+    expect(detect(fixture('sadhana-sample.csv'))).toBe('sadhana')
+    expect(detect(fixture('timebox-sample.json'))).toBe('timebox')
     expect(detect(JSON.stringify(buildBackup(SNAPSHOT)))).toBe('anchor')
     expect(detect('name,age\nAda,36')).toBeNull()
     expect(detect('')).toBeNull()
   })
 
   it('says what the sādhana export would do, before doing it', () => {
-    const preview = previewImport('Sadhana_YTD_2026.csv', fixture('sadhana-2026.csv'), {})!
+    const preview = previewImport('Sadhana_YTD_2026.csv', fixture('sadhana-sample.csv'), {})!
     expect(preview.kind).toBe('sadhana')
     expect(preview.mode).toBe('merge')
     expect(preview.plan!.added).toHaveLength(preview.read)
@@ -176,11 +178,11 @@ describe('working out what a dropped file is', () => {
   })
 
   it('says what the two exports together would do, in the right order', () => {
-    const sadhana = previewImport('s.csv', fixture('sadhana-2026.csv'), {})!
+    const sadhana = previewImport('s.csv', fixture('sadhana-sample.csv'), {})!
     const held: Record<string, Day> = {}
     for (const d of sadhana.plan!.added) held[d.date] = d
 
-    const timebox = previewImport('t.json', fixture('timebox-export.json'), held)!
+    const timebox = previewImport('t.json', fixture('timebox-sample.json'), held)!
     expect(timebox.kind).toBe('timebox')
     // The two apps overlap, and on the overlap they agree — the whole reason
     // the merge rule could be as simple as it is.

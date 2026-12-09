@@ -1,4 +1,4 @@
-import type { Day, MorningProgram, ProgramSection } from '../types'
+import type { Day, MorningProgram } from '../types'
 import { DEFAULT_CONFIG, EMPTY_PROGRAM } from '../types'
 import { blankDay } from '../day'
 import { isDayKey, isTime } from '../date'
@@ -44,11 +44,11 @@ function bool(v: string | undefined): boolean {
   return s === 'true' || s === 'yes' || s === 'y' || s === '1'
 }
 
-/** `yes`/`no` or an `HH:MM` arrival time. */
-function section(v: string | undefined): ProgramSection {
+/** `yes`/`no`, or an `HH:MM` arrival time, which means attended. */
+function section(v: string | undefined): boolean {
   const s = (v ?? '').trim()
   if (!s) return false
-  if (isTime(s)) return s
+  if (isTime(s)) return true
   return bool(s)
 }
 

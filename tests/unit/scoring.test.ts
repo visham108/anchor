@@ -4,7 +4,7 @@ import {
   scoreMorningProgram, scoreSection, scoreInputs, barometerTier, PROGRAM_SECTIONS,
 } from '../../src/lib/sadhana/scoring'
 import { immersionPct, sadhanaMinutes, wakingMinutes, programMinutes } from '../../src/lib/sadhana/immersion'
-import { EMPTY_PROGRAM } from '../../src/lib/types'
+import { EMPTY_PROGRAM, readProgram } from '../../src/lib/types'
 import { blankDay } from '../../src/lib/day'
 
 const program = (p: Partial<typeof EMPTY_PROGRAM>) => ({ ...EMPTY_PROGRAM, ...p })
@@ -82,22 +82,26 @@ describe('morning program', () => {
     expect(scoreMorningProgram(EMPTY_PROGRAM)).toBe(0)
   })
 
-  it('tiers a timed arrival', () => {
-    expect(scoreMorningProgram(program({ mangala: '04:30' }))).toBe(50)
-    expect(scoreMorningProgram(program({ mangala: '04:45' }))).toBe(40)
-    expect(scoreMorningProgram(program({ mangala: '05:16' }))).toBe(10)
-    expect(scoreMorningProgram(program({ bhagavatam: '09:30' }))).toBe(3)
+  it('scores a part by being there, with no arrival time to tier', () => {
+    // Times were dropped: each part is worth its full points for attending.
+    const spec = PROGRAM_SECTIONS.find((s) => s.key === 'guruPuja')!
+    expect(scoreSection(true, spec)).toBe(20)
+    expect(scoreSection(false, spec)).toBe(0)
+    expect(PROGRAM_SECTIONS.reduce((n, s) => n + s.max, 0)).toBe(100)
   })
 
-  it('scores Guru Pūjā between 07:32 and 08:00 as 10, not 0', () => {
-    // The old offline fallback read `time <= "07:31" && time <= "08:00"`,
-    // which silently zeroed this whole window.
-    const spec = PROGRAM_SECTIONS.find((s) => s.key === 'guruPuja')!
-    expect(scoreSection('07:32', spec)).toBe(10)
-    expect(scoreSection('07:59', spec)).toBe(10)
-    expect(scoreSection('08:00', spec)).toBe(10)
-    expect(scoreSection('08:01', spec)).toBe(5)
-    expect(scoreSection('07:30', spec)).toBe(15)
+  it('does not let the total minutes change the score', () => {
+    expect(scoreMorningProgram(program({ mangala: true, minutes: 200 }))).toBe(50)
+    expect(scoreMorningProgram(program({ minutes: 90 }))).toBe(0)
+  })
+
+  it('reads an arrival time saved before times were dropped as attended', () => {
+    const old = readProgram({ mangala: '04:28', japaSession: true, guruPuja: false, bhagavatam: '' })
+    expect(old).toEqual({ mangala: true, japaSession: true, guruPuja: false, bhagavatam: false, minutes: null })
+    expect(readProgram({ minutes: 95.4 }).minutes).toBe(95)
+    expect(readProgram({ minutes: 0 }).minutes).toBeNull()
+    expect(readProgram({ minutes: 5000 }).minutes).toBe(360)
+    expect(readProgram(null)).toEqual(EMPTY_PROGRAM)
   })
 })
 
@@ -147,7 +151,7 @@ describe('immersion', () => {
     morningProgram: EMPTY_PROGRAM, minutesPerRound: 7.5,
   }
 
-  it('matches the first row of the real export', () => {
+  it('counts rounds and spiritual minutes against the whole day', () => {
     // 18 × 7.5 + 40 = 175 minutes of 1440.
     expect(immersionPct(inputs)).toBeCloseTo(12.15, 2)
   })
@@ -173,6 +177,17 @@ describe('immersion', () => {
     expect(programMinutes(program({ mangala: true }), 60)).toBe(0)
     // Attended but nothing logged: the three quarters of an hour still count.
     expect(programMinutes(program({ mangala: true }), 0)).toBe(45)
+  })
+
+  it('counts the total when one is given, less the ārati the box holds', () => {
+    // Two and a half hours at the program; ticking Maṅgala put 45 in the box.
+    expect(programMinutes(program({ mangala: true, minutes: 150 }), 45)).toBe(105)
+    // An evening kīrtana in the same box is not taken off the program.
+    expect(programMinutes(program({ mangala: true, minutes: 150 }), 105)).toBe(105)
+    // Not at Maṅgala Ārati: the box is someone else's time, the total stands.
+    expect(programMinutes(program({ guruPuja: true, bhagavatam: true, minutes: 90 }), 30)).toBe(90)
+    // A total replaces the estimates rather than adding to them.
+    expect(programMinutes(program({ mangala: true, guruPuja: true, minutes: 60 }), 0)).toBe(60)
     // Logged less than it takes: the remainder is still immersion.
     expect(programMinutes(program({ mangala: true }), 20)).toBe(25)
     // An hour of kīrtana and maṅgala attended is an hour, not an hour and three quarters.

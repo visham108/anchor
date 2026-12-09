@@ -1,5 +1,5 @@
 import type { Activity, Config, Day, JournalEntry } from '../types'
-import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG } from '../types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, readProgram } from '../types'
 import { blankDay } from '../day'
 import { isDayKey } from '../date'
 import type { Backend, Snapshot } from './types'
@@ -35,7 +35,8 @@ export class LocalBackend implements Backend {
 
     const byDate: Record<string, Day> = {}
     for (const d of days ?? []) {
-      if (d && isDayKey(d.date)) byDate[d.date] = { ...blankDay(d.date), ...d }
+      // A day saved before arrival times were dropped still holds one; it reads as attended.
+      if (d && isDayKey(d.date)) byDate[d.date] = { ...blankDay(d.date), ...d, morningProgram: readProgram(d.morningProgram) }
     }
 
     return {
@@ -68,6 +69,12 @@ export class LocalBackend implements Backend {
 
   async deleteEntry(id: string): Promise<void> {
     await idbDelete(await this.open(), 'journal', id)
+  }
+
+  async saveMany(days: Day[], entries: JournalEntry[]): Promise<void> {
+    const db = await this.open()
+    await idbPutMany(db, 'days', days.map((d) => [d.date, d]))
+    await idbPutMany(db, 'journal', entries.map((e) => [e.id, e]))
   }
 
   async replaceAll(snapshot: Snapshot): Promise<void> {

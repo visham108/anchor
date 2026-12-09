@@ -27,6 +27,8 @@ export interface Backend {
   deleteDay(date: string): Promise<void>
   saveEntry(entry: JournalEntry): Promise<void>
   deleteEntry(id: string): Promise<void>
+  /** Many days and notes at once, added to what is held; nothing is removed. */
+  saveMany(days: Day[], entries: JournalEntry[]): Promise<void>
   /** Used by restore and import; replaces wholesale. */
   replaceAll(snapshot: Snapshot): Promise<void>
   /** Lets go of anything the backend is listening to. Not every one listens. */

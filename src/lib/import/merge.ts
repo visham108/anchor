@@ -1,4 +1,4 @@
-import type { Day, MorningProgram, ProgramSection } from '../types'
+import type { Day, MorningProgram } from '../types'
 import { blankDay } from '../day'
 
 /**
@@ -39,14 +39,9 @@ function pickString(mine: string | null, theirs: string | null): string | null |
   return mine === theirs ? mine : 'conflict'
 }
 
-function pickSection(mine: ProgramSection, theirs: ProgramSection): ProgramSection | 'conflict' {
-  if (!theirs) return mine
-  if (!mine) return theirs
-  if (mine === theirs) return mine
-  // A recorded arrival time is more specific than a bare "attended".
-  if (mine === true && typeof theirs === 'string') return theirs
-  if (theirs === true && typeof mine === 'string') return mine
-  return 'conflict'
+/** Attendance cannot disagree: being there in either record means being there. */
+function pickSection(mine: boolean, theirs: boolean): boolean {
+  return mine || theirs
 }
 
 /** Merges one day. Conflicts are collected rather than resolved. */
@@ -83,19 +78,23 @@ export function mergeDay(mine: Day, theirs: Day): { day: Day; conflicts: FieldCo
     out.japaRounds = rounds
   }
 
-  const program: MorningProgram = { ...mine.morningProgram }
-  for (const key of Object.keys(program) as Array<keyof MorningProgram>) {
-    const picked = pickSection(mine.morningProgram[key], theirs.morningProgram[key])
-    if (picked === 'conflict') {
-      conflicts.push({
-        date: mine.date,
-        field: `morning program · ${key}`,
-        mine: String(mine.morningProgram[key]),
-        theirs: String(theirs.morningProgram[key]),
-      })
-    } else {
-      program[key] = picked
-    }
+  const program: MorningProgram = {
+    mangala: pickSection(mine.morningProgram.mangala, theirs.morningProgram.mangala),
+    japaSession: pickSection(mine.morningProgram.japaSession, theirs.morningProgram.japaSession),
+    guruPuja: pickSection(mine.morningProgram.guruPuja, theirs.morningProgram.guruPuja),
+    bhagavatam: pickSection(mine.morningProgram.bhagavatam, theirs.morningProgram.bhagavatam),
+    minutes: mine.morningProgram.minutes,
+  }
+  const programTime = pickNumber(mine.morningProgram.minutes, theirs.morningProgram.minutes)
+  if (programTime == null && mine.morningProgram.minutes && theirs.morningProgram.minutes) {
+    conflicts.push({
+      date: mine.date,
+      field: 'morning program minutes',
+      mine: String(mine.morningProgram.minutes),
+      theirs: String(theirs.morningProgram.minutes),
+    })
+  } else {
+    program.minutes = programTime
   }
   out.morningProgram = program
 

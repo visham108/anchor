@@ -29,18 +29,32 @@ export function spiritualMinutes(activities: Activity[], minutesOf: (id: string)
 /**
  * What the morning program adds that no box has already recorded.
  *
- * The japa session and Bhāgavatam class are left out: their time is counted
- * through japa rounds and hearing minutes. Guru Pūjā has no box, so its time
- * is counted here. Maṅgala Ārati does have one — attending it fills the Ārati
- * box — so attending is worth the 45 minutes it takes only insofar as the box
- * has not already recorded them. Someone who attends and logs an hour of
- * kīrtana gets the hour, not the hour and three quarters.
+ * When you give the program's total, that is the time, less the ārati the
+ * Ārati box already holds for the same morning: ticking Maṅgala Ārati puts
+ * the ārati's length in that box, and counting it in both places would count
+ * it twice. Only up to the ārati's length is taken off, so an evening kīrtana
+ * logged in the same box still counts in full.
+ *
+ * With no total, the old app's estimates stand, so imported history and new
+ * days sit on one trend line. The japa session and Bhāgavatam class are left
+ * out of them: their time is counted through japa rounds and hearing minutes.
+ * Guru Pūjā has no box, so its time is counted here. Maṅgala Ārati does have
+ * one, so attending is worth its 45 minutes only insofar as the box has not
+ * already recorded them. Someone who attends and logs an hour of kīrtana
+ * gets the hour, not the hour and three quarters.
  */
-export function programMinutes(program: MorningProgram, aratiMinutes = 0): number {
+export function programMinutes(
+  program: MorningProgram,
+  aratiMinutes = 0,
+  aratiLength: number = PROGRAM_IMMERSION_MINUTES.mangala,
+): number {
+  const box = Math.max(0, aratiMinutes)
+  if (program.minutes != null && program.minutes > 0) {
+    const aratiInBox = program.mangala ? Math.min(box, Math.max(0, aratiLength)) : 0
+    return Math.max(0, program.minutes - aratiInBox)
+  }
   const guruPuja = program.guruPuja ? PROGRAM_IMMERSION_MINUTES.guruPuja : 0
-  const mangala = program.mangala
-    ? Math.max(0, PROGRAM_IMMERSION_MINUTES.mangala - Math.max(0, aratiMinutes))
-    : 0
+  const mangala = program.mangala ? Math.max(0, PROGRAM_IMMERSION_MINUTES.mangala - box) : 0
   return guruPuja + mangala
 }
 
@@ -52,12 +66,14 @@ export interface ImmersionInputs {
   aratiMinutes: number
   morningProgram: MorningProgram
   minutesPerRound: number
+  /** How long the ārati runs; see programMinutes. Defaults to 45. */
+  aratiLength?: number
 }
 
 /** Total minutes spent directly in sādhana on a day. */
 export function sadhanaMinutes(input: ImmersionInputs): number {
   const japa = (input.japaRounds ?? 0) * input.minutesPerRound
-  return japa + input.spiritualMinutes + programMinutes(input.morningProgram, input.aratiMinutes)
+  return japa + input.spiritualMinutes + programMinutes(input.morningProgram, input.aratiMinutes, input.aratiLength)
 }
 
 export const MINUTES_IN_DAY = 1440
@@ -93,6 +109,7 @@ export function immersionForDay(
     aratiMinutes: minutesOf(ARATI_ID),
     morningProgram: day.morningProgram,
     minutesPerRound: config.minutesPerRound,
+    aratiLength: config.aratiMinutes,
   }
   const denom = config.immersionBasis === 'waking' ? (wakingMinutes(day) ?? MINUTES_IN_DAY) : MINUTES_IN_DAY
   return immersionPct(input, denom)

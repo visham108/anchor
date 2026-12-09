@@ -11,8 +11,8 @@
 import { blankDay } from '../day'
 import type { Snapshot } from '../backends/types'
 import {
-  DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM,
-  type Activity, type CategoryKey, type Config, type Day, type JournalEntry, type ProgramSection,
+  DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, PROGRAM_MINUTES_MAX,
+  type Activity, type CategoryKey, type Config, type Day, type JournalEntry,
 } from '../types'
 
 export interface AnchorImportResult {
@@ -43,10 +43,9 @@ function time(v: unknown): string | null {
   return typeof v === 'string' && TIME.test(v) ? v : null
 }
 
-function section(v: unknown): ProgramSection {
-  if (v === true) return true
-  if (typeof v === 'string' && TIME.test(v)) return v
-  return false
+/** Attended, from either `true` or an arrival time written before times were dropped. */
+function section(v: unknown): boolean {
+  return v === true || (typeof v === 'string' && TIME.test(v))
 }
 
 function count(v: unknown, max: number): number | null {
@@ -82,6 +81,7 @@ function readDay(raw: unknown): Day | null {
       japaSession: section(program.japaSession),
       guruPuja: section(program.guruPuja),
       bhagavatam: section(program.bhagavatam),
+      minutes: count(program.minutes, PROGRAM_MINUTES_MAX) || null,
     },
     blooped: raw.blooped === true,
     bloopNote: str(raw.bloopNote),

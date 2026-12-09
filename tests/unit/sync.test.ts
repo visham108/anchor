@@ -328,6 +328,41 @@ describe('a signed-in day survives losing the network', () => {
     expect(b.describe()).toContain('Offline')
   })
 
+  it('reads Project work back as Projects, not Spiritual', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = new SupabaseBackend(server.asClient(), user, 'someone@example.com')
+    server.tables.settings.push({ user_id: user, config: DEFAULT_CONFIG })
+    server.tables.activities.push({
+      user_id: user, id: 'proj', name: 'Project work', description: '', category: 'p',
+      min_work: 30, min_off: 30, position: 13, enabled: true,
+    })
+    const snap = await b.load()
+    expect(snap.activities.find((a) => a.id === 'proj')?.category).toBe('p')
+  })
+
+  it('adds many days and notes in one go, and holds them while offline', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = backendFor(server, user)
+    const note = {
+      id: 'n1', at: '2026-03-01T06:00:00.000Z', date: '2026-03-01', title: 'Kept', body: '',
+      tags: [], mood: null, pinned: false, createdAt: '2026-03-01T06:00:00.000Z', updatedAt: '2026-03-01T06:00:00.000Z',
+    }
+
+    server.offline = true
+    await b.saveMany([day('2026-03-01', 20), day('2026-03-02', 40)], [note])
+    expect(server.tables.days).toHaveLength(0)
+    expect(b.describe()).toContain('1 change waiting')
+
+    server.offline = false
+    await b.flush()
+    expect(server.tables.days.map((d) => d.date).sort()).toEqual(['2026-03-01', '2026-03-02'])
+    expect(server.tables.journal_entries.map((e) => e.id)).toEqual(['n1'])
+    const snap = await b.load()
+    expect(snap.days['2026-03-02']?.log.hear).toBe(40 * 60)
+  })
+
   it('forgets queued edits to a record that no longer exists', async () => {
     const server = new FakeServer()
     const user = freshUser()

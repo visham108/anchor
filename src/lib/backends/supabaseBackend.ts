@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Activity, Config, Day, JournalEntry } from '../types'
-import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM } from '../types'
+import type { Activity, CategoryKey, Config, Day, JournalEntry } from '../types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, readProgram } from '../types'
 import { blankDay, orderActivities } from '../day'
 import { isDayKey } from '../date'
 import type { Backend, Snapshot } from './types'
@@ -77,7 +77,7 @@ function toDay(row: DayRow): Day {
     wakeAt: hhmm(row.wake_at),
     sleepAt: hhmm(row.sleep_at),
     japaRounds: row.japa_rounds,
-    morningProgram: { ...EMPTY_PROGRAM, ...(row.morning_program ?? {}) },
+    morningProgram: readProgram(row.morning_program),
     blooped: row.blooped,
     bloopNote: row.bloop_note ?? '',
     legacyScores: row.legacy_scores,
@@ -103,7 +103,9 @@ function fromDay(day: Day, userId: string) {
 }
 
 function toActivity(row: ActivityRow): Activity {
-  const category = row.category === 'm' || row.category === 'f' || row.category === 'b' ? row.category : 's'
+  // Every key the database accepts. Leaving one out once read Project work
+  // back as Spiritual, and so counted building time as sādhana.
+  const category: CategoryKey = (['s', 'm', 'f', 'b', 'p'] as const).find((k) => k === row.category) ?? 's'
   return {
     id: row.id,
     name: row.name,
@@ -277,10 +279,31 @@ export class SupabaseBackend implements Backend {
         if (error) throw new Error(error.message)
         return
       }
+      case 'many': {
+        await this.pushMany(item.days, item.entries)
+        return
+      }
       case 'replaceAll': {
         await this.pushEverything(item.snapshot)
         return
       }
+    }
+  }
+
+  /** Many days and notes at once, added to what the server holds. */
+  private async pushMany(days: Day[], entries: JournalEntry[]): Promise<void> {
+    const { client: c, userId: u } = this
+    // In batches, because a year of days in one request is a request a proxy
+    // somewhere will decide is too large.
+    const rows = days.map((d) => fromDay(d, u))
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await c.from('days').upsert(rows.slice(i, i + 500))
+      if (error) throw new Error(error.message)
+    }
+    const notes = entries.map((e) => fromEntry(e, u))
+    for (let i = 0; i < notes.length; i += 500) {
+      const { error } = await c.from('journal_entries').upsert(notes.slice(i, i + 500))
+      if (error) throw new Error(error.message)
     }
   }
 
@@ -410,6 +433,11 @@ export class SupabaseBackend implements Backend {
   async deleteEntry(id: string): Promise<void> {
     await this.mirror.deleteEntry(id)
     await this.send({ op: 'deleteEntry', id })
+  }
+
+  async saveMany(days: Day[], entries: JournalEntry[]): Promise<void> {
+    await this.mirror.saveMany(days, entries)
+    await this.send({ op: 'many', days, entries })
   }
 
   async replaceAll(snapshot: Snapshot): Promise<void> {

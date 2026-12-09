@@ -10,6 +10,7 @@ import { useSession } from '../state/session'
 import { useToast } from '../state/toasts'
 import { LocalBackend } from '../lib/backends/localBackend'
 import { SupabaseBackend } from '../lib/backends/supabaseBackend'
+import { carryIsEmpty, describeCarry, planCarry, type CarryPlan } from '../lib/carry'
 import type { Snapshot } from '../lib/backends/types'
 import {
   CATEGORIES, DEFAULT_ACTIVITIES, type Activity, type CategoryKey, type Config,
@@ -43,7 +44,7 @@ export function SettingsPage() {
             is a thing you have to already know is there. An offer you cannot
             find is not an offer.
           */}
-          <Account applySnapshot={applySnapshot} />
+          <Account />
           <Boxes activities={activities} onChange={setActivities} />
           <Sadhana config={config} setConfig={setConfig} />
           <Week config={config} setConfig={setConfig} />
@@ -508,18 +509,19 @@ function Bring({ snapshot, applySnapshot, setActivities }: {
 /**
  * Signing in, and the one question it has to ask.
  *
- * An account that is empty and a device that is not is the ordinary way in:
- * you used Anchor for a while, then decided you wanted it on your phone too.
- * Anchor offers to carry the record up and never does it on its own, because
- * the other reading — an account with history and a device with a day's
- * worth — must not quietly overwrite the history.
+ * Whatever was recorded on this device before signing in is offered to the
+ * account as a merge: days the account lacks are added, gaps are filled, and
+ * where the two disagree the account's figure stands. Because nothing in the
+ * account can be overwritten, the offer is made whenever the device holds
+ * something the account does not — not only while the account is empty,
+ * which once let a single entry made after signing in hide a whole history.
  */
-function Account({ applySnapshot }: { applySnapshot: (s: Snapshot) => Promise<void> }) {
+function Account() {
   const { session, available, signIn, signOut } = useSession()
-  const { backend } = useStore()
+  const { backend, config, activities, days, journal, mergeIn } = useStore()
   const toast = useToast()
   const [problem, setProblem] = useState('')
-  const [offer, setOffer] = useState<Snapshot | null>(null)
+  const [offer, setOffer] = useState<CarryPlan | null>(null)
   const [busy, setBusy] = useState(false)
 
   const cloud = backend instanceof SupabaseBackend ? backend : null
@@ -532,18 +534,18 @@ function Account({ applySnapshot }: { applySnapshot: (s: Snapshot) => Promise<vo
     let live = true
     void (async () => {
       try {
-        if (!(await cloud.isEmpty())) return
         // The record from before you signed in lives in its own database and
         // is never written over; this is the only thing that reads it.
         const device = await new LocalBackend().load()
-        const has = Object.keys(device.days).length + device.journal.length
-        if (live && has > 0) setOffer(device)
+        const plan = planCarry({ config, activities, days, journal }, device)
+        if (live) setOffer(carryIsEmpty(plan) ? null : plan)
       } catch {
-        // Offline, or the account could not be read. Nothing to offer, and
-        // nothing worth saying: the app works either way.
+        // The device record could not be read. Nothing to offer, and nothing
+        // worth saying: the app works either way.
       }
     })()
     return () => { live = false }
+    // Worked out once per account, against what it held when the page opened.
   }, [cloud])
 
   if (!available) return null
@@ -554,12 +556,12 @@ function Account({ applySnapshot }: { applySnapshot: (s: Snapshot) => Promise<vo
     if (failed) setProblem(failed)
   }
 
-  async function carryUp(device: Snapshot) {
+  async function carryUp(plan: CarryPlan) {
     setBusy(true)
     try {
-      await applySnapshot(device)
+      await mergeIn(plan.days, plan.notes)
       setOffer(null)
-      toast.show('Your record is on this account now')
+      toast.show(`Added ${plan.days.length} ${plan.days.length === 1 ? 'day' : 'days'} to your account`)
     } finally {
       setBusy(false)
     }
@@ -588,16 +590,16 @@ function Account({ applySnapshot }: { applySnapshot: (s: Snapshot) => Promise<vo
 
       {offer && (
         <div className="prev">
-          <h4>This account is empty, and this device is not</h4>
+          <h4>This device holds days your account does not</h4>
           <p className="cap">
-            {Object.keys(offer.days).length} days and {offer.journal.length} notes were recorded here
-            before you signed in. Nothing has been sent up, and nothing will be unless you say so.
+            {describeCarry(offer)} Nothing in your account is overwritten: where the two disagree,
+            the account keeps its own figure.
           </p>
           <div className="row">
             <button type="button" disabled={busy} onClick={() => void carryUp(offer)}>
-              Bring that record up
+              Add them to my account
             </button>
-            <button type="button" className="ghost" onClick={() => setOffer(null)}>Leave it here</button>
+            <button type="button" className="ghost" onClick={() => setOffer(null)}>Leave them here</button>
           </div>
         </div>
       )}

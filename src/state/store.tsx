@@ -30,6 +30,8 @@ interface StoreValue {
   updateEntry: (id: string, change: (e: JournalEntry) => JournalEntry) => void
   removeEntry: (id: string) => void
   applySnapshot: (next: Snapshot) => Promise<void>
+  /** Adds many days and notes at once; a day given replaces the one held. */
+  mergeIn: (days: Day[], notes: JournalEntry[]) => Promise<void>
 }
 
 const Ctx = createContext<StoreValue | null>(null)
@@ -243,16 +245,33 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     [be],
   )
 
+  const mergeIn = useCallback(
+    async (more: Day[], notes: JournalEntry[]) => {
+      setDays((prev) => {
+        const next = { ...prev }
+        for (const d of more) next[d.date] = d
+        return next
+      })
+      setJournal((prev) => {
+        const ids = new Set(notes.map((e) => e.id))
+        return [...notes, ...prev.filter((e) => !ids.has(e.id))]
+      })
+      await be.saveMany(more, notes)
+      setSaveNote(be.describe())
+    },
+    [be],
+  )
+
   const value = useMemo<StoreValue>(
     () => ({
       ready, config, activities, days, journal, calendar, today, backend: be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn,
     }),
     [
       ready, config, activities, days, journal, calendar, today, be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn,
     ],
   )
 

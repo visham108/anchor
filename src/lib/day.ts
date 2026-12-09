@@ -98,7 +98,7 @@ export function isTracked(day: Day | undefined): boolean {
 }
 
 export function anyProgram(p: MorningProgram): boolean {
-  return Boolean(p.mangala || p.japaSession || p.guruPuja || p.bhagavatam)
+  return Boolean(p.mangala || p.japaSession || p.guruPuja || p.bhagavatam || (p.minutes ?? 0) > 0)
 }
 
 export function allMet(activities: Activity[], day: Day, config: Config): boolean {

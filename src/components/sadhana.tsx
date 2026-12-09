@@ -1,4 +1,4 @@
-import type { Config, Day, MorningProgram, ProgramSection } from '../lib/types'
+import type { Config, Day, MorningProgram } from '../lib/types'
 import { hm, isTime } from '../lib/date'
 import { japaRoundTarget } from '../lib/day'
 import {
@@ -135,7 +135,7 @@ export function MorningProgramCard({
   const rows = programBreakdown(program)
   const got = rows.reduce((s, r) => s + r.points, 0)
 
-  function setSection(key: keyof MorningProgram, value: ProgramSection) {
+  function setSection(key: (typeof PROGRAM_SECTIONS)[number]['key'], value: boolean) {
     onChange({ ...program, [key]: value })
   }
 
@@ -149,7 +149,6 @@ export function MorningProgramCard({
         {PROGRAM_SECTIONS.map((spec) => {
           const value = program[spec.key]
           const on = Boolean(value)
-          const at = typeof value === 'string' ? value : ''
           return (
             <div key={spec.key} className={on ? 'mpPair on' : 'mpPair'}>
               <button
@@ -161,14 +160,6 @@ export function MorningProgramCard({
                 <span>{spec.label}</span>
                 <span className="pts">{scoreSection(value, spec)} / {spec.max}</span>
               </button>
-              {on && (
-                <input
-                  type="time"
-                  aria-label={`${spec.label} arrival time`}
-                  value={at}
-                  onChange={(e) => setSection(spec.key, isTime(e.target.value) ? e.target.value : true)}
-                />
-              )}
             </div>
           )
         })}
