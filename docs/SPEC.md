@@ -271,6 +271,17 @@ morning. It is capped, and rounds beyond the target are shown in gold as
 "beyond" rather than folded into the score. Every historical overall score
 reads 3.57 lower than it would have under the uncapped rule.
 
+**Immersion counts every spiritual box.** It used to read japa rounds,
+hearing, reading and sevā only, so ārati, kīrtana and śloka recitation were
+sādhana that the sādhana figure ignored. It now sums every enabled box in the
+Spiritual category — read from the category, so a spiritual box added later
+counts from the day it is made — with japa still taken from its rounds rather
+than its box, to avoid counting it twice. Maṅgala Ārati's 45 minutes are added
+only insofar as the Ārati box has not already recorded them: attending fills
+that box, and the same three quarters of an hour must not count twice. Every
+imported day reproduces its old percentage exactly, because the old export has
+no ārati or śloka column and those boxes are empty on that history.
+
 **Storage.** §8 suggests localStorage. The build uses IndexedDB on the device
 and Supabase Postgres for an account, with the device kept as a mirror so a
 signed-in Anchor still opens on a plane.

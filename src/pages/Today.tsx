@@ -8,6 +8,7 @@ import { addDays, formatDay, formatDayLong, hm, isDayKey } from '../lib/date'
 import {
   extra, isOffDay, logged, met, mins, openMinutes, target, withMinutes, withProgram,
 } from '../lib/day'
+import { spiritualMinutes } from '../lib/sadhana/immersion'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
 import { useStore } from '../state/store'
@@ -203,9 +204,8 @@ export function Today() {
             day={day}
             config={config}
             onChange={change}
-            hearing={minutesOf('hear')}
-            reading={minutesOf('read')}
-            seva={minutesOf('seva')}
+            spiritual={spiritualMinutes(boxes, minutesOf)}
+            arati={minutesOf('arati')}
           />
         </div>
       </header>

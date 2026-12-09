@@ -98,11 +98,15 @@ describe('sādhana export replay', () => {
     const { days } = importSadhanaCsv(csv)
     days.forEach((day, i) => {
       const r = rows[i]
+      // The old export has no ārati or śloka column, so on these days the
+      // only spiritual minutes are the three it did record. Immersion now
+      // counts every spiritual box, which is why this still reproduces the
+      // old figures exactly: the extra boxes are empty on imported history.
       const pct = immersionPct({
         japaRounds: day.japaRounds,
-        hearingMinutes: Number(r.hearing_minutes),
-        readingMinutes: Number(r.reading_minutes),
-        sevaMinutes: Number(r.seva_minutes),
+        spiritualMinutes:
+          Number(r.hearing_minutes) + Number(r.reading_minutes) + Number(r.seva_minutes),
+        aratiMinutes: 0,
         morningProgram: day.morningProgram,
         minutesPerRound: DEFAULT_CONFIG.minutesPerRound,
       })

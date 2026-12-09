@@ -1,26 +1,55 @@
-import type { Config, Day, MorningProgram } from '../types'
+import type { Activity, Config, Day, MorningProgram } from '../types'
 import { toMinutes } from '../date'
 
 /** Minutes the morning program contributes to immersion. */
 export const PROGRAM_IMMERSION_MINUTES = { mangala: 45, guruPuja: 45 } as const
 
+/** Japa is counted from its rounds, so its box must not be counted again. */
+const JAPA_ID = 'japa'
+/** The box that records ārati and kīrtana time; see programMinutes. */
+export const ARATI_ID = 'arati'
+
 /**
- * The japa session and Bhāgavatam class are deliberately left out: their time
- * is already counted through japa rounds and hearing minutes respectively, and
- * adding them again would double-count.
+ * The boxes whose minutes are sādhana: every spiritual box except japa, whose
+ * time comes from its round count instead.
+ *
+ * Reading the category rather than a fixed list of ids means a spiritual box
+ * added later — another kīrtana, another kind of hearing — counts towards
+ * immersion from the day it is made, without anyone remembering to come here.
  */
-export function programMinutes(program: MorningProgram): number {
-  return (
-    (program.mangala ? PROGRAM_IMMERSION_MINUTES.mangala : 0) +
-    (program.guruPuja ? PROGRAM_IMMERSION_MINUTES.guruPuja : 0)
-  )
+export function spiritualBoxes(activities: Activity[]): Activity[] {
+  return activities.filter((a) => a.enabled && a.category === 's' && a.id !== JAPA_ID)
+}
+
+/** Those boxes' minutes on a day. */
+export function spiritualMinutes(activities: Activity[], minutesOf: (id: string) => number): number {
+  return spiritualBoxes(activities).reduce((sum, a) => sum + minutesOf(a.id), 0)
+}
+
+/**
+ * What the morning program adds that no box has already recorded.
+ *
+ * The japa session and Bhāgavatam class are left out: their time is counted
+ * through japa rounds and hearing minutes. Guru Pūjā has no box, so its time
+ * is counted here. Maṅgala Ārati does have one — attending it fills the Ārati
+ * box — so attending is worth the 45 minutes it takes only insofar as the box
+ * has not already recorded them. Someone who attends and logs an hour of
+ * kīrtana gets the hour, not the hour and three quarters.
+ */
+export function programMinutes(program: MorningProgram, aratiMinutes = 0): number {
+  const guruPuja = program.guruPuja ? PROGRAM_IMMERSION_MINUTES.guruPuja : 0
+  const mangala = program.mangala
+    ? Math.max(0, PROGRAM_IMMERSION_MINUTES.mangala - Math.max(0, aratiMinutes))
+    : 0
+  return guruPuja + mangala
 }
 
 export interface ImmersionInputs {
   japaRounds: number | null
-  hearingMinutes: number
-  readingMinutes: number
-  sevaMinutes: number
+  /** Every spiritual box but japa, added up — see spiritualMinutes. */
+  spiritualMinutes: number
+  /** Of those, the Ārati box alone, which the morning program needs to know. */
+  aratiMinutes: number
   morningProgram: MorningProgram
   minutesPerRound: number
 }
@@ -28,7 +57,7 @@ export interface ImmersionInputs {
 /** Total minutes spent directly in sādhana on a day. */
 export function sadhanaMinutes(input: ImmersionInputs): number {
   const japa = (input.japaRounds ?? 0) * input.minutesPerRound
-  return japa + input.hearingMinutes + input.readingMinutes + input.sevaMinutes + programMinutes(input.morningProgram)
+  return japa + input.spiritualMinutes + programMinutes(input.morningProgram, input.aratiMinutes)
 }
 
 export const MINUTES_IN_DAY = 1440
@@ -52,12 +81,16 @@ export function immersionPct(input: ImmersionInputs, denominator: number = MINUT
   return (sadhanaMinutes(input) / denominator) * 100
 }
 
-export function immersionForDay(day: Day, config: Config, minutesOf: (id: string) => number): number {
+export function immersionForDay(
+  day: Day,
+  config: Config,
+  minutesOf: (id: string) => number,
+  activities: Activity[],
+): number {
   const input: ImmersionInputs = {
     japaRounds: day.japaRounds,
-    hearingMinutes: minutesOf('hear'),
-    readingMinutes: minutesOf('read'),
-    sevaMinutes: minutesOf('seva'),
+    spiritualMinutes: spiritualMinutes(activities, minutesOf),
+    aratiMinutes: minutesOf(ARATI_ID),
     morningProgram: day.morningProgram,
     minutesPerRound: config.minutesPerRound,
   }

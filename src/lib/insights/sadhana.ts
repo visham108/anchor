@@ -56,7 +56,7 @@ export function sadhanaSeries(
       isToday: date === today,
       logged: isTracked(day),
       score: scoreDay(day, config, get),
-      immersion: immersionForDay(day, config, get),
+      immersion: immersionForDay(day, config, get, live),
       rounds: day.japaRounds,
       roundTarget: japaRoundTarget(day, config),
       wakeMinutes: toMinutes(day.wakeAt),

@@ -1,4 +1,4 @@
-import { addDays, formatDay, keysBetween, monthStart } from '../date'
+import { addDays, formatDay, isDayKey, keysBetween, monthStart } from '../date'
 
 export type RangePreset = '7' | '30' | '90' | 'month' | 'year' | 'custom'
 
@@ -46,8 +46,26 @@ export function resolveRange(
   custom?: { from?: string; to?: string },
 ): Range {
   if (preset === 'custom') {
-    const to = custom?.to && custom.to <= today ? custom.to : today
-    const from = custom?.from && custom.from <= to ? custom.from : addDays(to, -29)
+    // A date input reports every keystroke, so while someone types a year the
+    // value arrives as 0002, 0020, 0202 and only then 2026. Those are real
+    // strings and they parse, but nobody meant them, and treating them as a
+    // choice redraws the page around the year 20 and can push the other date
+    // out of range. Anything that is not a plausible day is simply not an
+    // answer yet, and the previous one stands.
+    const given = (d: string | undefined): string | undefined =>
+      d && isDayKey(d) && d >= '1900-01-01' && d <= today ? d : undefined
+
+    const a = given(custom?.from)
+    const b = given(custom?.to)
+
+    // Whichever way round they were entered. Someone who sets the end first
+    // and the start second has said what they mean just as clearly.
+    if (a && b) {
+      const [from, to] = a <= b ? [a, b] : [b, a]
+      return { preset, from, to, label: spanLabel(from, to) }
+    }
+    const to = b ?? today
+    const from = a && a <= to ? a : addDays(to, -29)
     return { preset, from, to, label: spanLabel(from, to) }
   }
   if (preset === 'month') {

@@ -3,7 +3,7 @@ import {
   scoreWake, scoreSleep, scoreMinutes, scoreSeva, scoreJapa, beyondRounds,
   scoreMorningProgram, scoreSection, scoreInputs, barometerTier, PROGRAM_SECTIONS,
 } from '../../src/lib/sadhana/scoring'
-import { immersionPct, wakingMinutes, programMinutes } from '../../src/lib/sadhana/immersion'
+import { immersionPct, sadhanaMinutes, wakingMinutes, programMinutes } from '../../src/lib/sadhana/immersion'
 import { EMPTY_PROGRAM } from '../../src/lib/types'
 import { blankDay } from '../../src/lib/day'
 
@@ -143,7 +143,7 @@ describe('barometer tiers', () => {
 
 describe('immersion', () => {
   const inputs = {
-    japaRounds: 18, hearingMinutes: 0, readingMinutes: 40, sevaMinutes: 0,
+    japaRounds: 18, spiritualMinutes: 40, aratiMinutes: 0,
     morningProgram: EMPTY_PROGRAM, minutesPerRound: 7.5,
   }
 
@@ -152,11 +152,32 @@ describe('immersion', () => {
     expect(immersionPct(inputs)).toBeCloseTo(12.15, 2)
   })
 
+  it('counts every spiritual minute, not only hearing, reading and sevā', () => {
+    // Half an hour of kīrtana and ten minutes of śloka are sādhana too.
+    const withKirtana = { ...inputs, spiritualMinutes: 40 + 30 + 10, aratiMinutes: 30 }
+    expect(sadhanaMinutes(withKirtana)).toBe(18 * 7.5 + 80)
+    expect(immersionPct(withKirtana)).toBeGreaterThan(immersionPct(inputs))
+  })
+
   it('adds 45 minutes each for maṅgala ārati and guru pūjā only', () => {
     expect(programMinutes(program({ mangala: true }))).toBe(45)
     expect(programMinutes(program({ mangala: true, guruPuja: true }))).toBe(90)
     // Japa session and Bhāgavatam are already counted through rounds and hearing.
     expect(programMinutes(program({ japaSession: true, bhagavatam: true }))).toBe(0)
+  })
+
+  it('does not count maṅgala ārati twice once the Ārati box records it', () => {
+    // Attending fills the box, so the box is the record and the program adds
+    // nothing on top of it.
+    expect(programMinutes(program({ mangala: true }), 45)).toBe(0)
+    expect(programMinutes(program({ mangala: true }), 60)).toBe(0)
+    // Attended but nothing logged: the three quarters of an hour still count.
+    expect(programMinutes(program({ mangala: true }), 0)).toBe(45)
+    // Logged less than it takes: the remainder is still immersion.
+    expect(programMinutes(program({ mangala: true }), 20)).toBe(25)
+    // An hour of kīrtana and maṅgala attended is an hour, not an hour and three quarters.
+    const day = { ...inputs, spiritualMinutes: 60, aratiMinutes: 60, morningProgram: program({ mangala: true }) }
+    expect(sadhanaMinutes(day)).toBe(18 * 7.5 + 60)
   })
 
   it('measures waking minutes across midnight', () => {

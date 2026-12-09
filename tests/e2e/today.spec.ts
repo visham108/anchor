@@ -182,3 +182,38 @@ test('Project work has a box of its own, in a category of its own', async ({ pag
   await page.goto('/#/settings')
   await expect(page.getByLabel('Project work category')).toHaveValue('p')
 })
+
+test('kīrtana counts towards immersion, as every spiritual box does', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+
+  const immersion = page.locator('.sc').filter({ hasText: 'Immersion' })
+  const read = async () => Number((await immersion.locator('.v').innerText()).replace('%', ''))
+
+  await page.getByLabel('Japa rounds').fill('16')
+  const before = await read()
+
+  // Half an hour of kīrtana is half an hour of sādhana. It used to count for
+  // nothing here: immersion read only hearing, reading and sevā.
+  await page.getByLabel('Ārati and kīrtana minutes').fill('30')
+  await expect.poll(read).toBeGreaterThan(before)
+  const withKirtana = await read()
+
+  // So is śloka recitation.
+  await page.getByLabel('Śloka recitation minutes').fill('20')
+  await expect.poll(read).toBeGreaterThan(withKirtana)
+
+  // 30 of ārati + 20 of śloka = 50 minutes of 1440, which is 3.47 points.
+  expect(await read()).toBeCloseTo(before + (50 / 1440) * 100, 1)
+})
+
+test('attending maṅgala ārati is not counted twice over', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const immersion = page.locator('.sc').filter({ hasText: 'Immersion' })
+  const read = async () => Number((await immersion.locator('.v').innerText()).replace('%', ''))
+
+  // Attending fills the Ārati box, so the box is the record of that time.
+  // Counting the programme's 45 minutes on top would be the same hour twice.
+  await page.getByRole('button', { name: /^Maṅgala Ārati/ }).click()
+  await expect(page.getByLabel('Ārati and kīrtana minutes')).toHaveValue('45')
+  expect(await read()).toBeCloseTo((45 / 1440) * 100, 1)
+})

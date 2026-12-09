@@ -5,7 +5,7 @@ import {
   PROGRAM_SECTIONS, barometerTier, programBreakdown,
   scoreSection, scoreSleep, scoreWake, type DayScore, type ScoreComponent,
 } from '../lib/sadhana/scoring'
-import { immersionPct, sadhanaMinutes } from '../lib/sadhana/immersion'
+import { immersionPct, sadhanaMinutes, type ImmersionInputs } from '../lib/sadhana/immersion'
 
 const COMPONENT_LABELS: Record<ScoreComponent, string> = {
   wake: 'Wake-up',
@@ -19,14 +19,15 @@ const COMPONENT_LABELS: Record<ScoreComponent, string> = {
 
 /** Wake, in bed, rounds and bloop: the four things no time box records. */
 export function SadhanaQuick({
-  day, config, onChange, hearing, reading, seva,
+  day, config, onChange, spiritual, arati,
 }: {
   day: Day
   config: Config
   onChange: (change: (d: Day) => Day) => void
-  hearing: number
-  reading: number
-  seva: number
+  /** Minutes in every spiritual box but japa, which is counted from rounds. */
+  spiritual: number
+  /** Of those, the Ārati box, so attending maṅgala is not counted twice. */
+  arati: number
 }) {
   const roundTarget = japaRoundTarget(day, config)
   const rounds = day.japaRounds ?? 0
@@ -34,22 +35,15 @@ export function SadhanaQuick({
   const wakeScore = scoreWake(day.wakeAt)
   const sleepScore = scoreSleep(day.sleepAt)
 
-  const immersion = immersionPct({
+  const immersionInput: ImmersionInputs = {
     japaRounds: day.japaRounds,
-    hearingMinutes: hearing,
-    readingMinutes: reading,
-    sevaMinutes: seva,
+    spiritualMinutes: spiritual,
+    aratiMinutes: arati,
     morningProgram: day.morningProgram,
     minutesPerRound: config.minutesPerRound,
-  })
-  const given = sadhanaMinutes({
-    japaRounds: day.japaRounds,
-    hearingMinutes: hearing,
-    readingMinutes: reading,
-    sevaMinutes: seva,
-    morningProgram: day.morningProgram,
-    minutesPerRound: config.minutesPerRound,
-  })
+  }
+  const immersion = immersionPct(immersionInput)
+  const given = sadhanaMinutes(immersionInput)
 
   return (
     <div className="strip">
@@ -116,7 +110,10 @@ export function SadhanaQuick({
         </span>
       </div>
 
-      <div className="sc gl">
+      <div
+        className="sc gl"
+        title="Japa from its rounds, every spiritual box — hearing, reading, śloka, sevā, ārati and kīrtana — and the morning program, as a share of the day."
+      >
         <span className="lab">Immersion</span>
         <span className="v">{immersion.toFixed(1)}<small style={{ fontSize: '.5em', color: 'var(--mute)' }}>%</small></span>
         <span className="hint">{hm(given)} given to sādhana</span>

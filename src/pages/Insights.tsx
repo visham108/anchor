@@ -52,6 +52,22 @@ export function Insights() {
     [state.preset, state.from, state.to, today],
   )
 
+  // Put the dates the custom fields are showing into state, so that what is
+  // on screen is what is stored.
+  //
+  // They used to only be shown: the fields fell back to the resolved range
+  // when state held nothing, which looks identical and is not. Accepting the
+  // start the field already offered set nothing, so changing the end
+  // recomputed the start from scratch and it jumped to a date nobody had
+  // chosen — thirty days before the new end. It went unseen for as long as it
+  // did because the default start and the one being typed are usually
+  // different dates; on the one day a year they coincide, the test noticed.
+  useEffect(() => {
+    if (state.preset !== 'custom') return
+    if (state.from && state.to) return
+    setState((s) => ({ ...s, from: s.from ?? range.from, to: s.to ?? range.to }))
+  }, [state.preset, state.from, state.to, range.from, range.to])
+
   // A journal-only record is still a record: the Journal lens has plenty to
   // show before a single box has been filled in.
   const anything = Object.keys(stored).length > 0 || journal.length > 0
@@ -77,12 +93,21 @@ export function Insights() {
             />
             {state.preset === 'custom' && (
               <div className="dates">
+                {/*
+                  Neither field bounds the other. They used to: the start's
+                  `max` was the end and the end's `min` was the start, which
+                  reads as careful and behaves badly — a half-typed end year
+                  put the start out of its own range and the browser cleared
+                  the date the person had already chosen. The only bound that
+                  is always true is that neither can be in the future; a start
+                  later than the end is read as the pair in the other order.
+                */}
                 <label>
                   From{' '}
                   <input
                     type="date"
                     aria-label="Range start"
-                    max={state.to ?? today}
+                    max={today}
                     value={state.from ?? range.from}
                     onChange={(e) => setState((s) => ({ ...s, from: e.target.value }))}
                   />
@@ -92,7 +117,6 @@ export function Insights() {
                   <input
                     type="date"
                     aria-label="Range end"
-                    min={state.from ?? undefined}
                     max={today}
                     value={state.to ?? range.to}
                     onChange={(e) => setState((s) => ({ ...s, to: e.target.value }))}

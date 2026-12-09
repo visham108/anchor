@@ -130,3 +130,35 @@ test('a custom range asks for two dates and uses them', async ({ page }) => {
   await expect(page.getByText('What the record shows over 10–16 November 2026.')).toBeVisible()
   await expect(page.getByRole('heading', { name: /45m given across 1 of 7 days/ })).toBeVisible()
 })
+
+test('setting the end date leaves the start where you left it', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page)
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'Custom' }).click()
+
+  // Whatever start the field offers, take it as given and change only the
+  // end — the commonest way to use this control. The start must not move.
+  //
+  // The test above only caught this on a day when the offered start and the
+  // typed one happened to differ, which is most days and not all of them.
+  // This one does not depend on the date at all.
+  const start = page.getByLabel('Range start')
+  const offered = await start.inputValue()
+  expect(offered).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+
+  await page.getByLabel('Range end').fill('2026-11-16')
+  await expect(page.getByText(/What the record shows over /)).toBeVisible()
+  await expect(start).toHaveValue(offered)
+})
+
+test('a backwards pair is read as the pair the other way round', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page)
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'Custom' }).click()
+
+  // Someone who fills the end first and the start second has still said what
+  // they mean, so neither date is thrown away.
+  await page.getByLabel('Range end').fill('2026-11-10')
+  await page.getByLabel('Range start').fill('2026-11-16')
+  await expect(page.getByText('What the record shows over 10–16 November 2026.')).toBeVisible()
+})
