@@ -1,0 +1,1293 @@
+{
+  "app": "Daily Timebox",
+  "exported_at": "2026-12-08T17:05:00+05:30",
+  "schema_version": 1,
+  "units": "minutes",
+  "notes": [
+    "Minutes are rounded from stored seconds, as the app displays them.",
+    "Targets are daily minimums; \"beyond_minimum\" is time over the minimum.",
+    "status \"in progress\" = today, excluded from metrics in the app; \"no entries\" = nothing logged."
+  ],
+  "settings": {
+    "japa_ekadashi_minutes": 195,
+    "checkin_every_hours": 3,
+    "quiet_hours": {
+      "from": "22:00",
+      "to": "05:00"
+    },
+    "non_work_days_by_default": []
+  },
+  "categories": [
+    "Spiritual",
+    "Professional and growth",
+    "Family",
+    "Body"
+  ],
+  "activities": [
+    {
+      "id": "japa",
+      "name": "Japa",
+      "description": "17 rounds ≈ 2h 08m",
+      "category": "Spiritual",
+      "minimum_work_day": 128,
+      "minimum_non_work_day": 128,
+      "order": 1
+    },
+    {
+      "id": "hear",
+      "name": "Hearing",
+      "description": "Lectures, kīrtana, kathā",
+      "category": "Spiritual",
+      "minimum_work_day": 30,
+      "minimum_non_work_day": 60,
+      "order": 2
+    },
+    {
+      "id": "read",
+      "name": "Reading",
+      "description": "Śrīla Prabhupāda’s books",
+      "category": "Spiritual",
+      "minimum_work_day": 30,
+      "minimum_non_work_day": 60,
+      "order": 3
+    },
+    {
+      "id": "shloka",
+      "name": "Śloka recitation",
+      "description": "Preferably with the children",
+      "category": "Spiritual",
+      "minimum_work_day": 20,
+      "minimum_non_work_day": 20,
+      "order": 4
+    },
+    {
+      "id": "study",
+      "name": "Professional study",
+      "description": "Deep study, phone away",
+      "category": "Professional and growth",
+      "minimum_work_day": 120,
+      "minimum_non_work_day": 120,
+      "order": 5
+    },
+    {
+      "id": "pod",
+      "name": "Podcasts and webinars",
+      "description": "Podcasts, webinars, video lessons",
+      "category": "Professional and growth",
+      "minimum_work_day": 30,
+      "minimum_non_work_day": 30,
+      "order": 6
+    },
+    {
+      "id": "work",
+      "name": "Professional work",
+      "description": "Focused work",
+      "category": "Professional and growth",
+      "minimum_work_day": 120,
+      "minimum_non_work_day": 30,
+      "order": 7
+    },
+    {
+      "id": "seva",
+      "name": "Seva",
+      "description": "Service to the mission",
+      "category": "Spiritual",
+      "minimum_work_day": 30,
+      "minimum_non_work_day": 60,
+      "order": 8
+    },
+    {
+      "id": "idea",
+      "name": "Ideation",
+      "description": "Ideas for ventures and the movement",
+      "category": "Professional and growth",
+      "minimum_work_day": 30,
+      "minimum_non_work_day": 30,
+      "order": 9
+    },
+    {
+      "id": "teach",
+      "name": "Teaching children",
+      "description": "Lessons, stories, one-to-one time",
+      "category": "Family",
+      "minimum_work_day": 30,
+      "minimum_non_work_day": 30,
+      "order": 10
+    },
+    {
+      "id": "arati",
+      "name": "Ārati and kīrtana",
+      "description": "Preferably with the children",
+      "category": "Spiritual",
+      "minimum_work_day": 15,
+      "minimum_non_work_day": 15,
+      "order": 11
+    },
+    {
+      "id": "gym",
+      "name": "Gym",
+      "description": "Strength and conditioning",
+      "category": "Body",
+      "minimum_work_day": 45,
+      "minimum_non_work_day": 45,
+      "order": 12
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-11-29",
+      "day_type": "regular",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "no entries",
+      "totals": {
+        "engaged_minutes": 0,
+        "minimum_minutes": 628,
+        "toward_minimums": 0,
+        "beyond_minimums": 0,
+        "open_minutes": 628,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 0,
+          "minimum": 128,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 0,
+          "minimum": 20,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "study",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "work",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 0,
+          "minimum": 15,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 0,
+          "minimum": 45,
+          "met": false,
+          "beyond_minimum": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "day_type": "regular",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 358,
+        "minimum_minutes": 628,
+        "toward_minimums": 283,
+        "beyond_minimums": 75,
+        "open_minutes": 345,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 128,
+          "minimum": 128,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 45,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 15
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 55,
+          "minimum": 20,
+          "met": true,
+          "beyond_minimum": 35
+        },
+        {
+          "activity_id": "study",
+          "minutes": 20,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "work",
+          "minutes": 70,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 40,
+          "minimum": 15,
+          "met": true,
+          "beyond_minimum": 25
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 0,
+          "minimum": 45,
+          "met": false,
+          "beyond_minimum": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-12-01",
+      "day_type": "regular",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 395,
+        "minimum_minutes": 628,
+        "toward_minimums": 275,
+        "beyond_minimums": 120,
+        "open_minutes": 353,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 60,
+          "minimum": 128,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 55,
+          "minimum": 20,
+          "met": true,
+          "beyond_minimum": 35
+        },
+        {
+          "activity_id": "study",
+          "minutes": 100,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "work",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 20,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 65,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 35
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 0,
+          "minimum": 15,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 95,
+          "minimum": 45,
+          "met": true,
+          "beyond_minimum": 50
+        }
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "day_type": "regular",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 388,
+        "minimum_minutes": 628,
+        "toward_minimums": 243,
+        "beyond_minimums": 145,
+        "open_minutes": 385,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 128,
+          "minimum": 128,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 90,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 60
+        },
+        {
+          "activity_id": "read",
+          "minutes": 10,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 0,
+          "minimum": 20,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "study",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 35,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 5
+        },
+        {
+          "activity_id": "work",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 85,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 55
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 40,
+          "minimum": 15,
+          "met": true,
+          "beyond_minimum": 25
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 0,
+          "minimum": 45,
+          "met": false,
+          "beyond_minimum": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "day_type": "regular",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 673,
+        "minimum_minutes": 628,
+        "toward_minimums": 463,
+        "beyond_minimums": 210,
+        "open_minutes": 165,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 128,
+          "minimum": 128,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 35,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 5
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 60,
+          "minimum": 20,
+          "met": true,
+          "beyond_minimum": 40
+        },
+        {
+          "activity_id": "study",
+          "minutes": 120,
+          "minimum": 120,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 40,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 10
+        },
+        {
+          "activity_id": "work",
+          "minutes": 75,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 130,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 100
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 85,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 55
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 0,
+          "minimum": 15,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 0,
+          "minimum": 45,
+          "met": false,
+          "beyond_minimum": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "day_type": "ekadashi",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 520,
+        "minimum_minutes": 695,
+        "toward_minimums": 365,
+        "beyond_minimums": 155,
+        "open_minutes": 330,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 195,
+          "minimum": 195,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 90,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 60
+        },
+        {
+          "activity_id": "read",
+          "minutes": 40,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 10
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 40,
+          "minimum": 20,
+          "met": true,
+          "beyond_minimum": 20
+        },
+        {
+          "activity_id": "study",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "work",
+          "minutes": 30,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 15,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 0,
+          "minimum": 15,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 110,
+          "minimum": 45,
+          "met": true,
+          "beyond_minimum": 65
+        }
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "day_type": "regular",
+      "schedule": "non-work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 493,
+        "minimum_minutes": 628,
+        "toward_minimums": 263,
+        "beyond_minimums": 230,
+        "open_minutes": 365,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 128,
+          "minimum": 128,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 0,
+          "minimum": 60,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 60,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 95,
+          "minimum": 20,
+          "met": true,
+          "beyond_minimum": 75
+        },
+        {
+          "activity_id": "study",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 60,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 30
+        },
+        {
+          "activity_id": "work",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 55,
+          "minimum": 60,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 15,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 140,
+          "minimum": 15,
+          "met": true,
+          "beyond_minimum": 125
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 0,
+          "minimum": 45,
+          "met": false,
+          "beyond_minimum": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-12-06",
+      "day_type": "regular",
+      "schedule": "non-work",
+      "gym": "rest",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 678,
+        "minimum_minutes": 628,
+        "toward_minimums": 353,
+        "beyond_minimums": 325,
+        "open_minutes": 275,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 128,
+          "minimum": 128,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 80,
+          "minimum": 60,
+          "met": true,
+          "beyond_minimum": 20
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 60,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 0,
+          "minimum": 20,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "study",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 60,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 30
+        },
+        {
+          "activity_id": "work",
+          "minutes": 45,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 15
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 100,
+          "minimum": 60,
+          "met": true,
+          "beyond_minimum": 40
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 135,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 105
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 130,
+          "minimum": 15,
+          "met": true,
+          "beyond_minimum": 115
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 0,
+          "minimum": 45,
+          "met": false,
+          "beyond_minimum": 0
+        }
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "day_type": "regular",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 728,
+        "minimum_minutes": 628,
+        "toward_minimums": 363,
+        "beyond_minimums": 365,
+        "open_minutes": 265,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 128,
+          "minimum": 128,
+          "met": true,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 40,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 10
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 35,
+          "minimum": 20,
+          "met": true,
+          "beyond_minimum": 15
+        },
+        {
+          "activity_id": "study",
+          "minutes": 25,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "work",
+          "minutes": 40,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 135,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 105
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 140,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 110
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 115,
+          "minimum": 15,
+          "met": true,
+          "beyond_minimum": 100
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 70,
+          "minimum": 45,
+          "met": true,
+          "beyond_minimum": 25
+        }
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "day_type": "regular",
+      "schedule": "work",
+      "gym": "gym",
+      "status": "complete",
+      "totals": {
+        "engaged_minutes": 320,
+        "minimum_minutes": 628,
+        "toward_minimums": 150,
+        "beyond_minimums": 170,
+        "open_minutes": 478,
+        "all_minimums_met": false
+      },
+      "entries": [
+        {
+          "activity_id": "japa",
+          "minutes": 0,
+          "minimum": 128,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "hear",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "read",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "shloka",
+          "minutes": 75,
+          "minimum": 20,
+          "met": true,
+          "beyond_minimum": 55
+        },
+        {
+          "activity_id": "study",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "pod",
+          "minutes": 35,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 5
+        },
+        {
+          "activity_id": "work",
+          "minutes": 0,
+          "minimum": 120,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "seva",
+          "minutes": 0,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "idea",
+          "minutes": 55,
+          "minimum": 30,
+          "met": true,
+          "beyond_minimum": 25
+        },
+        {
+          "activity_id": "teach",
+          "minutes": 25,
+          "minimum": 30,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "arati",
+          "minutes": 0,
+          "minimum": 15,
+          "met": false,
+          "beyond_minimum": 0
+        },
+        {
+          "activity_id": "gym",
+          "minutes": 130,
+          "minimum": 45,
+          "met": true,
+          "beyond_minimum": 85
+        }
+      ]
+    }
+  ],
+  "raw": {
+    "days": [
+      {
+        "date": "2026-11-29",
+        "type": "reg",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {}
+      },
+      {
+        "date": "2026-11-30",
+        "type": "reg",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {
+          "japa": 7680,
+          "hear": 2700,
+          "shloka": 3300,
+          "study": 1200,
+          "work": 4200,
+          "teach": 7.261,
+          "arati": 2400,
+          "seva": 0
+        }
+      },
+      {
+        "date": "2026-12-01",
+        "type": "reg",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {
+          "japa": 3600,
+          "seva": 1200,
+          "shloka": 3300,
+          "study": 6000,
+          "idea": 3900,
+          "gym": 5700
+        }
+      },
+      {
+        "date": "2026-12-02",
+        "type": "reg",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {
+          "japa": 7680,
+          "hear": 5400,
+          "read": 600,
+          "pod": 2100,
+          "idea": 5100,
+          "arati": 2400
+        }
+      },
+      {
+        "date": "2026-12-03",
+        "type": "reg",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {
+          "japa": 7680,
+          "hear": 2100,
+          "shloka": 3600,
+          "study": 7200,
+          "pod": 2400,
+          "work": 4500,
+          "idea": 7800,
+          "teach": 5100
+        }
+      },
+      {
+        "date": "2026-12-04",
+        "type": "ek",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {
+          "japa": 11700,
+          "hear": 5400,
+          "read": 2400,
+          "seva": 900,
+          "shloka": 2400,
+          "work": 1800,
+          "gym": 6600
+        }
+      },
+      {
+        "date": "2026-12-05",
+        "type": "reg",
+        "off": true,
+        "gymOff": false,
+        "log_seconds": {
+          "japa": 7680,
+          "seva": 3300,
+          "shloka": 5700,
+          "pod": 3600,
+          "idea": 900,
+          "arati": 8400
+        }
+      },
+      {
+        "date": "2026-12-06",
+        "type": "reg",
+        "off": true,
+        "gymOff": true,
+        "log_seconds": {
+          "japa": 7680,
+          "hear": 4800,
+          "seva": 6000,
+          "pod": 3600,
+          "work": 2700,
+          "idea": 8100,
+          "arati": 7800
+        }
+      },
+      {
+        "date": "2026-12-07",
+        "type": "reg",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {
+          "japa": 7680,
+          "hear": 2400,
+          "shloka": 2100,
+          "study": 1500,
+          "work": 2400,
+          "idea": 8100,
+          "teach": 8400,
+          "arati": 6900,
+          "gym": 4200
+        }
+      },
+      {
+        "date": "2026-12-08",
+        "type": "reg",
+        "off": null,
+        "gymOff": false,
+        "log_seconds": {
+          "shloka": 4500,
+          "pod": 2100,
+          "idea": 3300,
+          "teach": 1500,
+          "gym": 7800
+        }
+      }
+    ]
+  }
+}

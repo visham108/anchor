@@ -7,8 +7,8 @@ import { expect, test, type Page } from '@playwright/test'
  * history moves across.
  */
 
-const SADHANA = fileURLToPath(new URL('../fixtures/sadhana-2026.csv', import.meta.url))
-const TIMEBOX = fileURLToPath(new URL('../fixtures/timebox-export.json', import.meta.url))
+const SADHANA = fileURLToPath(new URL('../fixtures/sadhana-sample.csv', import.meta.url))
+const TIMEBOX = fileURLToPath(new URL('../fixtures/timebox-sample.json', import.meta.url))
 
 async function open(page: Page) {
   await page.goto('/#/settings')
@@ -73,7 +73,7 @@ test('a non-work weekday changes what that day asks for', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: 'Hearing' })).toContainText('1h 00m')
 })
 
-test('the real sādhana export says what it will do before it does it', async ({ page }) => {
+test('a sādhana export says what it will do before it does it', async ({ page }) => {
   await open(page)
   await bring(page, SADHANA)
 

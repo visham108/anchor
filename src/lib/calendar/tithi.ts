@@ -13,7 +13,7 @@ import { elongation, sunriseJd, norm360, fromJulianDay, type Place } from './ast
  *   Ekādaśī tithi begins.
  *
  * Arunodaya is taken as 96 minutes before sunrise — four daṇḍas, the standard
- * reckoning. This rule reproduces every Ekādaśī in the user's own 2026 record.
+ * reckoning. This rule reproduced every Ekādaśī observed in a real 2026 sādhana log.
  */
 
 /** Arunodaya is this many minutes before sunrise. */

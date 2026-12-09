@@ -24,7 +24,7 @@ describe('CSV reader', () => {
 })
 
 describe('Timebox JSON import', () => {
-  const result = importTimeboxJson(fixture('timebox-export.json'))
+  const result = importTimeboxJson(fixture('timebox-sample.json'))
 
   it('reads every day with no losses', () => {
     expect(result.skipped).toEqual([])
@@ -63,9 +63,9 @@ describe('Timebox JSON import', () => {
 })
 
 describe('Sādhana CSV import', () => {
-  const sadhana = importSadhanaCsv(fixture('sadhana-2026.csv'))
+  const sadhana = importSadhanaCsv(fixture('sadhana-sample.csv'))
 
-  it('reads every row of the real export', () => {
+  it('reads every row of the export', () => {
     expect(sadhana.days).toHaveLength(341)
     expect(sadhana.skipped).toEqual([])
   })
@@ -77,7 +77,7 @@ describe('Sādhana CSV import', () => {
   })
 
   it('agrees with what Timebox logged on the days they share', () => {
-    const timebox = importTimeboxJson(fixture('timebox-export.json'))
+    const timebox = importTimeboxJson(fixture('timebox-sample.json'))
     const byDate = new Map(timebox.days.map((d) => [d.date, d]))
     let compared = 0
     for (const mine of sadhana.days) {
@@ -98,9 +98,9 @@ describe('Sādhana CSV import', () => {
   })
 })
 
-describe('merging the two real exports', () => {
-  const sadhana = importSadhanaCsv(fixture('sadhana-2026.csv'))
-  const timebox = importTimeboxJson(fixture('timebox-export.json'))
+describe('merging the two exports', () => {
+  const sadhana = importSadhanaCsv(fixture('sadhana-sample.csv'))
+  const timebox = importTimeboxJson(fixture('timebox-sample.json'))
 
   it('produces one clean history with no conflicts', () => {
     const plan = planMerge({}, [...sadhana.days, ...timebox.days])

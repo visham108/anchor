@@ -4,7 +4,7 @@
  *   npm run calendar
  *
  * Dates are computed, not copied, and the result is checked by
- * tests/unit/calendar.test.ts against the user's own recorded Ekādaśīs. Rerun
+ * tests/unit/calendar.test.ts against the Ekādaśīs a real 2026 log observed. Rerun
  * this when the range needs widening or another place is added.
  */
 import { writeFileSync, mkdirSync } from 'node:fs'

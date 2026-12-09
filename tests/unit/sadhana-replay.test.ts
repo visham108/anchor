@@ -11,15 +11,19 @@ import { immersionPct } from '../../src/lib/sadhana/immersion'
 import { DEFAULT_CONFIG } from '../../src/lib/types'
 
 /**
- * Replays the real 341-day export through the ported scoring engine.
+ * Replays a 341-day export through the ported scoring engine.
  *
- * This is the test that proves the port is faithful: every component score the
- * old app recorded must come back out of Anchor's own functions, for every
- * single day, and the immersion percentage must match to the decimal place the
- * export carries. Only japa is expected to differ, and only by the cap.
+ * The port was first proved against a real year of the old app's export:
+ * every component score it recorded came back out of Anchor's own functions,
+ * for every day, and immersion matched to the decimal place. That file is not
+ * kept in this public repository. The sample that stands in for it has the
+ * same columns, and its score columns were written by a separate restatement
+ * of the old rules (scripts/make-sample-fixtures.ts), so this still checks one
+ * statement of the rules against the other. Only japa is expected to differ,
+ * and only by the cap.
  */
 
-const csv = readFileSync(resolve(__dirname, '../fixtures/sadhana-2026.csv'), 'utf8')
+const csv = readFileSync(resolve(__dirname, '../fixtures/sadhana-sample.csv'), 'utf8')
 const rows = parseCsvRows(csv)
 const devoteeType = 'grhastha' as const
 
@@ -129,10 +133,20 @@ describe('sādhana export replay', () => {
         roundTarget: DEFAULT_CONFIG.japaRoundsTarget,
         devoteeType,
       })
-      expect(score.components.japa).toBe(100)
-      expect(score.beyondRounds).toBe((day.japaRounds ?? 0) - DEFAULT_CONFIG.japaRoundsTarget)
+      const rounds = day.japaRounds ?? 0
+      const target = DEFAULT_CONFIG.japaRoundsTarget
+      if (rounds >= target) {
+        expect(score.components.japa, day.date).toBe(100)
+        expect(score.beyondRounds, day.date).toBe(rounds - target)
+      } else {
+        expect(score.components.japa, day.date).toBeLessThan(100)
+        expect(score.beyondRounds, day.date).toBe(0)
+      }
       expect(score.overall!).toBeLessThanOrEqual(100)
     }
+    // Both kinds of day are in the sample, so both branches above ran.
+    expect(days.some((d) => (d.japaRounds ?? 0) > DEFAULT_CONFIG.japaRoundsTarget)).toBe(true)
+    expect(days.some((d) => (d.japaRounds ?? 0) < DEFAULT_CONFIG.japaRoundsTarget)).toBe(true)
   })
 
   it('never produces an overall above 100 across the whole history', () => {
