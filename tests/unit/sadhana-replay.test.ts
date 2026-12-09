@@ -19,8 +19,9 @@ import { DEFAULT_CONFIG } from '../../src/lib/types'
  * kept in this public repository. The sample that stands in for it has the
  * same columns, and its score columns were written by a separate restatement
  * of the old rules (scripts/make-sample-fixtures.ts), so this still checks one
- * statement of the rules against the other. Only japa is expected to differ,
- * and only by the cap.
+ * statement of the rules against the other. Two things are expected to differ:
+ * japa, by the cap, and immersion, by the morning program, which Anchor scores
+ * but no longer counts as immersion.
  */
 
 const csv = readFileSync(resolve(__dirname, '../fixtures/sadhana-sample.csv'), 'utf8')
@@ -98,24 +99,28 @@ describe('sādhana export replay', () => {
     })
   })
 
-  it('reproduces every immersion percentage', () => {
+  it('reproduces every immersion percentage, less the morning program', () => {
     const { days } = importSadhanaCsv(csv)
+    // The sample has to hold attended mornings, or this proves nothing.
+    expect(days.some((d) => d.morningProgram.mangala || d.morningProgram.guruPuja)).toBe(true)
     days.forEach((day, i) => {
       const r = rows[i]
       // The old export has no ārati or śloka column, so on these days the
-      // only spiritual minutes are the three it did record. Immersion now
-      // counts every spiritual box, which is why this still reproduces the
-      // old figures exactly: the extra boxes are empty on imported history.
+      // only spiritual minutes are the three it did record.
       const pct = immersionPct({
         japaRounds: day.japaRounds,
         spiritualMinutes:
           Number(r.hearing_minutes) + Number(r.reading_minutes) + Number(r.seva_minutes),
-        aratiMinutes: 0,
-        morningProgram: day.morningProgram,
         minutesPerRound: DEFAULT_CONFIG.minutesPerRound,
       })
+      // The old app added 45 minutes each for Maṅgala Ārati and Guru Pūjā.
+      // Anchor leaves the morning program to the score, so that allowance is
+      // the whole difference: put it back and the old figure returns.
+      const program = day.morningProgram
+      const allowance = (((program.mangala ? 45 : 0) + (program.guruPuja ? 45 : 0)) / 1440) * 100
       // The export carries one decimal place.
-      expect(Number(pct.toFixed(1)), `immersion on ${day.date}`).toBeCloseTo(Number(r.sadhana_immersion_pct), 1)
+      expect(Number((pct + allowance).toFixed(1)), `immersion on ${day.date}`)
+        .toBeCloseTo(Number(r.sadhana_immersion_pct), 1)
     })
   })
 

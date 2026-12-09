@@ -1,7 +1,7 @@
 import type { Activity, Config, Day } from '../types'
 import { toMinutes, fromMinutes } from '../date'
 import { isTracked, japaRoundTarget, mins } from '../day'
-import { immersionForDay } from '../sadhana/immersion'
+import { immersionBase, immersionInputs, immersionPct, sadhanaMinutes } from '../sadhana/immersion'
 import { scoreDay, type DayScore, type ScoreComponent } from '../sadhana/scoring'
 import type { Range } from './range'
 import { rangeDays } from './range'
@@ -12,7 +12,10 @@ export interface SadhanaRow {
   /** Whether anything at all was recorded on this day. */
   logged: boolean
   score: DayScore
+  /** Per cent of the day, or of the hours awake, per Settings. */
   immersion: number
+  /** The minutes behind that percentage. */
+  immersionMinutes: number
   rounds: number | null
   roundTarget: number
   wakeMinutes: number | null
@@ -51,12 +54,14 @@ export function sadhanaSeries(
   return rangeDays(range).map((date) => {
     const day = dayFor(date)
     const get = minutesOf(day)
+    const given = immersionInputs(day, config, get, live)
     return {
       date,
       isToday: date === today,
       logged: isTracked(day),
       score: scoreDay(day, config, get),
-      immersion: immersionForDay(day, config, get, live),
+      immersion: immersionPct(given, immersionBase(day, config)),
+      immersionMinutes: sadhanaMinutes(given),
       rounds: day.japaRounds,
       roundTarget: japaRoundTarget(day, config),
       wakeMinutes: toMinutes(day.wakeAt),

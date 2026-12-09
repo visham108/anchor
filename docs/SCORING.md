@@ -107,19 +107,26 @@ its own run of bloop-free days.
 
 ## Immersion
 
-Unchanged, so the trend line runs continuously through the imported years:
-
 ```
 sādhana minutes = rounds × 7.5
-                + hearing + reading + sevā
-                + 45 if maṅgala ārati + 45 if guru pūjā
+                + the minutes in every other spiritual box
+                  (hearing, reading, śloka, sevā, ārati and kīrtana,
+                   and any spiritual box added later)
 
 immersion % = sādhana minutes ÷ 1440 × 100
 ```
 
-The japa session and Bhāgavatam class are left out on purpose: their time is
-already counted through rounds and hearing. Settings can change the denominator
-from the full day to waking hours.
+Japa is taken from its rounds, never from its box, which holds the same time.
+
+The morning program is not part of it. Its four parts are scored, and the time
+spent there is kept as a record, but the japa chanted during the program is
+already counted by the round, so counting the program's time as well would
+count that time twice. The old app added 45 minutes each for Maṅgala Ārati and
+Guru Pūjā; Anchor drops those allowances too, so an imported day on which
+either was attended reads 3.1 points lower for each than the old app showed.
+Ticking Maṅgala Ārati fills the Ārati box, and that box counts like any other.
+
+Settings can change the denominator from the full day to waking hours.
 
 ## Badges
 

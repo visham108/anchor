@@ -207,16 +207,30 @@ test('kīrtana counts towards immersion, as every spiritual box does', async ({ 
   expect(await read()).toBeCloseTo(before + (50 / 1440) * 100, 1)
 })
 
-test('attending maṅgala ārati is not counted twice over', async ({ page }) => {
+test('the morning program counts towards the score, not immersion', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
   const immersion = page.locator('.immersion')
   const read = async () => Number((await immersion.locator('.v').innerText()).replace('%', ''))
+  const program = page.locator('.score .bars .r', { hasText: 'Morning program' })
 
-  // Attending fills the Ārati box, so the box is the record of that time.
-  // Counting the programme's 45 minutes on top would be the same hour twice.
+  // Sixteen rounds are two hours, 120 of the day's 1440 minutes.
+  await page.getByLabel('Japa rounds').fill('16')
+  await expect.poll(read).toBeCloseTo((120 / 1440) * 100, 1)
+
+  // A morning at the program, the japa session among it. Attending is scored,
+  // and the time is kept, but the rounds already are that japa: counting the
+  // program's two and a half hours as well would count the same time twice.
+  await page.getByRole('button', { name: /^Japa Session/ }).click()
+  await page.getByRole('button', { name: /^Guru Pūjā/ }).click()
+  await page.getByLabel('Morning program minutes').fill('150')
+  await expect(program.locator('b')).toHaveText('35')
+  expect(await read()).toBeCloseTo((120 / 1440) * 100, 1)
+
+  // Maṅgala Ārati fills the Ārati box, and that box is kīrtana like any other.
   await page.getByRole('button', { name: /^Maṅgala Ārati/ }).click()
   await expect(page.getByLabel('Ārati and kīrtana minutes')).toHaveValue('45')
-  expect(await read()).toBeCloseTo((45 / 1440) * 100, 1)
+  await expect(program.locator('b')).toHaveText('85')
+  await expect.poll(read).toBeCloseTo(((120 + 45) / 1440) * 100, 1)
 })
 
 test('touching a thread at its knot meets the minimum', async ({ page }) => {

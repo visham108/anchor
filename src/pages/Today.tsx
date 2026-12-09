@@ -252,7 +252,6 @@ export function Today() {
               day={day}
               config={config}
               spiritual={spiritualMinutes(boxes, minutesOf)}
-              arati={minutesOf('arati')}
             />
           </div>
         </div>

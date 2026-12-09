@@ -55,6 +55,7 @@ export function SadhanaLens({ range }: { range: Range }) {
   }, [stored, activities, config, today])
 
   const tier = barometerTier(summary.meanScore)
+  const waking = config.immersionBasis === 'waking'
   const logged = rows.filter((r) => !r.isToday && r.logged)
 
   if (!logged.length) {
@@ -130,15 +131,15 @@ export function SadhanaLens({ range }: { range: Range }) {
       </Figure>
 
       <Figure
-        title={`Immersion averaged ${summary.meanImmersion.toFixed(1)}% of the day`}
-        note="Rounds, hearing, reading, sevā and the two programme hours, over the full 24."
+        title={`Immersion averaged ${summary.meanImmersion.toFixed(1)}% of the ${waking ? 'waking ' : ''}day`}
+        note={`Japa from its rounds and every other spiritual box, over ${waking ? 'the hours awake' : 'the full 24 hours'}. The morning program is scored, not counted here.`}
         table={
           <DataTable
             columns={[{ key: 'd', label: 'Day', lead: true }, { key: 'i', label: 'Immersion' }, { key: 'm', label: 'Minutes' }]}
             rows={rows.map((r) => ({
               d: formatDay(r.date),
               i: `${r.immersion.toFixed(1)}%`,
-              m: hm((r.immersion / 100) * 1440),
+              m: hm(r.immersionMinutes),
             }))}
           />
         }

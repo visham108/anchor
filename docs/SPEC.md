@@ -305,8 +305,8 @@ a running count each. A met box keeps its place rather than disappearing.
 **The morning program keeps no clock times.** Each part is attended or not, and
 the program as a whole keeps one figure: the total minutes spent there. An old
 record that held arrival times reads them as attended. Maṅgala Ārati still
-fills the Ārati box when ticked, and immersion counts the program's total less
-whatever of it the Ārati box already holds.
+fills the Ārati box when ticked. The total is a record: it is neither scored
+nor counted as immersion.
 
 **Daily totals follow from the above.** Work day and non-work day 10h 50m,
 Ekādaśī 11h 58m — where the spec says 10h 28m and 11h 35m.
@@ -321,11 +321,15 @@ hearing, reading and sevā only, so ārati, kīrtana and śloka recitation were
 sādhana that the sādhana figure ignored. It now sums every enabled box in the
 Spiritual category — read from the category, so a spiritual box added later
 counts from the day it is made — with japa still taken from its rounds rather
-than its box, to avoid counting it twice. Maṅgala Ārati's 45 minutes are added
-only insofar as the Ārati box has not already recorded them: attending fills
-that box, and the same three quarters of an hour must not count twice. Every
-imported day reproduces its old percentage exactly, because the old export has
-no ārati or śloka column and those boxes are empty on that history.
+than its box, to avoid counting it twice.
+
+**The morning program is scored, not counted as immersion.** The japa chanted
+at the program is already counted by the round, so adding the program's time
+would count it twice. The old app's 45-minute allowances for Maṅgala Ārati and
+Guru Pūjā go with it, so an imported day on which either was attended reads
+3.1 points lower for each. Every other imported day reproduces its old
+percentage exactly, because the old export has no ārati or śloka column and
+those boxes are empty on that history.
 
 **Storage.** §8 suggests localStorage. The build uses IndexedDB on the device
 and Supabase Postgres for an account, with the device kept as a mirror so a

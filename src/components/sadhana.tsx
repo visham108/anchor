@@ -6,7 +6,7 @@ import {
   PROGRAM_SECTIONS, barometerTier, programBreakdown,
   scoreSleep, scoreWake, type DayScore, type ScoreComponent,
 } from '../lib/sadhana/scoring'
-import { immersionPct, sadhanaMinutes, type ImmersionInputs } from '../lib/sadhana/immersion'
+import { immersionBase, immersionPct, sadhanaMinutes, type ImmersionInputs } from '../lib/sadhana/immersion'
 import { Stepper } from './ui'
 
 const COMPONENT_LABELS: Record<ScoreComponent, string> = {
@@ -194,8 +194,9 @@ export function JapaStrand({ day, config, onChange }: {
 
 /**
  * Four lamps, one for each part of the morning program, and the time spent
- * there in all. Attending a part scores it in full; the minutes go to
- * immersion, not to the score.
+ * there in all. Attending a part scores it in full. The minutes are a record
+ * and nothing more: they are not scored, and immersion leaves them out because
+ * the japa chanted at the program is already counted by the round.
  */
 export function MorningProgramLamps({
   program, onChange, blooped, bloopNote, onBloop,
@@ -251,6 +252,7 @@ export function MorningProgramLamps({
             value={program.minutes}
             onChange={(n) => onChange({ ...program, minutes: n && n > 0 ? n : null })}
           />
+          <span className="hint">Recorded, not scored. Immersion counts japa from your rounds.</span>
         </div>
         <div className="bloop">
           <button
@@ -317,31 +319,27 @@ export function ScoreCard({ score }: { score: DayScore }) {
   )
 }
 
-/** The share of the whole day given to sādhana, as an arc of a day. */
-export function Immersion({ day, config, spiritual, arati }: {
+/** The share of the day given to sādhana, as an arc. */
+export function Immersion({ day, config, spiritual }: {
   day: Day
   config: Config
   /** Minutes in every spiritual box but japa, which is counted from rounds. */
   spiritual: number
-  /** Of those, the Ārati box, so attending maṅgala is not counted twice. */
-  arati: number
 }) {
   const input: ImmersionInputs = {
     japaRounds: day.japaRounds,
     spiritualMinutes: spiritual,
-    aratiMinutes: arati,
-    aratiLength: config.aratiMinutes,
-    morningProgram: day.morningProgram,
     minutesPerRound: config.minutesPerRound,
   }
-  const pct = immersionPct(input)
+  const pct = immersionPct(input, immersionBase(day, config))
   const given = sadhanaMinutes(input)
   const circ = 2 * Math.PI * 26
+  const base = config.immersionBasis === 'waking' ? 'the hours you were awake' : 'the whole day'
 
   return (
     <div
       className="immersion"
-      title="Japa from its rounds, every spiritual box — hearing, reading, śloka, sevā, ārati and kīrtana — and the morning program, as a share of the whole day."
+      title={`Japa from its rounds and the minutes in every other spiritual box, as a share of ${base}. The morning program counts towards the score instead.`}
     >
       <span className="immArc" aria-hidden="true">
         <svg viewBox="0 0 60 60">
