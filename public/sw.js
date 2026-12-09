@@ -15,7 +15,7 @@
  * is no font host to make an exception for.
  */
 
-const VERSION = 'anchor-v1'
+const VERSION = 'anchor-v2'
 const SHELL = `${VERSION}-shell`
 const ASSETS = `${VERSION}-assets`
 const KEEP = new Set([SHELL, ASSETS])
@@ -31,16 +31,16 @@ const PRECACHE = [
   // navigation fallback below would hand back the app shell instead — the
   // one page where a wrong answer would be about privacy.
   './privacy.html',
-  // All four faces, not just the two the page preloads. Anchor sets Ekādaśī,
+  // Every face, not just the two the page preloads. Anchor sets Ekādaśī,
   // pāraṇa and Maṅgala Ārati on its main screen, and those marks live in the
   // latin-ext files; without them offline, the app's own vocabulary would
   // come back in a fallback face.
-  './fonts/sourcesans3-latin.woff2',
-  './fonts/sourcesans3-latin-ext.woff2',
-  './fonts/charis-400-latin.woff2',
-  './fonts/charis-400-latin-ext.woff2',
-  './fonts/charis-700-latin.woff2',
-  './fonts/charis-700-latin-ext.woff2',
+  './fonts/inter-latin.woff2',
+  './fonts/inter-latin-ext.woff2',
+  './fonts/cormorant-garamond-latin.woff2',
+  './fonts/cormorant-garamond-latin-ext.woff2',
+  './fonts/cormorant-garamond-italic-latin.woff2',
+  './fonts/cormorant-garamond-italic-latin-ext.woff2',
 ]
 
 self.addEventListener('install', (event) => {

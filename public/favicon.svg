@@ -1,17 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Anchor">
   <title>Anchor</title>
-  <!-- A tab is 16 pixels wide. This is the same mark as icon.svg with the
-       frame dropped and the strokes thickened, because at that size a gold
-       hairline is noise and the anchor needs the whole tile. -->
-  <rect width="64" height="64" rx="14" fill="#2a1d14"/>
-  <g fill="none" stroke="#f4ead9" stroke-width="5.5" stroke-linecap="round">
-    <path d="M32 19v28"/>
-    <path d="M21 25h22"/>
+  <!-- A tab is 16 pixels wide. This is the mark of icon.svg drawn for that
+       size: seven beads rather than nine, heavier strokes and no thread,
+       because at 16 pixels a hairline is noise. -->
+  <rect width="64" height="64" rx="14" fill="#111936"/>
+  <g fill="none">
+    <circle cx="32" cy="12.5" r="4.2" fill="none" stroke="#e2bd74" stroke-width="2.3"/>
+    <path d="M32 17.9V49.9" stroke="#e2bd74" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M24.3 22.2H39.7" stroke="#e2bd74" stroke-width="2.3" stroke-linecap="round"/>
+    <circle cx="49.4" cy="38.3" r="2" fill="#e2bd74"/>
+    <circle cx="45.9" cy="45.3" r="2.8" fill="#e2bd74"/>
+    <circle cx="39.7" cy="50.1" r="3.3" fill="#e2bd74"/>
+    <circle cx="32" cy="51.8" r="3.8" fill="#e2bd74"/>
+    <circle cx="24.3" cy="50.1" r="3.3" fill="#e2bd74"/>
+    <circle cx="18.1" cy="45.3" r="2.8" fill="#e2bd74"/>
+    <circle cx="14.6" cy="38.3" r="2" fill="#e2bd74"/>
   </g>
-  <g fill="none" stroke="#e0482a" stroke-width="5.5" stroke-linecap="round">
-    <path d="M16 34a16 16 0 0 0 32 0"/>
-    <path d="M16 34l-2.5-6"/>
-    <path d="M48 34l2.5-6"/>
-  </g>
-  <circle cx="32" cy="15" r="5.2" fill="none" stroke="#e0b45a" stroke-width="5"/>
 </svg>

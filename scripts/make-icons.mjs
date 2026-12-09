@@ -17,16 +17,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const source = readFileSync(resolve(root, 'public/icon.svg'), 'utf8')
 
 /**
- * A maskable icon is cropped to whatever shape the platform likes, so the
- * mark is scaled into the middle 80% and the gold frame — which a crop would
- * slice through — is dropped in favour of the plain ground.
+ * A maskable icon is cropped to whatever shape the platform likes, and only
+ * the middle circle — 80% of the width — is promised to survive. The mark
+ * already sits inside it; it is drawn a little smaller still, so the beads
+ * at the tips of the arms keep clear of a tight circular crop.
  */
 function maskable(svg) {
-  return svg
-    .replace(/\n\s*<!-- Gold leaf[^>]*-->\n\s*<rect x="44"[^/]*\/>/, '')
-    .replace('</defs>', '</defs>')
-    .replace(/(<rect width="512" height="512" fill="url\(#lamp\)"\/>)/, '$1\n  <g transform="translate(51.2 51.2) scale(0.8)">')
-    .replace('</svg>', '  </g>\n</svg>')
+  return svg.replace('<g id="mark" fill="none">', '<g id="mark" fill="none" transform="translate(40.96 40.96) scale(0.84)">')
 }
 
 const targets = [
