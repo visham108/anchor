@@ -79,7 +79,7 @@ test('the privacy page stands on its own', async ({ page }) => {
 
 test('the service worker takes over and the app opens offline', async ({ page, context }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Anchor', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
 
   // The worker is registered on `load`, so wait for it rather than for a time.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
@@ -94,7 +94,7 @@ test('the service worker takes over and the app opens offline', async ({ page, c
   await context.setOffline(true)
   try {
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Anchor', level: 1 })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
     // And it is the app, not a shell: the navigation still has its tabs.
     await expect(page.getByRole('link', { name: 'Journal' })).toBeVisible()
 

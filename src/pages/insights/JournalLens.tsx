@@ -6,7 +6,7 @@ import { byWeek, journalSummary, tagsByMonth } from '../../lib/insights/journalS
 import type { Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
 
-const TAG_COLOURS = ['var(--s)', 'var(--m)', 'var(--f)', 'var(--b)', 'var(--gold)']
+const TAG_COLOURS = ['var(--s)', 'var(--m)', 'var(--f)', 'var(--b)', 'var(--brass)']
 
 export function JournalLens({ range }: { range: Range }) {
   const { journal, today } = useStore()

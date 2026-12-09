@@ -94,7 +94,7 @@ test('the command palette goes to a date typed in words', async ({ page }) => {
   await box.press('Enter')
 
   await expect(page).toHaveURL(/#\/day\/2026-12-04$/)
-  await expect(page.getByRole('heading', { name: 'Anchor', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
 })
 
 test('the command palette opens a new note and closes on Escape', async ({ page }) => {

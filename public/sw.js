@@ -10,8 +10,9 @@
  *   answer, so a new build is never hidden behind an old page.
  *
  * Nothing here caches a response that is not a plain, successful GET of our
- * own origin or of the font host: a partial response or an error page in the
- * cache would be worse than no cache at all.
+ * own origin: a partial response or an error page in the cache would be
+ * worse than no cache at all. Type is served from this origin too, so there
+ * is no font host to make an exception for.
  */
 
 const VERSION = 'anchor-v1'
@@ -30,9 +31,17 @@ const PRECACHE = [
   // navigation fallback below would hand back the app shell instead — the
   // one page where a wrong answer would be about privacy.
   './privacy.html',
+  // All four faces, not just the two the page preloads. Anchor sets Ekādaśī,
+  // pāraṇa and Maṅgala Ārati on its main screen, and those marks live in the
+  // latin-ext files; without them offline, the app's own vocabulary would
+  // come back in a fallback face.
+  './fonts/sourcesans3-latin.woff2',
+  './fonts/sourcesans3-latin-ext.woff2',
+  './fonts/charis-400-latin.woff2',
+  './fonts/charis-400-latin-ext.woff2',
+  './fonts/charis-700-latin.woff2',
+  './fonts/charis-700-latin-ext.woff2',
 ]
-
-const FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com'])
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -54,7 +63,9 @@ self.addEventListener('activate', (event) => {
 
 /** A hashed asset's name changes with its contents, so it can be kept forever. */
 function immutable(url) {
-  if (FONT_HOSTS.has(url.hostname)) return true
+  // Our own fonts carry no content hash, but their names say which cut they
+  // are: a different font would be a different file, so they keep forever.
+  if (/\/fonts\/[^/]+\.woff2$/.test(url.pathname)) return true
   return /\/assets\/.+-[A-Za-z0-9_-]{8,}\.(js|css|woff2?)$/.test(url.pathname)
 }
 
@@ -68,7 +79,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url)
   const ours = url.origin === self.location.origin
-  if (!ours && !FONT_HOSTS.has(url.hostname)) return
+  if (!ours) return
 
   // version.json is how the running app learns a new build exists. Caching it
   // would be caching the answer to "is there anything newer?".

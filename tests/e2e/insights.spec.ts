@@ -11,7 +11,7 @@ const DAY = '2026-11-12'
 
 async function logMinutes(page: Page, box: string, minutes: number) {
   await page.goto(`/#/day/${DAY}`)
-  await expect(page.getByRole('heading', { name: 'Anchor', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
   await page.getByLabel(`${box} minutes`).fill(String(minutes))
   await expect(page.getByRole('listitem').filter({ hasText: box })).toContainText(/Minimum met|left/)
 }

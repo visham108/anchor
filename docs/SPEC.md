@@ -255,13 +255,53 @@ input, and Ideation is explicitly the thinking about ventures rather than the
 making of them. Projects (`p`, `#007a44` light / `#008952` dark) holds one box,
 Project work, at 30 minutes on any kind of day.
 
-**The category colours moved.** The spec's four were chosen by eye. Replacing
-them with hues checked against simulated protanopia, deuteranopia and
-tritanopia, on both surfaces, put the worst-separated adjacent pair at ΔE 8.3
-in light and 9.4 in dark — above the 8 that makes a pair legible when colour is
-not the only cue, which here it never is: every segment carries its own name.
-The fifth colour was searched for on the same terms and leaves that worst pair
-exactly where it was, so Projects costs the other four nothing.
+**The whole visual language was replaced: pre-dawn and brass.** The spec's
+sandstone-and-vermilion scheme, set in Cormorant Garamond and Inter, is the
+look every generated interface arrives in — warm cream, a high-contrast serif,
+a terracotta accent — and it read as templated rather than made. What ships
+instead:
+
+- *Ground.* Dark is the primary mode (`#0e1014`), because Anchor is opened
+  before dawn and again at night. The light ground is cool stone (`#eaebe7`),
+  not cream, and is its own design rather than an inversion.
+- *Brass, used as light.* Hairlines, focus rings, the horizon glow behind the
+  masthead, the "beyond the minimum" hatch. Never a fill. It carries text at
+  4.76:1 on the light ground and 10.38:1 on the dark one, so it can be read
+  and not merely seen.
+- *Type.* Charis SIL for titles, durations and the journal's own voice;
+  Source Sans 3 for working numbers and controls. Charis was chosen for two
+  reasons: a low-contrast serif keeps its weight on a near-black ground where
+  a Garamond goes fragile, and it is one of the few faces carrying every IAST
+  mark this app actually sets — ṅ ṁ ṇ ṛ ṣ ḍ. Most candidates lack ṁ, which
+  Anchor needs for the Śravaṇaṁ Kīrtanam badge.
+- *Self-hosted.* Both faces are served from the app and precached by the
+  service worker. Anchor is installable and used offline, and type fetched
+  from a CDN is type that sometimes is not there — and that tells a third
+  party when the app is opened. `font-src` is now `'self'` alone.
+
+**The category colours moved — twice.** The spec's four were chosen by eye.
+They were first replaced with checked hues, then replaced again for the new
+grounds. The present five were searched rather than picked: on both surfaces
+every one of the ten pairs clears simulated protanopia and deuteranopia at
+ΔE 16.1 (light) and 15.4 (dark) against a target of 8, clears the
+normal-vision floor at 17.3 and 18.6 against a floor of 15, and clears 3:1
+against its surface. Separation comes from lightness as much as hue, which is
+why Family and Projects sit darker than the rest: five saturated hues at one
+lightness cannot be told apart under deuteranopia, whatever the hues. Tritan
+separation is low (3.8 / 7.8); every category also carries its name in text,
+which is the condition that makes that acceptable.
+
+**Today was restructured.** The page led with the app's own name set at 58px
+and then listed thirteen boxes flat, each with two full-width buttons, above a
+chip for every unmet box — so the loudest thing on the screen was the word
+"Anchor" and the same information appeared three times. Now: the heading is
+the date, because that is what the page is about; one statement gives the
+day's state at display size, over a band showing the whole day split by
+category; the five boxes asking for the most are offered as chips rather than
+all thirteen; the boxes are gathered under their five categories with a
+running count each; a met box recedes instead of shouting; and the two
+shortcut buttons are small and quiet beside the entry field, which is the
+real way minutes get in.
 
 **Daily totals follow from the above.** Work day and non-work day 10h 50m,
 Ekādaśī 11h 58m — where the spec says 10h 28m and 11h 35m.

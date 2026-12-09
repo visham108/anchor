@@ -32,8 +32,9 @@ function cspPlugin(supabaseUrl: string): Plugin {
     `form-action 'self'`,
     // Inline styles are needed: CSS custom properties set per element and
     // framer-motion's animated transforms are written as style attributes.
-    `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`,
-    `font-src 'self' https://fonts.gstatic.com`,
+    `style-src 'self' 'unsafe-inline'`,
+    // Type is self-hosted, so no font CDN is reachable from this page at all.
+    `font-src 'self'`,
     `script-src 'self'`,
     `img-src 'self' data: blob:`,
     `connect-src 'self' ${host} ${wsHost}`,

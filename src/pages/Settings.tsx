@@ -37,12 +37,18 @@ export function SettingsPage() {
 
       <section className="band">
         <div className="wrap sets">
+          {/*
+            Account first. It was sixth, three quarters of the way down a page
+            that scrolls for several screens, which on a phone means signing in
+            is a thing you have to already know is there. An offer you cannot
+            find is not an offer.
+          */}
+          <Account applySnapshot={applySnapshot} />
           <Boxes activities={activities} onChange={setActivities} />
           <Sadhana config={config} setConfig={setConfig} />
           <Week config={config} setConfig={setConfig} />
           <Reminders config={config} setConfig={setConfig} />
           <Appearance config={config} setConfig={setConfig} />
-          <Account applySnapshot={applySnapshot} />
           <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} />
           <Take snapshot={snapshot} />
           <Danger snapshot={snapshot} applySnapshot={applySnapshot} />
@@ -566,7 +572,7 @@ function Account({ applySnapshot }: { applySnapshot: (s: Snapshot) => Promise<vo
         note="Anchor works without one. Sign in only to carry the same record between devices."
       >
         <div className="row">
-          <button type="button" onClick={() => void begin()}>Sign in with Google</button>
+          <button type="button" className="go" onClick={() => void begin()}>Sign in with Google</button>
         </div>
         {problem && <p className="warn" role="alert">{problem}</p>}
       </Block>

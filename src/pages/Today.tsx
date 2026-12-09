@@ -13,7 +13,8 @@ import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
 import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
-import type { Day } from '../lib/types'
+import { CATEGORIES, type CategoryKey } from '../lib/types'
+import type { Activity, Config, Day } from '../lib/types'
 
 const MAX_MINUTES = 900
 
@@ -53,7 +54,7 @@ export function Today() {
   const unmet = boxes.filter((a) => target(a, day, config) > 0 && !met(a, day, config))
   const ek = calendar?.get(date) ?? null
 
-  const listRef = useRef<HTMLUListElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const focusBox = useCallback((id: string) => {
     const el = listRef.current?.querySelector<HTMLInputElement>(`#box-${id}`)
     if (!el) return
@@ -61,81 +62,129 @@ export function Today() {
     el.focus()
   }, [])
 
-  const nextBox = useCallback((index: number) => {
-    const inputs = listRef.current?.querySelectorAll<HTMLInputElement>('input[type=number]')
-    inputs?.[index + 1]?.focus()
+  /* Enter moves to the next box down the page. The rows are grouped now, so
+     "next" is the next entry field in document order, not the next index of a
+     flat array — which would skip across a category heading or stop short. */
+  const nextBox = useCallback((id: string) => {
+    const inputs = [...(listRef.current?.querySelectorAll<HTMLInputElement>('input[type=number]') ?? [])]
+    const here = inputs.findIndex((el) => el.id === `box-${id}`)
+    if (here >= 0) inputs[here + 1]?.focus()
   }, [])
+
+  /* The boxes, kept in their own order but gathered under their category, so
+     thirteen rows read as five groups. Order follows CATEGORIES, and within a
+     group the box's own position, which is what the Settings editor sets. */
+  const groups = useMemo(() => {
+    const keys = Object.keys(CATEGORIES) as CategoryKey[]
+    return keys
+      .map((key) => {
+        const items = boxes.filter((a) => a.category === key)
+        const want = items.reduce((n, a) => n + target(a, day, config), 0)
+        const got = items.reduce((n, a) => n + Math.min(mins(a, day), target(a, day, config)), 0)
+        const asked = items.filter((a) => target(a, day, config) > 0)
+        return { key, name: CATEGORIES[key], items, want, got, asked: asked.length,
+                 done: asked.filter((a) => met(a, day, config)).length }
+      })
+      .filter((g) => g.items.length > 0)
+  }, [boxes, day, config])
+
+  const wanted = groups.reduce((n, g) => n + g.want, 0)
+
+  /* Not every unmet box, which at the start of a day is every box there is —
+     the five asking for the most. The whole list is a scroll away. */
+  const asking = useMemo(
+    () => [...unmet]
+      .sort((a, b) => (target(b, day, config) - mins(b, day)) - (target(a, day, config) - mins(a, day)))
+      .slice(0, 5),
+    [unmet, day, config],
+  )
 
   const line = isToday
     ? open > 0
-      ? `${hm(open)} still open today`
+      ? 'still open today'
       : 'Every minimum met today'
     : open > 0
-      ? `${hm(open)} short of the minimums`
+      ? 'short of the minimums'
       : 'Every minimum met'
 
   return (
     <>
       <header className="band sky">
         <div className="wrap">
-          <div className="head">
+          <div className="masthead">
             <div>
-              <h1>Anchor</h1>
-              <p>
+              {ek && (
+                <p className="mark">
+                  {ek.mahadvadasi ? 'Mahādvādaśī' : 'Ekādaśī'}
+                  {ek.parana ? ` · ${paranaLabel(ek.parana)}` : ''}
+                </p>
+              )}
+              <h1>
                 {formatDayLong(date)}
-                {!isToday && ` ${date.slice(0, 4)}`} · {line}
-                {ek && (
-                  <>
-                    {' · '}
-                    <span className="ek">
-                      {ek.mahadvadasi ? 'Mahādvādaśī' : 'Ekādaśī'}
-                      {ek.parana ? ` · ${paranaLabel(ek.parana)}` : ''}
-                    </span>
-                  </>
-                )}
-              </p>
+                {!isToday && ` ${date.slice(0, 4)}`}
+              </h1>
+            </div>
+
+            <div className="daynav">
+              <button
+                type="button"
+                aria-label="Previous day"
+                onClick={() => navigate(`/day/${addDays(date, -1)}`)}
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <input
+                type="date"
+                aria-label="Date"
+                value={date}
+                max={today}
+                onChange={(e) => {
+                  if (isDayKey(e.target.value)) navigate(`/day/${e.target.value}`)
+                }}
+              />
+              <button
+                type="button"
+                aria-label="Next day"
+                disabled={date >= today}
+                onClick={() => navigate(`/day/${addDays(date, 1)}`)}
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+              {!isToday && (
+                <button type="button" className="ghost" onClick={() => navigate('/')}>
+                  Today
+                </button>
+              )}
             </div>
           </div>
 
           <div className="hero">
-            <div className="card gl">
-              <Ring activities={boxes} day={day} config={config} onPick={focusBox} />
-            </div>
+            <div className="state">
+              <p className="statement">
+                {open > 0 ? <b>{hm(open)}</b> : null}
+                <span>{line}</span>
+              </p>
 
-            <div className="card gl now">
-              <div className="dateRow">
-                <div className="step">
-                  <button
-                    type="button"
-                    aria-label="Previous day"
-                    onClick={() => navigate(`/day/${addDays(date, -1)}`)}
-                  >
-                    <ChevronLeft size={18} aria-hidden="true" />
-                  </button>
-                  <input
-                    type="date"
-                    aria-label="Date"
-                    value={date}
-                    max={today}
-                    onChange={(e) => {
-                      if (isDayKey(e.target.value)) navigate(`/day/${e.target.value}`)
-                    }}
-                  />
-                  <button
-                    type="button"
-                    aria-label="Next day"
-                    disabled={date >= today}
-                    onClick={() => navigate(`/day/${addDays(date, 1)}`)}
-                  >
-                    <ChevronRight size={18} aria-hidden="true" />
-                  </button>
-                </div>
-                {!isToday && (
-                  <button type="button" className="ghost" onClick={() => navigate('/')}>
-                    Today
-                  </button>
-                )}
+              {/* The day as one band: each category takes the width it asks
+                  for, and fills with its own colour as the time goes in. */}
+              <div
+                className="meter"
+                role="img"
+                aria-label={`${hm(engaged)} engaged of ${hm(wanted)} asked for`}
+              >
+                {groups.filter((g) => g.want > 0).map((g) => (
+                  <span key={g.key} className="mseg" style={{ flexGrow: g.want }}>
+                    <i style={{ width: `${(g.got / g.want) * 100}%`, background: `var(--${g.key})` }} />
+                  </span>
+                ))}
               </div>
+
+              <p className="under">
+                {boxes.filter((a) => target(a, day, config) > 0 && met(a, day, config)).length} of{' '}
+                {boxes.filter((a) => target(a, day, config) > 0).length} minimums met
+                {' · '}{hm(engaged)} engaged
+                {beyond > 0 && <> · <span className="over">{hm(beyond)} beyond</span></>}
+              </p>
 
               <div className="modes">
                 <span className="ml">Day</span>
@@ -172,24 +221,11 @@ export function Today() {
                 />
               </div>
 
-              <div className="duo">
-                <div>
-                  <span className="lab">Total engaged</span>
-                  <div className="clock">{hm(engaged)}</div>
-                </div>
-                <div>
-                  <span className="lab">{isToday ? 'Still open' : 'Left open'}</span>
-                  <div className="clock">{hm(open)}</div>
-                </div>
-              </div>
-
-              {beyond > 0 && <p className="over" style={{ margin: 0 }}>{hm(beyond)} beyond the minimums</p>}
-
               <div className="chips">
-                {unmet.length === 0 ? (
+                {asking.length === 0 ? (
                   <span className="empty">Every minimum met. Nothing is asking for you.</span>
                 ) : (
-                  unmet.map((a) => (
+                  asking.map((a) => (
                     <button key={a.id} type="button" className="chip" onClick={() => focusBox(a.id)}>
                       {a.name}
                       <b>{hm(target(a, day, config) - mins(a, day))}</b>
@@ -197,6 +233,10 @@ export function Today() {
                   ))
                 )}
               </div>
+            </div>
+
+            <div className="fig-slot">
+              <Ring activities={boxes} day={day} config={config} onPick={focusBox} />
             </div>
           </div>
 
@@ -237,87 +277,137 @@ export function Today() {
               {hm(engaged)} engaged · {hm(open)} open
             </span>
           </div>
-          <ul className="list" ref={listRef}>
-            {boxes.map((a, i) => {
-              const t = target(a, day, config)
-              const m = mins(a, day)
-              const over = Math.max(0, m - t)
-              const span = Math.max(t, m) || 1
-              const done = Math.min(m, t)
-              const resting = t === 0
-              return (
-                <li key={a.id} className={resting ? 'off' : undefined}>
-                  <div className="t">{hm(m)}</div>
-                  <div className="nmc">
-                    <b>{a.name}</b>
-                    <span>
-                      {a.id === 'japa' && day.japaRounds != null
-                        ? `${day.japaRounds} ${day.japaRounds === 1 ? 'round' : 'rounds'} chanted`
-                        : a.description}
-                    </span>
-                  </div>
-                  <div className="pr">
-                    <div className="bar">
-                      {done > 0 && (
-                        <i
-                          className={over > 0 ? 'b1' : 'b1 whole'}
-                          style={{ width: `${(done / span) * 100}%`, background: `var(--${a.category})` }}
-                        />
-                      )}
-                      {over > 0 && <i className="b2" style={{ width: `${(over / span) * 100}%` }} />}
-                    </div>
-                    <div className="stat">
-                      {resting
-                        ? 'Resting today'
-                        : m >= t
-                          ? over > 0
-                            ? `Minimum met · ${hm(over)} beyond`
-                            : 'Minimum met'
-                          : `${hm(t - m)} to go of ${hm(t)}`}
-                    </div>
-                  </div>
-                  <div className="ent">
-                    <NumberField
-                      id={`box-${a.id}`}
-                      label={`${a.name} minutes`}
-                      value={m}
-                      max={MAX_MINUTES}
-                      onChange={(n) => change((d) => withMinutes(d, a.id, n))}
-                      onEnter={() => nextBox(i)}
+
+          <div className="groups" ref={listRef}>
+            {groups.map((g) => (
+              <section key={g.key} className="cgroup" aria-labelledby={`cat-${g.key}`}>
+                <div className="chead">
+                  <h3 id={`cat-${g.key}`}>
+                    <i className="cdot" style={{ background: `var(--${g.key})` }} aria-hidden="true" />
+                    {g.name}
+                  </h3>
+                  <span className="lab">
+                    {g.asked === 0
+                      ? 'Resting today'
+                      : `${g.done} of ${g.asked} met · ${hm(g.got)} of ${hm(g.want)}`}
+                  </span>
+                </div>
+
+                <ul className="list">
+                  {g.items.map((a) => (
+                    <BoxRow
+                      key={a.id}
+                      a={a}
+                      day={day}
+                      config={config}
+                      onChange={change}
+                      onEnter={() => nextBox(a.id)}
+                      toast={toast}
                     />
-                    min
-                  </div>
-                  <div className="btns">
-                    <button
-                      type="button"
-                      className="act ghost"
-                      disabled={resting || m >= t}
-                      onClick={() => change((d) => withMinutes(d, a.id, t))}
-                    >
-                      Full
-                    </button>
-                    <button
-                      type="button"
-                      className="ghost"
-                      disabled={m === 0}
-                      onClick={() => {
-                        const before = m
-                        change((d) => withMinutes(d, a.id, 0))
-                        toast.show(`${a.name} cleared`, () => change((d) => withMinutes(d, a.id, before)))
-                      }}
-                    >
-                      Clear
-                    </button>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       </section>
 
       <NoteBand date={date} />
     </>
+  )
+}
+
+/**
+ * One box. The entry field is the way in — type the minutes — and the two
+ * buttons beside it are shortcuts, not the main road, so they are small and
+ * quiet. A box whose minimum is met recedes rather than disappearing: the
+ * day should read as what is left, without hiding what is done.
+ */
+function BoxRow({
+  a, day, config, onChange, onEnter, toast,
+}: {
+  a: Activity
+  day: Day
+  config: Config
+  onChange: (fn: (d: Day) => Day) => void
+  onEnter: () => void
+  toast: ReturnType<typeof useToast>
+}) {
+  const t = target(a, day, config)
+  const m = mins(a, day)
+  const over = Math.max(0, m - t)
+  const span = Math.max(t, m) || 1
+  const done = Math.min(m, t)
+  const resting = t === 0
+  const complete = !resting && m >= t
+
+  const cls = ['', resting ? 'off' : '', complete ? 'done' : ''].join(' ').trim()
+
+  return (
+    <li className={cls || undefined}>
+      <div className="t">{hm(m)}</div>
+      <div className="nmc">
+        <b>{a.name}</b>
+        <span>
+          {a.id === 'japa' && day.japaRounds != null
+            ? `${day.japaRounds} ${day.japaRounds === 1 ? 'round' : 'rounds'} chanted`
+            : a.description}
+        </span>
+      </div>
+      <div className="pr">
+        <div className="bar">
+          {done > 0 && (
+            <i
+              className={over > 0 ? 'b1' : 'b1 whole'}
+              style={{ width: `${(done / span) * 100}%`, background: `var(--${a.category})` }}
+            />
+          )}
+          {over > 0 && <i className="b2" style={{ width: `${(over / span) * 100}%` }} />}
+        </div>
+        <div className="stat">
+          {resting
+            ? 'Resting today'
+            : m >= t
+              ? over > 0
+                ? `Minimum met · ${hm(over)} beyond`
+                : 'Minimum met'
+              : `${hm(t - m)} to go of ${hm(t)}`}
+        </div>
+      </div>
+      <div className="ent">
+        <NumberField
+          id={`box-${a.id}`}
+          label={`${a.name} minutes`}
+          value={m}
+          max={MAX_MINUTES}
+          onChange={(n) => onChange((d) => withMinutes(d, a.id, n))}
+          onEnter={onEnter}
+        />
+        min
+      </div>
+      <div className="btns">
+        <button
+          type="button"
+          className="act"
+          disabled={resting || m >= t}
+          onClick={() => onChange((d) => withMinutes(d, a.id, t))}
+        >
+          Full
+        </button>
+        <button
+          type="button"
+          className="act"
+          disabled={m === 0}
+          onClick={() => {
+            const before = m
+            onChange((d) => withMinutes(d, a.id, 0))
+            toast.show(`${a.name} cleared`, () => onChange((d) => withMinutes(d, a.id, before)))
+          }}
+        >
+          Clear
+        </button>
+      </div>
+    </li>
   )
 }
 

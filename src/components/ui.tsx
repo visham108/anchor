@@ -4,13 +4,13 @@ import type { ReactNode } from 'react'
 export function Mark({ size = 34 }: { size?: number }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="var(--sky3)" stroke="var(--gold)" strokeWidth="1.5" />
+      <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="var(--sky3)" stroke="var(--brass)" strokeWidth="1.5" />
       <g fill="none" stroke="var(--ink)" strokeWidth="2.6" strokeLinecap="round">
         <path d="M24 15v21" />
         <path d="M16 19h16" />
         <path d="M12 29a12 12 0 0 0 24 0" stroke="var(--s)" />
       </g>
-      <circle cx="24" cy="11.5" r="3.4" fill="none" stroke="var(--gold)" strokeWidth="2.6" />
+      <circle cx="24" cy="11.5" r="3.4" fill="none" stroke="var(--brass)" strokeWidth="2.6" />
     </svg>
   )
 }

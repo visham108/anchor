@@ -13,7 +13,7 @@ const REGULAR = '2026-11-12'
 
 async function open(page: Page, hash = '') {
   await page.goto(`/#/${hash}`)
-  await expect(page.getByRole('heading', { name: 'Anchor', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
 }
 
 test('logging minutes moves the ring, the totals and the chips', async ({ page }) => {

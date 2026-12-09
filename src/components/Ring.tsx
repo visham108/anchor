@@ -6,10 +6,12 @@ import { mins, prog, target, toward, budget } from '../lib/day'
 
 const BOX = 400
 const C = BOX / 2
-const R = 150
-const W = 26
-const BEYOND_R = R + W / 2 + 9
-const GAP = 3.4
+const R = 156
+/* Thin. At 26 the arcs were fat enough that a round cap on an empty one read
+   as a stray dot, and thirteen of them read as damage rather than as a ring. */
+const W = 13
+const BEYOND_R = R + W / 2 + 7
+const GAP = 2.6
 
 function polar(r: number, deg: number): readonly [number, number] {
   const a = ((deg - 90) * Math.PI) / 180
@@ -86,7 +88,7 @@ export function Ring({
     <>
       <div className="fig">
         <svg viewBox={`0 0 ${BOX} ${BOX}`} role="img" aria-label={summary}>
-          <circle cx={C} cy={C} r={R - W / 2 - 10} fill="none" stroke="var(--line)" strokeWidth="1" />
+          <circle cx={C} cy={C} r={R - W / 2 - 13} fill="none" stroke="var(--line)" strokeWidth="1" />
           {arcs.map((x) => {
             const on = focus === x.id
             const fillTo = x.from + (x.to - x.from) * x.progress
@@ -103,7 +105,7 @@ export function Ring({
                   fill="none"
                   stroke="var(--ringtrack)"
                   strokeWidth={W}
-                  strokeLinecap="round"
+                  strokeLinecap="butt"
                 />
                 {x.progress > 0.004 && (
                   <path
@@ -120,7 +122,7 @@ export function Ring({
                   <path
                     d={arcPath(BEYOND_R, x.from, x.from + (x.to - x.from) * Math.min(1, x.over / x.target))}
                     fill="none"
-                    stroke="var(--gold)"
+                    stroke="var(--brass)"
                     strokeWidth={5}
                     strokeLinecap="round"
                     opacity={focus && !on ? 0.5 : 1}
@@ -162,7 +164,7 @@ export function Ring({
           </li>
         ))}
         <li>
-          <span className="dot" style={{ background: 'var(--gold)', width: 14, height: 4, borderRadius: 2 }} />
+          <span className="dot" style={{ background: 'var(--brass)', width: 14, height: 4, borderRadius: 2 }} />
           Beyond the minimum
         </li>
       </ul>
