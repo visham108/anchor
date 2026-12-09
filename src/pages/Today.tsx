@@ -6,6 +6,7 @@ import {
   Immersion, JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
 } from '../components/sadhana'
 import { NumberField, Toggle } from '../components/ui'
+import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { Thread } from '../components/Thread'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
 import {
@@ -406,13 +407,15 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
   const { journal, addEntry, removeEntry } = useStore()
   const toast = useToast()
   const [text, setText] = useState('')
+  const box = useRef<HTMLTextAreaElement>(null)
+  const dictation = useDictation(box, text, setText)
 
   const mine = journal
     .filter((e) => e.date === date)
     .sort((a, b) => b.at.localeCompare(a.at))
 
   function save() {
-    const body = text.trim()
+    const body = dictation.finish().trim()
     if (!body) return
     const entry = newEntry(new Date(), body, { date })
     addEntry(entry)
@@ -429,6 +432,7 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
 
       <div className="paper compose">
         <textarea
+          ref={box}
           id="note"
           aria-label="Today’s note"
           value={text}
@@ -439,13 +443,19 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
               e.preventDefault()
               save()
             }
+            if (e.key === 'Escape' && dictation.listening) dictation.stop()
           }}
         />
         <div className="foot">
-          <span className="hint">Enter saves. Shift and Enter for a new line. A #tag files it.</span>
-          <button type="button" className="go" disabled={!text.trim()} onClick={save}>
-            Save note
-          </button>
+          <DictationHint dictation={dictation}>
+            Enter saves. Shift and Enter for a new line. A #tag files it.
+          </DictationHint>
+          <div className="row">
+            <DictateButton dictation={dictation} />
+            <button type="button" className="go" disabled={!text.trim() && !dictation.heard} onClick={save}>
+              Save note
+            </button>
+          </div>
         </div>
       </div>
 

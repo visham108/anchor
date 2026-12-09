@@ -27,7 +27,9 @@ npm run build
 ```
 
 Anchor runs with no account at all, keeping everything on the device, which is
-also how the end-to-end tests run it. Signing in with Google adds sync.
+also how the end-to-end tests run it. Signing in with Google adds sync. Notes
+can be spoken where the browser has speech recognition; `public/privacy.html`
+says where each kind of data goes.
 
 ## Layout
 
@@ -38,7 +40,7 @@ also how the end-to-end tests run it. Signing in with Google adds sync.
 | `src/state/` | The in-memory store and toasts. |
 | `supabase/migrations/` | The schema. Every change is a new timestamped file. |
 | `tests/unit/` | Vitest over `src/lib/`. |
-| `tests/fixtures/` | Real exports from the two previous apps. |
+| `tests/fixtures/` | Made-up samples in the shape of the two previous apps' exports. |
 | `docs/SPEC.md` | The behaviour contract carried over from Daily Timebox. |
 | `docs/SCORING.md` | Every sādhana scoring rule, written out. |
 

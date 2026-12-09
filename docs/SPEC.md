@@ -331,6 +331,21 @@ Guru Pūjā go with it, so an imported day on which either was attended reads
 percentage exactly, because the old export has no ārati or śloka column and
 those boxes are empty on that history.
 
+**Notes can be spoken.** The spec has no dictation. The journal, an entry
+being rewritten and the day's note each have a Speak button, which writes into
+the note through the browser's own speech recognition (the Web Speech API), in
+Indian English, at the caret, and capitalised where a sentence starts.
+Punctuation is spoken: "comma", "full stop", "question mark", "exclamation
+mark", "colon", "semicolon", "new line" and "new paragraph". "Hashtag" files the
+next word as a tag, as typing # does. "Period" is left as a word on purpose:
+in Indian English the mark is a full stop, and "a difficult period" is the
+likelier meaning. Words still settling are shown beneath the note in italic,
+and saving keeps them. Listening carries on through the pauses after which
+browsers end a run, and stops after three runs in a row that hear nothing, when
+the page is hidden, or when the note is saved. Where the browser has no
+recogniser, as in Firefox, there is no button. Chrome sends the audio to Google
+to be recognised, which the privacy page says.
+
 **Storage.** §8 suggests localStorage. The build uses IndexedDB on the device
 and Supabase Postgres for an account, with the device kept as a mirror so a
 signed-in Anchor still opens on a plane.

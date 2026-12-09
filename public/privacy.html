@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Anchor — what happens to your data</title>
 <style>
-  /* System faces, not Anchor's two. A page whose subject is what leaves your
-     device should not itself fetch a font from Google to say so. */
+  /* System faces, not Anchor's own: this page is meant to load with nothing
+     but itself, so it fetches no fonts at all. */
   :root { color-scheme: light dark }
   body {
     margin: 0; padding: 48px max(5vw, 20px) 96px;
@@ -28,34 +28,67 @@
 <body>
 <main>
   <h1>What happens to your data</h1>
-  <p class="date">Anchor · last updated 8 December 2026</p>
+  <p class="date">Anchor · last updated 9 December 2026</p>
 
   <p>Anchor is a personal record of how you spend your days. This page says
     plainly where that record lives and who can read it. It describes the app
     as it is now, not as it might become: if any of this changes, it changes
     here first.</p>
 
-  <h2>Everything stays on your device</h2>
-  <p>What you type into Anchor — minutes against each box, wake and sleep
+  <h2>Without an account, it stays on your device</h2>
+  <p>What you put into Anchor — minutes against each box, wake and sleep
     times, japa rounds, your journal — is written to your browser's own
-    storage (IndexedDB) on the device you typed it on. It is not sent
-    anywhere. There is no account, no server of ours, and nothing to sign in
-    to.</p>
+    storage (IndexedDB) on the device you are using. Until you sign in, it is
+    not sent anywhere, and there is no server of ours that holds it.</p>
   <p>That has a consequence worth knowing: clearing your browser's site data
     for Anchor deletes the record, and a second device starts empty. Settings
-    has <em>Take the record with you</em>, which downloads a complete backup
-    and three spreadsheets. Keep one somewhere safe.</p>
+    has <em>Take it with you</em>, which downloads a complete backup and three
+    spreadsheets. Keep one somewhere safe.</p>
+
+  <h2>With an account, it is kept for you</h2>
+  <p>Signing in is optional, and only for carrying the same record between
+    devices. You sign in with Google. Google tells the account service your
+    email address, and your name and picture as they are on your Google
+    account; Anchor never sees your Google password.</p>
+  <p>Once you are signed in, the record is kept in a database run by
+    <a href="https://supabase.com">Supabase</a>, in its Mumbai region, and a
+    copy stays on each device you sign in on, so that Anchor works without a
+    connection. Every row in that database belongs to your account, and the
+    database itself refuses to show or change it for anyone signed in as
+    someone else.</p>
+  <p>Two things that are true of most web services are true here too. The
+    record is not end-to-end encrypted, and whoever runs this copy of Anchor
+    can read the database, as the operator of any service can. Supabase
+    stores it on Anchor's behalf, under
+    <a href="https://supabase.com/privacy">its own privacy terms</a>.</p>
+  <p>Signing in never writes over the record already on the device: Anchor
+    offers to add it to your account, and only does so if you say yes.</p>
+
+  <h2>Speaking a note</h2>
+  <p>Where your browser can listen, the journal and the day's note have a
+    <em>Speak</em> button. It uses the browser's own speech recognition, not
+    a service of Anchor's: the browser hears you and hands Anchor back words,
+    which are written into the note as if you had typed them. Anchor never
+    receives or keeps the audio.</p>
+  <p>The browser decides where the listening happens. Chrome sends the audio
+    to Google to be recognised; Edge uses Microsoft's service and Safari uses
+    Apple's. That company's own privacy terms cover the audio. Firefox has no
+    speech recognition, so it shows no button.</p>
+  <p>The microphone is open only while the button reads <em>Stop</em>. Anchor
+    stops listening when you stop it, when you save, after a long silence and
+    when you switch away from the page. If you would rather no audio left your
+    device at all, type the note instead.</p>
 
   <h2>What leaves your device</h2>
-  <p>Only two things, and neither carries anything you wrote:</p>
   <ul>
     <li><strong>The app itself</strong>, served as static files from GitHub
-      Pages. GitHub sees the request, as any web host sees any request: an IP
-      address, a browser, a time.</li>
-    <li><strong>Two fonts</strong>, from Google Fonts
-      (<code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>),
-      which means Google also sees those requests. Your data is never part of
-      them.</li>
+      Pages, fonts included. GitHub sees the request, as any web host sees any
+      request: an IP address, a browser, a time.</li>
+    <li><strong>Your record, if you sign in</strong>, to your account, as
+      described above. Signing in itself goes through Google and
+      Supabase.</li>
+    <li><strong>Your voice, if you press Speak</strong>, to your browser's
+      speech service, as described above.</li>
   </ul>
   <p>Anchor also asks its own host, once in a while, whether a newer version
     has been published. That request sends nothing but the question.</p>
@@ -64,27 +97,32 @@
   <ul>
     <li>No analytics, no telemetry, no error reporting, no session recording.</li>
     <li>No advertising, and no third party with any interest in your record.</li>
-    <li>No cookies. Storage is used only to hold your own data and settings.</li>
-    <li>No AI service is called. Every score, badge and insight is computed on
-      your device by code you can read.</li>
+    <li>No cookies. Browser storage holds only your record, your settings and,
+      while you are signed in, the sign-in itself.</li>
+    <li>No notifications, and no push service.</li>
+    <li>No AI service is called by Anchor. Every score, badge and insight is
+      computed on your device by code you can read. Speech recognition, if you
+      use it, is your browser's.</li>
   </ul>
 
   <h2>Imports</h2>
-  <p>When you bring in a file from another app, it is read in the page and
-    written to the same local storage. It is not uploaded. Anchor shows you
-    what the file will change before anything is written, and the whole import
-    can be undone.</p>
+  <p>When you bring in a file from another app, it is read in the page, not
+    uploaded as a file. Anchor shows you what it will change before anything is
+    written, and the whole import can be undone. What it adds is kept wherever
+    the rest of your record is: on this device, and in your account if you are
+    signed in.</p>
 
   <h2>Deleting it</h2>
-  <p>Settings has a danger zone that clears a single day or the entire record.
-    Clearing your browser's storage for this site does the same thing. Because
-    nothing was ever copied elsewhere, deleting it locally deletes it.</p>
-
-  <h2>Reminders</h2>
-  <p>If you turn on reminders, Anchor asks your browser for permission to show
-    notifications and schedules them while the app is open. Nothing is sent
-    through a push service, and no notification contains the contents of a
-    note.</p>
+  <p>Settings has a section called <em>Danger</em> that deletes every day,
+    every note, or everything. While you are signed in, that deletes them from
+    your account as well as from the device, on every device. Undo is offered
+    for a few seconds afterwards, and then it is gone.</p>
+  <p>Signing out leaves your account's record where it is. The copy on that
+    device stays in the browser's storage too, out of sight, until you clear
+    the browser's site data for Anchor, which removes it.</p>
+  <p>Removing the account itself, with the email address it holds, is not in
+    the app yet. Whoever runs this copy of Anchor can remove it, and every row
+    of the record goes with it.</p>
 
   <footer>
     Anchor is open source. The code that does all of the above is at

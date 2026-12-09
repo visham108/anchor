@@ -6,6 +6,7 @@ import {
   extractTags, groupByDay, highlight, longestWritingRun, newEntry, searchEntries,
   tagCounts, wordCount, writingHeat, writingStreak,
 } from '../lib/journal'
+import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
 import type { JournalEntry } from '../lib/types'
@@ -36,7 +37,6 @@ export function Journal() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
 
   // A link to one entry opens it, once.
   useEffect(() => {
@@ -67,22 +67,6 @@ export function Journal() {
 
   const narrowed = Boolean(query || tags.length || from || to)
 
-  function startEdit(e: JournalEntry) {
-    setEditing(e.id)
-    setDraft(e.body)
-  }
-
-  function commitEdit(e: JournalEntry) {
-    const body = draft.trim()
-    setEditing(null)
-    if (!body || body === e.body) return
-    updateEntry(e.id, (old) => ({
-      ...old,
-      body,
-      tags: extractTags(body),
-      updatedAt: new Date().toISOString(),
-    }))
-  }
 
   return (
     <div className="page journal">
@@ -276,30 +260,12 @@ export function Journal() {
                     </div>
 
                     {editing === e.id ? (
-                      <div className="compose">
-                        <textarea
-                          autoFocus
-                          aria-label="Edit this note"
-                          value={draft}
-                          onChange={(ev) => setDraft(ev.target.value)}
-                          onKeyDown={(ev) => {
-                            if (ev.key === 'Escape') setEditing(null)
-                            if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) commitEdit(e)
-                          }}
-                        />
-                        <div className="foot">
-                          <span className="hint">Esc discards, ⌘⏎ saves</span>
-                          <div className="row">
-                            <button type="button" className="ghost" onClick={() => setEditing(null)}>Cancel</button>
-                            <button type="button" className="go" onClick={() => commitEdit(e)}>Save</button>
-                          </div>
-                        </div>
-                      </div>
+                      <EntryEditor entry={e} onDone={() => setEditing(null)} />
                     ) : (
                       <button
                         type="button"
                         className="jbody asText"
-                        onClick={() => startEdit(e)}
+                        onClick={() => setEditing(e.id)}
                         aria-label={`Edit the note written at ${new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`}
                       >
                         <Marked text={e.body} query={query} />
@@ -339,14 +305,64 @@ export function Journal() {
   )
 }
 
+/** One entry, opened for rewriting. Saving keeps the time it was written. */
+function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => void }) {
+  const { updateEntry } = useStore()
+  const [draft, setDraft] = useState(entry.body)
+  const box = useRef<HTMLTextAreaElement>(null)
+  const dictation = useDictation(box, draft, setDraft)
+
+  function commit() {
+    const body = dictation.finish().trim()
+    onDone()
+    if (!body || body === entry.body) return
+    updateEntry(entry.id, (old) => ({
+      ...old,
+      body,
+      tags: extractTags(body),
+      updatedAt: new Date().toISOString(),
+    }))
+  }
+
+  function discard() {
+    dictation.cancel()
+    onDone()
+  }
+
+  return (
+    <div className="compose">
+      <textarea
+        ref={box}
+        autoFocus
+        aria-label="Edit this note"
+        value={draft}
+        onChange={(ev) => setDraft(ev.target.value)}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Escape') discard()
+          if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) commit()
+        }}
+      />
+      <div className="foot">
+        <DictationHint dictation={dictation}>Esc discards, ⌘⏎ saves</DictationHint>
+        <div className="row">
+          <DictateButton dictation={dictation} />
+          <button type="button" className="ghost" onClick={discard}>Cancel</button>
+          <button type="button" className="go" onClick={commit}>Save</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
   const { addEntry } = useStore()
   const [text, setText] = useState('')
   const box = useRef<HTMLTextAreaElement>(null)
+  const dictation = useDictation(box, text, setText)
   const tags = extractTags(text)
 
   function save() {
-    const body = text.trim()
+    const body = dictation.finish().trim()
     if (!body) return
     const entry = newEntry(new Date(), body, { date: todayKey() })
     addEntry(entry)
@@ -369,15 +385,19 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
             e.preventDefault()
             save()
           }
+          if (e.key === 'Escape' && dictation.listening) dictation.stop()
         }}
       />
       <div className="foot">
-        <span className="hint">
+        <DictationHint dictation={dictation}>
           {tags.length > 0 ? `Filing under ${tags.map((t) => `#${t}`).join(', ')}` : 'A #tag files it. ⌘⏎ saves.'}
-        </span>
-        <button type="button" className="go" disabled={!text.trim()} onClick={save}>
-          Save note
-        </button>
+        </DictationHint>
+        <div className="row">
+          <DictateButton dictation={dictation} />
+          <button type="button" className="go" disabled={!text.trim() && !dictation.heard} onClick={save}>
+            Save note
+          </button>
+        </div>
       </div>
     </div>
   )

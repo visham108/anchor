@@ -722,6 +722,15 @@ input.eIn:hover { background: var(--track) }
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 10px; padding-top: 12px; border-top: 1px solid var(--line);
 }
+.compose .foot > .hint { flex: 1 1 16em; min-width: 0 }
+.compose .foot > .row { margin-left: auto; gap: 6px }
+
+/* Dictation: a red dot while the microphone is open, the words in the note's own hand as they come. */
+.dictate { gap: 7px }
+.dictate.on { color: var(--ink); background: var(--track) }
+.dictate .rec { width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--danger) }
+.hint.heard { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 1.35; color: var(--ink) }
+.hint.problem { color: var(--danger) }
 .dayNotes { display: grid; gap: 12px; margin-top: 16px }
 
 /* ────────────────────────────── journal ────────────────────────────── */
@@ -1195,6 +1204,11 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     60% { transform: scale(.97, 1.04) rotate(1.2deg) }
   }
   .mala .bead { transition-delay: calc(var(--i, 0) * 4ms) }
+  .dictate .rec { animation: listening 1.8s ease-out infinite }
+  @keyframes listening {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 50%, transparent) }
+    70%, 100% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--danger) 0%, transparent) }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
