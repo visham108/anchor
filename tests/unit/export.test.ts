@@ -154,6 +154,38 @@ describe('the CSV exports', () => {
     ])
   })
 
+  it('names files by the local date, not the UTC one', () => {
+    // 01:00 on 11 December where the reader is; in India that is still the
+    // 10th in UTC. (Run with TZ=Asia/Kolkata to see the difference bite.)
+    const late = new Date(2026, 11, 11, 1, 0)
+    expect(backupName(late)).toBe('anchor-backup-2026-12-11.json')
+    expect(exportFiles(SNAPSHOT, late)[1]!.name).toBe('anchor-days-2026-12-11.csv')
+  })
+
+  it('marks the spreadsheets as UTF-8 for Excel, and still reads them back', () => {
+    const [, days, journal, boxes] = exportFiles(SNAPSHOT)
+    for (const f of [days!, journal!, boxes!]) {
+      expect(f.text.charCodeAt(0)).toBe(0xfeff)
+      expect(f.type).toBe('text/csv;charset=utf-8')
+    }
+    expect(parseCsvRows(boxes!.text)[0]!.id).toBe('japa')
+  })
+
+  it('keeps a note that starts like a formula from running as one', () => {
+    const risky: Snapshot = {
+      ...SNAPSHOT,
+      journal: [
+        { ...NOTE, id: 'a', body: '- chanted 16' },
+        { ...NOTE, id: 'b', body: '=HYPERLINK("http://example.com")' },
+        { ...NOTE, id: 'c', body: '@home, +1 round' },
+      ],
+    }
+    const bodies = parseCsvRows(journalCsv(risky.journal)).map((r) => r.body)
+    expect(bodies).toEqual(["'- chanted 16", '\'=HYPERLINK("http://example.com")', "'@home, +1 round"])
+    // Numbers keep their sign.
+    expect(parseCsvRows(daysCsv(SNAPSHOT))[0]!.japa_rounds).toBe('17')
+  })
+
   it('describes itself before the button is pressed', () => {
     expect(describeExport(SNAPSHOT)).toBe('2 days · 1 note · 6h 01m logged')
   })

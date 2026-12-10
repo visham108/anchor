@@ -46,4 +46,16 @@ describe('parseDate', () => {
   it('reads a bare month name as that day in the current year', () => {
     expect(parseDate('dec', TODAY)).toBeNull()
   })
+
+  it('with no year, takes the nearer of this year and last', () => {
+    // Early January: 28 December was last week.
+    expect(parseDate('28 dec', '2027-01-05')).toBe('2026-12-28')
+    // Early December: 4 December is this week, not last year.
+    expect(parseDate('4 dec', '2026-12-01')).toBe('2026-12-04')
+    expect(parseDate('4 dec', '2026-12-10')).toBe('2026-12-04')
+    // A year written out is taken as written.
+    expect(parseDate('28 dec 2027', '2027-01-05')).toBe('2027-12-28')
+    // 29 February falls back to the year that has one.
+    expect(parseDate('29 feb', '2029-01-10')).toBe('2028-02-29')
+  })
 })

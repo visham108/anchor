@@ -4,7 +4,7 @@ import { Download, Upload } from 'lucide-react'
 import { Seg } from '../components/ui'
 import { hm } from '../lib/date'
 import { describeExport, exportFiles } from '../lib/export'
-import { previewImport, SOURCE_NAMES, type ImportPreview } from '../lib/import/detect'
+import { isAnchorSpreadsheet, previewImport, SOURCE_NAMES, type ImportPreview } from '../lib/import/detect'
 import { applyPlan } from '../lib/import/merge'
 import { useStore } from '../state/store'
 import { useSession } from '../state/session'
@@ -65,7 +65,7 @@ export function SettingsPage() {
           <Week config={config} setConfig={setConfig} />
           <Reminders config={config} setConfig={setConfig} />
           <Appearance config={config} setConfig={setConfig} />
-          <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} />
+          <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} setConfig={setConfig} />
           <Take snapshot={snapshot} />
           <Danger snapshot={snapshot} applySnapshot={applySnapshot} />
           <p className="lab setFoot">
@@ -489,12 +489,45 @@ function Appearance({ config, setConfig }: { config: Config; setConfig: ConfigSe
 
 /* ────────────────────────────── bring in ────────────────────────────── */
 
-function Bring({ snapshot, applySnapshot, setActivities }: {
+/** The settings a Daily Timebox file carries, as Anchor keeps them, where they differ. */
+function settingsChange(s: NonNullable<ImportPreview['settings']>, config: Config): Partial<Config> {
+  const out: Partial<Config> = {}
+  if (s.offDays) {
+    const days = [...new Set(s.offDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort()
+    if (days.join() !== [...config.offDays].sort().join()) out.offDays = days
+  }
+  if (s.japaEkadasiMinutes && config.minutesPerRound > 0) {
+    // The old app asked Ekādaśī japa in minutes; Anchor asks rounds.
+    const rounds = Math.min(200, Math.max(1, Math.round(s.japaEkadasiMinutes / config.minutesPerRound)))
+    if (rounds !== config.japaEkadasiRounds) out.japaEkadasiRounds = rounds
+  }
+  if (s.checkInHours && s.checkInHours > 0 && s.checkInHours <= 24 && s.checkInHours !== config.checkInHours) {
+    out.checkInHours = s.checkInHours
+  }
+  const clock = /^([01]\d|2[0-3]):[0-5]\d$/
+  if (s.quietFrom && clock.test(s.quietFrom) && s.quietFrom !== config.quietFrom) out.quietFrom = s.quietFrom
+  if (s.quietTo && clock.test(s.quietTo) && s.quietTo !== config.quietTo) out.quietTo = s.quietTo
+  return out
+}
+
+function describeSettings(c: Partial<Config>): string {
+  const parts: string[] = []
+  if (c.offDays) parts.push(c.offDays.length ? `${c.offDays.map((d) => WEEKDAYS[d]?.slice(0, 3)).join(', ')} as non-work days` : 'no non-work days')
+  if (c.japaEkadasiRounds) parts.push(`${c.japaEkadasiRounds} rounds on Ekādaśī`)
+  if (c.checkInHours) parts.push(`a check-in every ${plural(c.checkInHours, 'hour')}`)
+  if (c.quietFrom || c.quietTo) parts.push(`quiet hours ${c.quietFrom ?? '…'} to ${c.quietTo ?? '…'}`)
+  return parts.join('; ')
+}
+
+function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
   snapshot: Snapshot
   applySnapshot: (s: Snapshot) => Promise<void>
   setActivities: (next: Activity[]) => void
+  setConfig: (fn: (c: Config) => Config) => void
 }) {
   const toast = useToast()
+  const { calendar } = useStore()
+  const [takeSettings, setTakeSettings] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [problem, setProblem] = useState('')
@@ -505,12 +538,20 @@ function Bring({ snapshot, applySnapshot, setActivities }: {
     setPreview(null)
     try {
       const text = await file.text()
-      const found = previewImport(file.name, text, snapshot.days)
+      if (isAnchorSpreadsheet(text)) {
+        setProblem(`${file.name} is one of Anchor's spreadsheets. They are for reading the record elsewhere and leave out what a restore needs; to bring a record back, use the backup file (anchor-backup-….json).`)
+        return
+      }
+      const auto = snapshot.config.autoEkadasi && calendar
+      const found = previewImport(file.name, text, snapshot.days, {
+        isEkadasi: auto ? (d) => calendar.isEkadasi(d) : undefined,
+      })
       if (!found) {
         setProblem(`${file.name} is not a file Anchor knows. It reads its own backups, a Sādhana tracker CSV, and a Daily Timebox JSON export.`)
         return
       }
       setTakeBoxes(false)
+      setTakeSettings(false)
       setPreview(found)
     } catch (e) {
       setProblem(`${file.name} could not be read: ${e instanceof Error ? e.message : 'unknown reason'}`)
@@ -533,9 +574,17 @@ function Bring({ snapshot, applySnapshot, setActivities }: {
     } else if (taking.plan) {
       await applySnapshot({ ...snapshot, days: applyPlan(snapshot.days, taking.plan) })
       if (takeBoxes && taking.activities) setActivities(taking.activities.map((a) => ({ ...a })))
+      if (takeSettings && taking.settings) {
+        const change = settingsChange(taking.settings, snapshot.config)
+        setConfig((c) => ({ ...c, ...change }))
+      }
     }
 
-    toast.show(`Brought in ${taking.fileName}`, () => { void applySnapshot(before) })
+    const config = snapshot.config
+    toast.show(`Brought in ${taking.fileName}`, () => {
+      void applySnapshot(before)
+      if (takeSettings) setConfig(() => config)
+    })
   }
 
   return (
@@ -604,6 +653,20 @@ function Bring({ snapshot, applySnapshot, setActivities }: {
               {preview.skipped.slice(0, 3).map((s) => `${s.what} (${s.reason})`).join(', ')}
               {preview.skipped.length > 3 ? '…' : ''}
             </p>
+          )}
+
+          {preview.ekadasiFromCalendar ? (
+            <p className="cap">
+              The file does not say which days were Ekādaśī, so the calendar does:{' '}
+              {plural(preview.ekadasiFromCalendar, 'day comes', 'days come')} in as Ekādaśī.
+            </p>
+          ) : null}
+
+          {preview.settings && Object.keys(settingsChange(preview.settings, snapshot.config)).length > 0 && (
+            <label className="on">
+              <input type="checkbox" checked={takeSettings} onChange={(e) => setTakeSettings(e.target.checked)} />
+              Use this file's settings: {describeSettings(settingsChange(preview.settings, snapshot.config))}
+            </label>
           )}
 
           {preview.mode === 'merge' && preview.activities && (

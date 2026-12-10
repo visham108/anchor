@@ -10,8 +10,8 @@
 
 import { planMerge, type MergePlan } from './merge'
 import { importAnchorBackup, looksLikeAnchorBackup, type AnchorImportResult } from './anchor'
-import { importSadhanaCsv, looksLikeSadhanaCsv } from './sadhana'
-import { importTimeboxJson, looksLikeTimeboxJson } from './timebox'
+import { headerOf, importSadhanaCsv, looksLikeSadhanaCsv } from './sadhana'
+import { importTimeboxJson, looksLikeTimeboxJson, type TimeboxImportResult } from './timebox'
 import type { Snapshot } from '../backends/types'
 import type { Activity, Day } from '../types'
 
@@ -41,9 +41,30 @@ export interface ImportPreview {
   activities?: Activity[]
   /** One line a person can read before deciding. */
   summary: string
+  /** Days the file left untyped that the calendar marks as Ekādaśī, and so come in as Ekādaśī. */
+  ekadasiFromCalendar?: number
+  /** Settings the file carried (a Daily Timebox export), offered but never taken unasked. */
+  settings?: TimeboxImportResult['settings']
+}
+
+export interface PreviewOptions {
+  /** The calendar's Ekādaśīs, for files that do not say which days were Ekādaśī. */
+  isEkadasi?: (date: string) => boolean
+}
+
+/**
+ * Anchor's own spreadsheets, known by their header. They are for reading in a
+ * spreadsheet, not for bringing back: they leave out what a restore needs.
+ */
+export function isAnchorSpreadsheet(text: string): boolean {
+  const head = headerOf(text).join(',')
+  return head.startsWith('date,day_type,non_work,gym_rest,')
+    || head === 'at,date,title,body,tags,mood,pinned'
+    || head === 'position,id,name,description,category,min_work,min_off,enabled'
 }
 
 export function detect(text: string): SourceKind | null {
+  if (isAnchorSpreadsheet(text)) return null
   if (looksLikeAnchorBackup(text)) return 'anchor'
   if (looksLikeTimeboxJson(text)) return 'timebox'
   if (looksLikeSadhanaCsv(text)) return 'sadhana'
@@ -74,7 +95,12 @@ function backupSummary(result: AnchorImportResult): string {
  * cannot be read at all; a file that is simply unrecognised comes back null so
  * the screen can say so in its own words.
  */
-export function previewImport(fileName: string, text: string, existing: Record<string, Day>): ImportPreview | null {
+export function previewImport(
+  fileName: string,
+  text: string,
+  existing: Record<string, Day>,
+  opts: PreviewOptions = {},
+): ImportPreview | null {
   const kind = detect(text)
   if (!kind) return null
 
@@ -103,12 +129,20 @@ export function previewImport(fileName: string, text: string, existing: Record<s
       mode: 'merge',
       plan,
       activities: result.activities ?? undefined,
+      settings: result.settings,
       summary: mergeSummary(plan),
     }
   }
 
   const result = importSadhanaCsv(text)
-  const plan = planMerge(existing, result.days)
+  // The tracker never wrote down which days were Ekādaśī, so the calendar does.
+  let marked = 0
+  const days = result.days.map((d) => {
+    if (d.type === 'ek' || !opts.isEkadasi?.(d.date)) return d
+    marked++
+    return { ...d, type: 'ek' as const }
+  })
+  const plan = planMerge(existing, days)
   return {
     kind,
     fileName,
@@ -117,5 +151,6 @@ export function previewImport(fileName: string, text: string, existing: Record<s
     mode: 'merge',
     plan,
     summary: mergeSummary(plan),
+    ekadasiFromCalendar: marked,
   }
 }

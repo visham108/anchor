@@ -87,8 +87,17 @@ export function toCsvField(v: string | number | boolean | null | undefined): str
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
+/**
+ * A text cell that a spreadsheet would run as a formula (=, +, -, @, or a tab
+ * or carriage return first) gets a leading apostrophe, which Excel and Sheets
+ * show as plain text. Numbers are left as numbers, minus signs and all.
+ */
+export function safeCell(v: string | number | boolean | null | undefined): string | number | boolean | null | undefined {
+  return typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
+}
+
 export function toCsv(header: string[], rows: Array<Array<string | number | boolean | null | undefined>>): string {
   const lines = [header.map(toCsvField).join(',')]
-  for (const r of rows) lines.push(r.map(toCsvField).join(','))
+  for (const r of rows) lines.push(r.map((v) => toCsvField(safeCell(v))).join(','))
   return lines.join('\n')
 }

@@ -3,9 +3,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { importSadhanaCsv } from '../../src/lib/import/sadhana'
 import { importTimeboxJson } from '../../src/lib/import/timebox'
-import { planMerge } from '../../src/lib/import/merge'
+import { applyPlan, planMerge } from '../../src/lib/import/merge'
 import { parseCsv } from '../../src/lib/import/csv'
-import type { Day } from '../../src/lib/types'
+import { detect, isAnchorSpreadsheet, previewImport } from '../../src/lib/import/detect'
+import { exportFiles } from '../../src/lib/export'
+import { blankDay } from '../../src/lib/day'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
 
 const fixture = (n: string) => readFileSync(resolve(__dirname, '../fixtures/', n), 'utf8')
 
@@ -134,5 +137,55 @@ describe('merging the two exports', () => {
     const plan = planMerge(mine, sadhana.days.filter((d) => d.date === '2026-12-07'))
     expect(plan.conflicts).toHaveLength(1)
     expect(plan.conflicts[0]).toMatchObject({ date: '2026-12-07', field: 'hear', mine: '99m', theirs: '40m' })
+  })
+})
+
+describe('what an import brings in', () => {
+  const HEADER = 'date,wake_time,sleep_time,hearing_minutes,reading_minutes,seva_minutes,japa_rounds,mangala_arati,japa,guru_puja,bhagavatam,blooped'
+
+  it('keeps rounds whole and in range, and boxes within fifteen hours', () => {
+    const csv = [HEADER, '2026-03-01,,,2000,,,16.4,,,,,', '2026-03-02,,,,,,-3,,,,,', '2026-03-03,,,,,,999,,,,,'].join('\n')
+    const days = importSadhanaCsv(csv).days
+    expect(days.map((d) => d.japaRounds)).toEqual([16, 0, 200])
+    expect(days[0]!.log.hear).toBe(900 * 60)
+  })
+
+  it('takes Ekādaśī from the calendar for a file that never says', () => {
+    const csv = [HEADER, '2026-03-01,,,,,,25,,,,,', '2026-03-02,,,,,,16,,,,,'].join('\n')
+    const preview = previewImport('s.csv', csv, {}, { isEkadasi: (d) => d === '2026-03-01' })!
+    expect(preview.ekadasiFromCalendar).toBe(1)
+    const days = applyPlan({}, preview.plan!)
+    expect(days['2026-03-01']!.type).toBe('ek')
+    expect(days['2026-03-02']!.type).toBe('reg')
+    // Without a calendar, nothing is guessed.
+    expect(previewImport('s.csv', csv, {})!.ekadasiFromCalendar).toBe(0)
+  })
+
+  it('turns an already imported ordinary day into Ekādaśī when brought in again', () => {
+    const csv = [HEADER, '2026-03-01,,,,,,25,,,,,'].join('\n')
+    const first = applyPlan({}, previewImport('s.csv', csv, {})!.plan!)
+    expect(first['2026-03-01']!.type).toBe('reg')
+    const again = previewImport('s.csv', csv, first, { isEkadasi: () => true })!
+    expect(applyPlan(first, again.plan!)['2026-03-01']!.type).toBe('ek')
+  })
+
+  it("does not mistake Anchor's own spreadsheets for a Sādhana tracker file", () => {
+    const snapshot = {
+      config: DEFAULT_CONFIG,
+      activities: DEFAULT_ACTIVITIES.map((a) => ({ ...a })),
+      days: { '2026-03-01': { ...blankDay('2026-03-01'), japaRounds: 16 } },
+      journal: [],
+    }
+    for (const f of exportFiles(snapshot).slice(1)) {
+      expect(isAnchorSpreadsheet(f.text)).toBe(true)
+      expect(detect(f.text)).toBeNull()
+    }
+    expect(isAnchorSpreadsheet(fixture('sadhana-sample.csv'))).toBe(false)
+    expect(detect(fixture('sadhana-sample.csv'))).toBe('sadhana')
+  })
+
+  it('carries a Timebox file’s settings into the preview', () => {
+    const preview = previewImport('t.json', fixture('timebox-sample.json'), {})!
+    expect(preview.settings?.japaEkadasiMinutes).toBe(195)
   })
 })

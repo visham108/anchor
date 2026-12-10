@@ -2,6 +2,7 @@ import type { Activity, CategoryKey, Day } from '../types'
 import { CATEGORY_BY_LABEL, DEFAULT_ACTIVITIES } from '../types'
 import { blankDay } from '../day'
 import { isDayKey } from '../date'
+import { safeDay } from '../limits'
 
 /**
  * Reads the Daily Timebox exports.
@@ -154,5 +155,5 @@ export function importTimeboxJson(text: string): TimeboxImportResult {
       }
     : null
 
-  return { days, activities: readActivities(root.activities), settings, skipped }
+  return { days: days.map(safeDay), activities: readActivities(root.activities), settings, skipped }
 }

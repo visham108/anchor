@@ -1,4 +1,4 @@
-import { addDays, isDayKey, toKey } from './date'
+import { addDays, daysBetween, isDayKey, toKey } from './date'
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -38,7 +38,19 @@ export function parseDate(input: string, today: string): string | null {
     else return null
   }
   if (month == null || day == null || day < 1 || day > 31) return null
-  const y = year ?? Number(today.slice(0, 4))
+  if (year != null) return exact(year, month, day)
+  // With no year, take whichever of this year's and last year's is nearer
+  // today: in early January "28 dec" is last week, not next December, while
+  // on 1 December "4 dec" is still this week.
+  const thisYear = Number(today.slice(0, 4))
+  const now = exact(thisYear, month, day)
+  const before = exact(thisYear - 1, month, day)
+  if (!now || !before) return now ?? before
+  return Math.abs(daysBetween(today, now)) <= Math.abs(daysBetween(before, today)) ? now : before
+}
+
+/** The key for a calendar date, or null when it does not exist (31 Feb). */
+function exact(y: number, month: number, day: number): string | null {
   const d = new Date(y, month, day)
   if (d.getMonth() !== month || d.getDate() !== day) return null
   return toKey(d)

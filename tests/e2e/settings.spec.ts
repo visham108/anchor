@@ -274,3 +274,44 @@ test('signing in asks Supabase for Google, with PKCE and a way back here', async
   expect(back.pathname).toBe('/')
   expect(back.hash).toBe('')
 })
+
+test("Anchor's own spreadsheet is pointed to the backup, not half read", async ({ page }) => {
+  await open(page)
+  const sheet = '﻿date,day_type,non_work,gym_rest,japa_minutes,wake_at,sleep_at,japa_rounds\n2026-03-01,regular,,no,120,04:30,22:00,16\n'
+  await page.getByLabel('A file to bring in').setInputFiles({ name: 'anchor-days.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) })
+  await expect(page.getByRole('alert')).toContainText("one of Anchor's spreadsheets")
+  await expect(page.getByRole('alert')).toContainText('backup file')
+  await expect(page.locator('.prev')).toHaveCount(0)
+})
+
+test('a Sādhana tracker file takes its Ekādaśīs from the calendar', async ({ page }) => {
+  await open(page)
+  await bring(page, SADHANA)
+  await expect(page.locator('.prev')).toContainText(/\d+ days come in as Ekādaśī/)
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  // 14 January 2026 is an Ekādaśī the file never marked.
+  await page.goto('/#/day/2026-01-14')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('14')
+  await expect(page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' }))
+    .toHaveAttribute('aria-pressed', 'true')
+  // And an ordinary day from the same file stays ordinary.
+  await page.goto('/#/day/2026-01-20')
+  await expect(page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' }))
+    .toHaveAttribute('aria-pressed', 'false')
+})
+
+test("a Daily Timebox file's settings are offered, not taken unasked", async ({ page }) => {
+  await open(page)
+  const rounds = page.getByLabel('Rounds that score 100 on Ekādaśī')
+  await expect(rounds).toHaveValue('25')
+  await bring(page, TIMEBOX)
+  const offer = page.getByLabel(/^Use this file's settings/)
+  await expect(offer).toBeVisible()
+  await expect(page.locator('.prev')).toContainText('26 rounds on Ekādaśī')
+  await offer.check()
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(rounds).toHaveValue('26')
+  // Undo puts the settings back too.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(rounds).toHaveValue('25')
+})

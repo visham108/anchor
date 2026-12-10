@@ -9,7 +9,7 @@
  */
 
 import { toCsv } from './import/csv'
-import { hm } from './date'
+import { hm, toKey } from './date'
 import type { Snapshot } from './backends/types'
 import type { Day, JournalEntry, MorningProgram } from './types'
 
@@ -30,7 +30,8 @@ export function buildBackup(snapshot: Snapshot, at = new Date()): Backup {
 
 /** A file name that sorts by date and says what it holds. */
 export function backupName(at = new Date()): string {
-  return `anchor-backup-${at.toISOString().slice(0, 10)}.json`
+  // The local date: at 01:00 in India the UTC date is still yesterday.
+  return `anchor-backup-${toKey(at)}.json`
 }
 
 function section(v: boolean): string {
@@ -95,13 +96,20 @@ export interface ExportFile {
   text: string
 }
 
+/**
+ * The byte-order mark tells Excel the file is UTF-8; without it Excel reads
+ * "Śloka" as "Åšloka". Anchor's own reader strips it.
+ */
+const BOM = '\uFEFF'
+const CSV = 'text/csv;charset=utf-8'
+
 export function exportFiles(snapshot: Snapshot, at = new Date()): ExportFile[] {
-  const stamp = at.toISOString().slice(0, 10)
+  const stamp = toKey(at)
   return [
     { name: backupName(at), type: 'application/json', text: JSON.stringify(buildBackup(snapshot, at), null, 2) },
-    { name: `anchor-days-${stamp}.csv`, type: 'text/csv', text: daysCsv(snapshot) },
-    { name: `anchor-journal-${stamp}.csv`, type: 'text/csv', text: journalCsv(snapshot.journal) },
-    { name: `anchor-boxes-${stamp}.csv`, type: 'text/csv', text: activitiesCsv(snapshot) },
+    { name: `anchor-days-${stamp}.csv`, type: CSV, text: BOM + daysCsv(snapshot) },
+    { name: `anchor-journal-${stamp}.csv`, type: CSV, text: BOM + journalCsv(snapshot.journal) },
+    { name: `anchor-boxes-${stamp}.csv`, type: CSV, text: BOM + activitiesCsv(snapshot) },
   ]
 }
 

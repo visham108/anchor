@@ -3,6 +3,7 @@ import { DEFAULT_CONFIG, EMPTY_PROGRAM } from '../types'
 import { blankDay } from '../day'
 import { isDayKey, isTime } from '../date'
 import { parseCsvRows } from './csv'
+import { safeDay, safeRounds } from '../limits'
 
 /** The rate the app itself uses to link rounds and the japa time box. */
 const MINUTES_PER_ROUND = DEFAULT_CONFIG.minutesPerRound
@@ -64,9 +65,17 @@ function time(v: string | undefined): string | null {
   return isTime(s) ? s : null
 }
 
+/** The header line, however long, with any byte-order mark taken off. */
+export function headerOf(text: string): string[] {
+  const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
+  const end = src.search(/\r?\n/)
+  return (end === -1 ? src : src.slice(0, end)).toLowerCase().split(',').map((h) => h.trim().replace(/^"|"$/g, ''))
+}
+
 export function looksLikeSadhanaCsv(text: string): boolean {
-  const first = text.slice(0, 400).toLowerCase()
-  return first.includes('japa_rounds') && first.includes('date')
+  const head = headerOf(text)
+  // Anchor's own day spreadsheet also has date and japa_rounds; day_type is its own.
+  return head.includes('japa_rounds') && head.includes('date') && !head.includes('day_type')
 }
 
 export function importSadhanaCsv(text: string): SadhanaImportResult {
@@ -110,7 +119,8 @@ export function importSadhanaCsv(text: string): SadhanaImportResult {
     // day they share, so the box's minutes are derived at the same rate the
     // app itself uses when you type a round count. Without this the whole
     // imported history would read as a japa box never filled.
-    const rounds = num(r.japa_rounds)
+    // Whole rounds from 0 to 200, as the database keeps them.
+    const rounds = safeRounds(num(r.japa_rounds))
     if (rounds != null && rounds > 0) log.japa = Math.round(rounds * MINUTES_PER_ROUND) * 60
 
     const day: Day = {
@@ -123,7 +133,8 @@ export function importSadhanaCsv(text: string): SadhanaImportResult {
       blooped: bool(r.blooped),
       legacyScores: Object.keys(legacy).length ? legacy : null,
     }
-    days.push(day)
+    // Fifteen hours a box at most, as the database keeps them.
+    days.push(safeDay(day))
   })
 
   return { days, skipped }

@@ -9,6 +9,7 @@
  */
 
 import { blankDay } from '../day'
+import { toKey } from '../date'
 import type { Snapshot } from '../backends/types'
 import {
   DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, PROGRAM_MINUTES_MAX,
@@ -98,7 +99,8 @@ function readEntry(raw: unknown): JournalEntry | null {
   const id = str(raw.id)
   const at = str(raw.at)
   if (!id || Number.isNaN(Date.parse(at))) return null
-  const date = DAY_KEY.test(str(raw.date)) ? str(raw.date) : at.slice(0, 10)
+  // With no date of its own, a note goes on the local day it was written.
+  const date = DAY_KEY.test(str(raw.date)) ? str(raw.date) : toKey(new Date(at))
   return {
     id,
     at,
