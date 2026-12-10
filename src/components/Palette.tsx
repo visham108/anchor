@@ -108,6 +108,12 @@ export function Palette() {
     setCursor((c) => Math.min(c, Math.max(0, shown.length - 1)))
   }, [shown.length])
 
+  // Keep the chosen option in sight as the arrows move through a long list.
+  const active = open && shown[cursor] ? `cmd-${shown[cursor].id}` : null
+  useEffect(() => {
+    if (active) document.getElementById(active)?.scrollIntoView?.({ block: 'nearest' })
+  }, [active])
+
   if (!open) return null
 
   return (
@@ -118,6 +124,13 @@ export function Palette() {
       aria-label="Commands"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) close()
+      }}
+      onKeyDown={(e) => {
+        // Escape closes from anywhere in the dialog, not only the search field.
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          close()
+        }
       }}
     >
       <div className="box">
@@ -136,7 +149,6 @@ export function Palette() {
             setCursor(0)
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') close()
             if (e.key === 'ArrowDown') {
               e.preventDefault()
               setCursor((c) => (shown.length ? (c + 1) % shown.length : 0))
@@ -152,16 +164,22 @@ export function Palette() {
           }}
         />
         <ul id="palette-list" role="listbox" aria-label="Commands">
-          {shown.length === 0 && <li className="empty" style={{ padding: '14px 20px' }}>Nothing matches that.</li>}
+          {/* Options are chosen with the arrows and Enter from the field, or by pointer. */}
           {shown.map((c, i) => (
-            <li key={c.id} role="option" id={`cmd-${c.id}`} aria-selected={i === cursor}>
-              <button type="button" data-on={i === cursor} onPointerEnter={() => setCursor(i)} onClick={c.run}>
-                {c.label}
-                <span>{c.hint}</span>
-              </button>
+            <li
+              key={c.id}
+              role="option"
+              id={`cmd-${c.id}`}
+              aria-selected={i === cursor}
+              onPointerEnter={() => setCursor(i)}
+              onClick={c.run}
+            >
+              {c.label}
+              <span>{c.hint}</span>
             </li>
           ))}
         </ul>
+        {shown.length === 0 && <p className="empty" role="status" style={{ padding: '14px 20px' }}>Nothing matches that.</p>}
       </div>
     </div>
   )

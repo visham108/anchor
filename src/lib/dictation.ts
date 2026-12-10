@@ -22,13 +22,13 @@ const MARKS: Array<[RegExp, string]> = [
 ]
 
 /** "hashtag japa", "hash tag japa" and "# japa" all become #japa. */
-const SPOKEN_TAG = /(?:\bhash ?tag[ \t]+|#[ \t]*)([\p{L}\p{N}][\p{L}\p{N}_-]*)/giu
+const SPOKEN_TAG = /(?:\bhash ?tag[ \t]+|#[ \t]*)([\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*)/giu
 
 /** One recognised phrase, with its spoken marks and tags written out. */
 export function shapeSpeech(heard: string): string {
   let s = heard.replace(/[ \t]+/g, ' ')
   for (const [spoken, mark] of MARKS) s = s.replace(spoken, mark)
-  s = s.replace(SPOKEN_TAG, (_, word: string) => `#${word.toLowerCase()}`)
+  s = s.replace(SPOKEN_TAG, (_, word: string) => `#${word.normalize('NFC').toLowerCase()}`)
   return s.replace(/^[ \t]+|[ \t]+$/g, '')
 }
 

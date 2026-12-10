@@ -155,3 +155,29 @@ describe('newEntry', () => {
     expect(wordCount('   ')).toBe(0)
   })
 })
+
+describe('accents', () => {
+  it('keeps combining marks inside a tag, and stores one spelling', () => {
+    const decomposed = 'sevā' // a + combining macron
+    expect(extractTags(`#${decomposed} and #Sevā`)).toEqual(['sevā'])
+  })
+
+  it('finds sevā when searching for seva, and seva when searching for sevā', () => {
+    const e = [entry('2026-01-01', 'Morning sevā at the temple'), entry('2026-01-02', 'plain seva')]
+    expect(searchEntries(e, { text: 'seva' })).toHaveLength(2)
+    expect(searchEntries(e, { text: 'sevā' })).toHaveLength(2)
+  })
+
+  it('marks the whole accented word, mark included', () => {
+    const segs = highlight('Morning sevā here', 'seva')
+    expect(segs.filter((s) => s.hit).map((s) => s.text)).toEqual(['sevā'])
+    const nfd = highlight('Morning sevā here', 'seva')
+    expect(nfd.filter((s) => s.hit).map((s) => s.text.normalize('NFC'))).toEqual(['sevā'])
+    expect(nfd.map((s) => s.text).join('')).toBe('Morning sevā here')
+  })
+
+  it('filters by a tag whatever its spelling', () => {
+    const e = [{ ...entry('2026-01-01', 'x'), tags: ['seva\u0304'] }]
+    expect(searchEntries(e, { tags: ['Sevā'] })).toHaveLength(1)
+  })
+})

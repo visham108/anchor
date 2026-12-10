@@ -5,6 +5,8 @@ import { useStore } from '../state/store'
 import { RoutineLens } from './insights/RoutineLens'
 import { SadhanaLens } from './insights/SadhanaLens'
 import { JournalLens } from './insights/JournalLens'
+import { usePageTitle } from '../lib/title'
+import { Link } from 'react-router-dom'
 import { TogetherLens } from './insights/TogetherLens'
 
 // 'boxes' is kept as the stored value so a remembered choice still opens the
@@ -38,6 +40,7 @@ function remembered(): Remembered {
 }
 
 export function Insights() {
+  usePageTitle('Insights')
   const { today, days: stored, journal } = useStore()
   const [state, setState] = useState<Remembered>(remembered)
 
@@ -148,7 +151,8 @@ export function Insights() {
 
       {!anything ? (
         <p className="empty">
-          Nothing recorded yet. Fill in a day on Today, or bring your history across in Settings.
+          Nothing recorded yet. <Link to="/">Fill in today</Link>, or{' '}
+          <Link to="/settings?go=import">bring your history across</Link>.
         </p>
       ) : (
         <div className="ins">

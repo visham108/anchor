@@ -172,6 +172,18 @@ test.describe('in the journal', () => {
     expect(await box.evaluate((el: HTMLTextAreaElement) => el.selectionEnd)).toBe(16)
   })
 
+  test('a caret moved without keys, as a phone tap does, is where the words go', async ({ page }) => {
+    const box = page.getByLabel('Write a new note')
+    await box.fill('Morning. Evening.')
+    await box.click()
+    // A phone settles the caret after the tap's pointer events have gone by.
+    await box.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(9, 9))
+
+    await page.getByRole('button', { name: 'Speak' }).click()
+    await hear(page, [['a walk full stop', true]])
+    await expect(box).toHaveValue('Morning. A walk. Evening.')
+  })
+
   test('listening carries on through pauses, and stops after a long silence', async ({ page }) => {
     const box = page.getByLabel('Write a new note')
     await page.getByRole('button', { name: 'Speak' }).click()

@@ -2,11 +2,16 @@ import type { JournalEntry } from './types'
 import { toKey, addDays, daysBetween } from './date'
 
 /** Tags are written inline as #word; they are also stored on the entry. */
-const TAG = /(^|\s)#([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu
+const TAG = /(^|\s)#([\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*)/gu
+
+/** One spelling per tag: composed (NFC) and lower case, so #sevā typed two ways is one tag. */
+export function normalTag(t: string): string {
+  return t.normalize('NFC').toLowerCase()
+}
 
 export function extractTags(body: string): string[] {
   const out = new Set<string>()
-  for (const m of body.matchAll(TAG)) out.add(m[2].toLowerCase())
+  for (const m of body.normalize('NFC').matchAll(TAG)) out.add(normalTag(m[2]))
   return [...out]
 }
 
@@ -48,8 +53,36 @@ export interface SearchOptions {
   to?: string
 }
 
+/** Lower case with the accents taken off, so "seva" finds "sevā". */
+export function fold(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
+/**
+ * The folded text, and for each of its code units the index in the original
+ * it came from, so a match found in the folded text can be marked in the
+ * original. Folding is done one letter (with its marks) at a time for that reason.
+ */
+function foldWithMap(text: string): { folded: string; from: number[]; to: number[] } {
+  let folded = ''
+  const from: number[] = []
+  const to: number[] = []
+  let i = 0
+  // A base letter and the marks after it fold together, so a mark is never split from its letter.
+  for (const cluster of text.normalize('NFC').match(/\P{M}\p{M}*|\p{M}+/gsu) ?? []) {
+    const f = fold(cluster)
+    for (let k = 0; k < f.length; k++) {
+      from.push(i)
+      to.push(i + cluster.length)
+    }
+    folded += f
+    i += cluster.length
+  }
+  return { folded, from, to }
+}
+
 function tokens(q: string): string[] {
-  return q.toLowerCase().split(/\s+/).map((t) => t.replace(/^#/, '')).filter(Boolean)
+  return fold(q).split(/\s+/).map((t) => t.replace(/^#/, '')).filter(Boolean)
 }
 
 /**
@@ -58,14 +91,14 @@ function tokens(q: string): string[] {
  */
 export function searchEntries(entries: JournalEntry[], opts: SearchOptions): JournalEntry[] {
   const need = tokens(opts.text ?? '')
-  const tags = (opts.tags ?? []).map((t) => t.toLowerCase())
+  const tags = (opts.tags ?? []).map(normalTag)
 
   return entries.filter((e) => {
     if (opts.from && e.date < opts.from) return false
     if (opts.to && e.date > opts.to) return false
-    if (tags.length && !tags.every((t) => e.tags.includes(t))) return false
+    if (tags.length && !tags.every((t) => e.tags.some((x) => normalTag(x) === t))) return false
     if (!need.length) return true
-    const hay = `${e.title}\n${e.body}\n${e.tags.join(' ')}`.toLowerCase()
+    const hay = fold(`${e.title}\n${e.body}\n${e.tags.join(' ')}`)
     return need.every((t) => hay.includes(t))
   })
 }
@@ -76,13 +109,15 @@ export interface Segment { text: string; hit: boolean }
 export function highlight(text: string, query: string): Segment[] {
   const need = tokens(query)
   if (!need.length) return [{ text, hit: false }]
-  const lower = text.toLowerCase()
+  const { folded, from, to } = foldWithMap(text)
+  text = text.normalize('NFC')
   const spans: Array<[number, number]> = []
   for (const t of need) {
-    let i = lower.indexOf(t)
+    let i = folded.indexOf(t)
     while (i !== -1) {
-      spans.push([i, i + t.length])
-      i = lower.indexOf(t, i + t.length)
+      const end = i + t.length
+      spans.push([from[i], to[end - 1]])
+      i = folded.indexOf(t, end)
     }
   }
   if (!spans.length) return [{ text, hit: false }]

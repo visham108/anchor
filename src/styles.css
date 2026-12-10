@@ -241,7 +241,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold) }
 input[type=number] { -moz-appearance: textfield; appearance: textfield }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0 }
-::placeholder { color: var(--faint); opacity: 1 }
+::placeholder { color: var(--mute); opacity: 1 }
 ::selection { background: color-mix(in srgb, var(--gold) 34%, transparent) }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
@@ -391,7 +391,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
   border-radius: 18px;
   color: var(--mute);
   text-decoration: none;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   transition: color .2s ease, background-color .2s ease;
 }
@@ -635,6 +635,8 @@ section.band { padding-bottom: 110px }
 .progFoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px }
 .bloop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px }
 .bloop > .quiet { margin-left: -12px }
+.bloop > .quiet[aria-pressed=true] { color: var(--gold); font-weight: 600 }
+.bloop > .quiet[aria-pressed=true]::before { content: "✓" / ""; margin-right: 6px }
 .bloopNote { display: grid; gap: 6px }
 
 .scorePanel { display: grid; gap: 22px; position: sticky; top: 24px }
@@ -651,7 +653,7 @@ section.band { padding-bottom: 110px }
 .t2 { position: relative; height: 4px; border-radius: 999px; background: var(--track); overflow: hidden }
 .t2 i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--gold); transition: width .5s ease }
 .bars .r > b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums }
-.bars .r.absent > b { color: var(--faint) }
+.bars .r.absent > b { color: var(--mute) }
 .score > p { margin: 0; font-size: 13px }
 .score > p.gold { font-weight: 500 }
 
@@ -751,15 +753,17 @@ input.eIn:hover { background: var(--track) }
 .paper:focus-within { border-color: color-mix(in srgb, var(--gold) 46%, transparent) }
 .compose { display: grid; gap: 8px }
 .compose textarea {
-  min-height: 116px; resize: vertical; padding: 0; border: 0; border-radius: 0; background: transparent;
+  min-height: 116px; resize: vertical; padding: 0 0 6px; border: 0; border-bottom: 1px solid var(--line2);
+  border-radius: 0; background: transparent;
   font-family: var(--serif); font-size: 22px; font-weight: 500; line-height: 1.5;
 }
-.compose textarea:hover { border: 0 }
-.compose textarea:focus-visible { outline: none }
+.compose textarea:hover { border: 0; border-bottom: 1px solid var(--mute) }
+/* Focus shows as a gold rule under the writing, two pixels deep. */
+.compose textarea:focus-visible { outline: none; border-bottom-color: var(--gold); box-shadow: 0 1px 0 var(--gold) }
 .compose textarea::placeholder { font-style: italic }
 .compose .foot {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 10px; padding-top: 12px; border-top: 1px solid var(--line);
+  gap: 10px; padding-top: 6px;
 }
 .compose .foot > .hint { flex: 1 1 16em; min-width: 0 }
 .compose .foot > .row { margin-left: auto; gap: 6px }
@@ -798,10 +802,10 @@ input.eIn:hover { background: var(--track) }
 .heatCard h2 { font-size: 30px; margin-bottom: 6px }
 .heatCard .cap { margin-bottom: 18px }
 .heatWrap { --cell: 14px; display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; padding: 0 22px 4px 0 }
-.heatDays { display: grid; grid-template-rows: repeat(8, var(--cell)); gap: 3px; font-size: 10.5px; color: var(--mute); text-align: right }
+.heatDays { display: grid; grid-template-rows: repeat(8, var(--cell)); gap: 3px; font-size: 12px; color: var(--mute); text-align: right }
 .heatDays span { line-height: var(--cell) }
 .heatCols { display: grid; gap: 3px }
-.heatMonths { display: grid; grid-auto-flow: column; grid-auto-columns: var(--cell); gap: 3px; font-size: 10.5px; color: var(--mute); line-height: var(--cell); white-space: nowrap }
+.heatMonths { display: grid; grid-auto-flow: column; grid-auto-columns: var(--cell); gap: 3px; font-size: 12px; color: var(--mute); line-height: var(--cell); white-space: nowrap }
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); gap: 3px }
 .heat i { width: var(--cell); height: var(--cell); border-radius: 50%; background: var(--track) }
 .heat i[data-n="1"] { background: color-mix(in srgb, var(--gold) 38%, var(--track)) }
@@ -842,14 +846,7 @@ input.eIn:hover { background: var(--track) }
   max-width: 66ch; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .jbody mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 2px }
-/* The body is also the way in to editing: a button that reads as prose. */
-button.jbody.asText {
-  display: block; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 8px;
-  background: transparent; text-align: left; cursor: text; color: inherit;
-  font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.55;
-}
-button.jbody.asText:hover:not([disabled]) { background: color-mix(in srgb, var(--gold) 5%, transparent); border: 0 }
-button.jbody.asText:active:not([disabled]) { transform: none }
+.jcard .jbody { cursor: text }
 .jcard .compose textarea { min-height: 90px; font-size: 20px }
 .jtags { display: flex; flex-wrap: wrap; gap: 4px 12px }
 .jtags .tg { min-height: 0; padding: 0; border: 0; border-radius: 4px; font-size: 13px; font-weight: 500; color: var(--gold) }
@@ -908,12 +905,13 @@ button.jbody.asText:active:not([disabled]) { transform: none }
 .ticks i { flex: 1; height: 14px; border-radius: 3px; background: var(--track) }
 
 .scroll { overflow-x: auto }
-.grid { display: grid; gap: 4px; padding: 8px 2px; font-size: 12.5px }
+.grid { display: grid; gap: 4px; padding: 8px 2px; font-size: 12.5px; width: max-content; min-width: 100%; box-sizing: border-box }
+/* As wide as its days, so the sticky names can travel the whole scroll. */
 .grid .h { align-self: end; text-align: center; color: var(--mute); font-weight: 600; white-space: nowrap }
 .grid .h.today { color: var(--gold) }
 .grid .n {
-  position: sticky; left: 0; z-index: 1; align-self: center; padding-right: 12px;
-  background: var(--panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center; padding-right: 12px;
+  background: var(--panel); line-height: 1.25; overflow-wrap: anywhere;
 }
 .c { position: relative; overflow: hidden; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: var(--track) }
 .c:hover:not([disabled]) { border: 0; box-shadow: inset 0 0 0 1.5px var(--gold) }
@@ -959,7 +957,7 @@ button.jbody.asText:active:not([disabled]) { transform: none }
 .stk b { font-family: var(--serif); font-size: 34px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums }
 .stk.lit b { color: var(--gold) }
 .stk span { color: var(--mute); font-size: 13px }
-.stk small { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums }
+.stk small { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums }
 
 .barometer { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: clamp(22px, 4vw, 56px); align-items: center }
 .bigscore {
@@ -1030,7 +1028,7 @@ button.jbody.asText:active:not([disabled]) { transform: none }
 .byBox .v { justify-content: flex-end; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap }
 .byBox .pc { justify-content: flex-end; font-weight: 600; font-variant-numeric: tabular-nums }
 .where .donut { grid-template-columns: minmax(0, 1fr); justify-items: stretch }
-.entries tr.none > * { color: var(--faint) }
+.entries tr.none > * { color: var(--mute) }
 .entries .bl { color: var(--danger); font-weight: 600 }
 .entries a { color: var(--ink); text-decoration-color: var(--line2); text-underline-offset: 3px }
 .tip span { font-weight: 400 }
@@ -1188,12 +1186,12 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 .palette input:hover { border-color: var(--line) }
 .palette input:focus-visible { outline: none }
 .palette ul { list-style: none; margin: 0; padding: 8px; max-height: 52vh; overflow: auto }
-.palette li button {
-  width: 100%; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 14px;
-  border: 0; border-radius: 14px; text-align: left; font-weight: 500;
+.palette li {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px;
+  border-radius: 14px; font-weight: 500; cursor: pointer;
 }
-.palette li button[data-on=true] { background: var(--track) }
-.palette li button span { margin-left: auto; color: var(--mute); font-size: 12.5px; font-weight: 400 }
+.palette li[aria-selected=true] { background: var(--track) }
+.palette li span { margin-left: auto; color: var(--mute); font-size: 12.5px; font-weight: 400 }
 
 /* ───────────────────────────── responsive ──────────────────────────── */
 
@@ -1240,7 +1238,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     background: color-mix(in srgb, var(--bg) 93%, transparent); backdrop-filter: blur(20px) saturate(1.3);
   }
   .rail .brand, .rail .spacer { display: none }
-  .rail a { flex: 1; width: auto; max-width: 96px; padding: 6px 0 4px; gap: 3px; font-size: 11px }
+  .rail a { flex: 1; width: auto; max-width: 96px; padding: 6px 0 4px; gap: 3px; font-size: 12.5px }
   .rail a:hover { background: transparent }
   .rail a[aria-current=page]::before { left: 50%; top: -4px; transform: translateX(-50%) }
   .main { padding-bottom: calc(70px + env(safe-area-inset-bottom)) }
@@ -1272,7 +1270,11 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 }
   .sum .hd:first-child, .sum .hd.tk, .sum .tk { display: none }
   .sum .snm { grid-column: 1 / -1; padding-bottom: 0; border-bottom: 0 }
-  .brows { grid-template-columns: minmax(0, 1fr) max-content; gap: 4px 12px }
+  /* Name and figure share a line, the bar goes under them; dense packing puts
+     each figure back beside its own name instead of the next row's. */
+  .brows { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; gap: 4px 12px }
+  .brow > span:first-child { grid-column: 1 }
+  .brow .v { grid-column: 2 }
   .brow .bt { grid-column: 1 / -1; margin-bottom: 10px }
   .splitk { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .hd3 { flex-wrap: wrap }

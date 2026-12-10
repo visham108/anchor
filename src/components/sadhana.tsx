@@ -250,7 +250,7 @@ export function MorningProgramLamps({
             aria-pressed={blooped}
             onClick={() => onBloop(!blooped, blooped ? '' : bloopNote)}
           >
-            {blooped ? 'Blooped' : 'Mark a bloop'}
+            Bloop
           </button>
           <span className="hint">Counted on its own, never in the score.</span>
         </div>

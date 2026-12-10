@@ -19,6 +19,7 @@ import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
+import { usePageTitle } from '../lib/title'
 import type { Activity, CategoryKey, Config, Day } from '../lib/types'
 
 
@@ -40,6 +41,8 @@ export function Today() {
   const date = isDayKey(param) ? param : today
   const isToday = date === today
   const day = dayFor(date)
+  const longDate = formatDay(date, { month: 'long', year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })
+  usePageTitle(isToday ? `Today, ${longDate}` : longDate)
 
   const boxes = useMemo(() => activities.filter((a) => a.enabled), [activities])
   const minutesOf = useMemo(() => minutesReader(activities, day), [activities, day])

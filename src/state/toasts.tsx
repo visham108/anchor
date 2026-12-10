@@ -38,22 +38,25 @@ export function Toasts({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
-      {toast && (
-        <div className="toast" role="status" aria-live="polite">
-          <span>{toast.message}</span>
-          {toast.undo && (
-            <button
-              type="button"
-              onClick={() => {
-                toast.undo?.()
-                setToast(null)
-              }}
-            >
-              Undo
-            </button>
-          )}
-        </div>
-      )}
+      {/* The live region is always there, so screen readers hear what appears in it. */}
+      <div className="toastRegion" role="status" aria-live="polite">
+        {toast && (
+          <div className="toast" key={toast.id}>
+            <span>{toast.message}</span>
+            {toast.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.undo?.()
+                  setToast(null)
+                }}
+              >
+                Undo
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </Ctx.Provider>
   )
 }

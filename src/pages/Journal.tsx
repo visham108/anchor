@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Pin, PinOff, Search, Trash2, X } from 'lucide-react'
+import { Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide-react'
 import { addDays, formatDay, formatDayLong, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
 import {
   extractTags, groupByDay, highlight, longestWritingRun, newEntry, searchEntries,
@@ -11,10 +11,15 @@ import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
 import type { JournalEntry } from '../lib/types'
 import { plural } from '../lib/plural'
+import { usePageTitle } from '../lib/title'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
 const HEAT_WEEKS = 26
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+}
 
 /** Marks the matched words without ever building HTML from user text. */
 function Marked({ text, query }: { text: string; query: string }) {
@@ -29,6 +34,7 @@ function Marked({ text, query }: { text: string; query: string }) {
 }
 
 export function Journal() {
+  usePageTitle('Journal')
   const { id: wanted } = useParams()
   const navigate = useNavigate()
   const { journal, today, addEntry, updateEntry, removeEntry } = useStore()
@@ -76,7 +82,7 @@ export function Journal() {
         <h1>Journal</h1>
         <p className="sub">
           {journal.length === 0
-            ? 'Nothing written yet.'
+            ? 'Nothing written yet. The first line goes in the box below.'
             : `${journal.length} ${journal.length === 1 ? 'entry' : 'entries'}, ${words.toLocaleString('en-IN')} words.`}
           {streak > 0 && ` Writing ${streak} ${streak === 1 ? 'day' : 'days'} running.`}
         </p>
@@ -95,8 +101,9 @@ export function Journal() {
               <div className="heatWrap">
                 <div className="heatDays" aria-hidden="true">
                   <span />
-                  {WEEKDAY_NAMES.map((n, i) => (
-                    <span key={n}>{i % 2 === 1 ? n : ''}</span>
+                  {/* The columns run Monday to Sunday; label Mon, Wed, Fri. */}
+                  {[1, 2, 3, 4, 5, 6, 0].map((d, i) => (
+                    <span key={d}>{i % 2 === 0 ? WEEKDAY_NAMES[d] : ''}</span>
                   ))}
                 </div>
                 <div className="heatCols">
@@ -209,12 +216,8 @@ export function Journal() {
         </div>
       </div>
 
-      {days.length === 0 ? (
-        <p className="empty">
-          {journal.length === 0
-            ? 'The journal is empty. Write the first line above.'
-            : 'Nothing matches that. Try fewer words, or clear the filters.'}
-        </p>
+      {journal.length === 0 ? null : days.length === 0 ? (
+        <p className="empty">Nothing matches that. Try fewer words, or clear the filters.</p>
       ) : (
         <div className="timeline">
           {days.map(({ date, entries }) => (
@@ -232,16 +235,23 @@ export function Journal() {
                     className={e.pinned ? 'jcard pin' : 'jcard'}
                   >
                     <div className="meta">
-                      <time dateTime={e.at}>
-                        {new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-                      </time>
+                      <time dateTime={e.at}>{clock(e.at)}</time>
                       <span>{wordCount(e.body)} words</span>
                       {e.updatedAt !== e.createdAt && <span>edited</span>}
                       <div className="jacts">
                         <button
                           type="button"
                           className="icon"
-                          aria-label={e.pinned ? `Unpin the note from ${formatDay(date)}` : `Pin the note from ${formatDay(date)}`}
+                          aria-label={`Edit the note written at ${clock(e.at)}`}
+                          aria-expanded={editing === e.id}
+                          onClick={() => setEditing(editing === e.id ? null : e.id)}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon"
+                          aria-label={`Pin the note from ${formatDay(date)}`}
                           aria-pressed={e.pinned}
                           onClick={() => updateEntry(e.id, (o) => ({ ...o, pinned: !o.pinned }))}
                         >
@@ -264,14 +274,11 @@ export function Journal() {
                     {editing === e.id ? (
                       <EntryEditor entry={e} onDone={() => setEditing(null)} />
                     ) : (
-                      <button
-                        type="button"
-                        className="jbody asText"
-                        onClick={() => setEditing(e.id)}
-                        aria-label={`Edit the note written at ${new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`}
-                      >
+                      // The note is read as text. A pointer can still open it by clicking
+                      // it; the keyboard and screen readers use the pencil above.
+                      <div className="jbody" onClick={() => !window.getSelection()?.toString() && setEditing(e.id)}>
                         <Marked text={e.body} query={query} />
-                      </button>
+                      </div>
                     )}
 
                     {e.tags.length > 0 && (
@@ -313,6 +320,13 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
   const [draft, setDraft, clearDraft] = useDraft(`edit:${entry.id}`, entry.body)
   const box = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(box, draft, setDraft)
+
+  // Opening a note to rewrite it puts the caret after the last word, where
+  // more is most often added, rather than before the first.
+  useEffect(() => {
+    const el = box.current
+    if (el && document.activeElement === el) el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
 
   function commit() {
     const body = dictation.finish().trim()

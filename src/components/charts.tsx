@@ -36,8 +36,8 @@ type Anchor = 'start' | 'middle' | 'end'
 export function pickLabels(at: number[], labels: string[], anchor: (i: number) => Anchor): Set<number> {
   const n = at.length
   if (!n) return new Set()
-  // 11 px system text runs a little over 6 px a character; a gap follows.
-  const width = (i: number) => (labels[i] ?? '').length * 6.4 + 10
+  // 12 px system text runs about 7 px a character; a gap follows.
+  const width = (i: number) => (labels[i] ?? '').length * 7 + 10
   const span = (i: number): [number, number] => {
     const x = at[i] ?? 0
     const w = width(i)
@@ -124,7 +124,7 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
           {aside}
           {table && (
             <button type="button" className="swap" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}>
-              {showTable ? 'Chart' : 'Table'}
+              Table
             </button>
           )}
         </div>
@@ -242,7 +242,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={left} x2={w - PAD.right} y1={yAt(t)} y2={yAt(t)} stroke="var(--line)" strokeWidth="1" />
-                <text x={left - 8} y={yAt(t) + 4} textAnchor="end" fontSize="11" fill="var(--mute)">
+                <text x={left - 8} y={yAt(t) + 4} textAnchor="end" fontSize="12" fill="var(--mute)">
                   {format(t)}
                 </text>
               </g>
@@ -250,7 +250,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
 
             {xs.map((x, i) =>
               shownX.has(i) ? (
-                <text key={x} x={xAt(i)} y={h - 8} textAnchor={lineAnchor(i)} fontSize="11" fill="var(--mute)">
+                <text key={x} x={xAt(i)} y={h - 8} textAnchor={lineAnchor(i)} fontSize="12" fill="var(--mute)">
                   {axisLabel(x)}
                 </text>
               ) : null,
@@ -331,7 +331,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
                   <circle cx={x} cy={y} r="5.5" fill="var(--panel)" stroke={marked.colour} strokeWidth="2" />
                   <text
                     x={x} y={above ? Math.max(11, y - 10) : Math.min(PAD.top + plotH + 14, y + 19)}
-                    textAnchor={anchor} fontSize="11" fontWeight="600" fill="var(--ink)"
+                    textAnchor={anchor} fontSize="12" fontWeight="600" fill="var(--ink)"
                   >
                     {above ? 'Highest' : 'Lowest'} {format(m.value)}
                   </text>
@@ -445,7 +445,7 @@ export function Columns({ bars, format, height = 240, colour = 'var(--s)', max, 
                 y1={PAD.top + plotH * (1 - t / top)} y2={PAD.top + plotH * (1 - t / top)}
                 stroke="var(--line)" strokeWidth="1"
               />
-              <text x={left - 8} y={PAD.top + plotH * (1 - t / top) + 4} textAnchor="end" fontSize="11" fill="var(--mute)">
+              <text x={left - 8} y={PAD.top + plotH * (1 - t / top) + 4} textAnchor="end" fontSize="12" fill="var(--mute)">
                 {format(t)}
               </text>
             </g>
@@ -465,12 +465,12 @@ export function Columns({ bars, format, height = 240, colour = 'var(--s)', max, 
                   />
                 )}
                 {shownBars.has(i) ? (
-                  <text x={x + thickness / 2 + (barAnchor(i) === 'end' ? thickness / 2 : 0)} y={h - 8} textAnchor={barAnchor(i)} fontSize="11" fill="var(--mute)">
+                  <text x={x + thickness / 2 + (barAnchor(i) === 'end' ? thickness / 2 : 0)} y={h - 8} textAnchor={barAnchor(i)} fontSize="12" fill="var(--mute)">
                     {b.label}
                   </text>
                 ) : null}
                 {b === best && b.value > 0 && (
-                  <text x={x + thickness / 2} y={y - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">
+                  <text x={x + thickness / 2} y={y - 6} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--ink)">
                     {format(b.value)}
                   </text>
                 )}
@@ -594,25 +594,65 @@ export function DayGrid({ rows, dates, colourOf, onPick, today }: {
   today: string
 }) {
   const every = dates.length > 40 ? 7 : dates.length > 16 ? 3 : 1
+  const last = dates.length - 1
+  // One tab stop for the whole grid; the arrows move within it. It starts on
+  // the newest day of the first box.
+  const [at, setAt] = useState<[number, number]>([0, last])
+  const [r, c] = [Math.min(at[0], Math.max(0, rows.length - 1)), Math.min(at[1], Math.max(0, last))]
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+
+  // Open on the newest weeks, not the oldest, whenever the range changes.
+  const newest = dates[last]
+  useEffect(() => {
+    if (scroller) scroller.scrollLeft = scroller.scrollWidth
+  }, [scroller, newest, dates.length])
+
+  useEffect(() => {
+    setAt([0, last])
+  }, [last, newest])
+
+  function move(e: React.KeyboardEvent) {
+    const step: Record<string, [number, number]> = {
+      ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0],
+    }
+    let next: [number, number] | null = null
+    if (step[e.key]) next = [r + step[e.key][0], c + step[e.key][1]]
+    else if (e.key === 'Home') next = [r, 0]
+    else if (e.key === 'End') next = [r, last]
+    if (!next) return
+    e.preventDefault()
+    const to: [number, number] = [
+      Math.max(0, Math.min(rows.length - 1, next[0])),
+      Math.max(0, Math.min(last, next[1])),
+    ]
+    setAt(to)
+    scroller?.querySelector<HTMLElement>(`[data-cell="${to[0]}:${to[1]}"]`)?.focus()
+  }
+
   return (
-    <div className="scroll">
+    <div className="scroll" ref={setScroller}>
       <div
         className="grid"
-        style={{ gridTemplateColumns: `minmax(7.5em, max-content) repeat(${dates.length}, minmax(15px, 1fr))` }}
+        role="group"
+        aria-label="Every box against every day. The arrow keys move between days and boxes."
+        onKeyDown={move}
+        style={{ gridTemplateColumns: `minmax(6em, 9.5em) repeat(${dates.length}, minmax(15px, 1fr))` }}
       >
-        <span />
+        <span className="n" aria-hidden="true" />
         {dates.map((d, i) => (
           <span key={d} className={`h${d === today ? ' today' : ''}`}>
             {i % every === 0 ? d.slice(8).replace(/^0/, '') : ''}
           </span>
         ))}
-        {rows.map((row) => (
+        {rows.map((row, ri) => (
           <Fragment key={row.id}>
             <span className="n">{row.name}</span>
-            {row.cells.map((cell) => (
+            {row.cells.map((cell, ci) => (
               <button
                 key={cell.date}
                 type="button"
+                data-cell={`${ri}:${ci}`}
+                tabIndex={ri === r && ci === c ? 0 : -1}
                 className={[
                   STATE_CLASS[cell.state],
                   cell.beyond > 0 ? 'x' : '',
@@ -620,6 +660,7 @@ export function DayGrid({ rows, dates, colourOf, onPick, today }: {
                 ].filter(Boolean).join(' ')}
                 title={cell.title}
                 aria-label={cell.title}
+                onFocus={() => setAt([ri, ci])}
                 onClick={() => onPick(cell.date)}
               >
                 {cell.progress > 0 && (

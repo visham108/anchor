@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Download, Upload } from 'lucide-react'
 import { Seg } from '../components/ui'
 import { hm } from '../lib/date'
@@ -17,11 +18,15 @@ import { JAPA_ID } from '../lib/day'
 import {
   CATEGORIES, DEFAULT_ACTIVITIES, type Activity, type CategoryKey, type Config,
 } from '../lib/types'
+import { usePageTitle } from '../lib/title'
 import { plural } from '../lib/plural'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 export function SettingsPage() {
+  usePageTitle('Settings')
+  const [params] = useSearchParams()
+  const go = params.get('go')
   const store = useStore()
   const { activities, config, days, journal, backend, setConfig, setActivities, applySnapshot } = store
 
@@ -29,6 +34,14 @@ export function SettingsPage() {
     () => ({ config, activities, days, journal }),
     [config, activities, days, journal],
   )
+
+  // Other pages link straight to importing (#/settings?go=import).
+  useEffect(() => {
+    if (go !== 'import') return
+    const el = document.getElementById(sectionId('Bring your history across'))
+    el?.scrollIntoView({ block: 'start' })
+    el?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+  }, [go])
 
   return (
     <div className="page settings">

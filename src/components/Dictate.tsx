@@ -121,6 +121,8 @@ export function useDictation(
 
   /** Where the person last put the caret; null until they do. */
   const caret = useRef<number | null>(null)
+  /** Whether the person has touched the field since the last write. */
+  const moved = useRef(false)
   /** Where the caret should be shown once a write has rendered. */
   const place = useRef<number | null>(null)
 
@@ -130,9 +132,12 @@ export function useDictation(
     const note = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key === 'Tab') return
       caret.current = el.selectionEnd
+      moved.current = true
       if (event.type === 'input') setProblem(null)
     }
-    const kinds = ['input', 'keyup', 'pointerup', 'select'] as const
+    // A phone moves the caret after pointerup, so click and selectionchange
+    // are heard too; begin() also reads the field once more before listening.
+    const kinds = ['input', 'keyup', 'pointerup', 'click', 'select', 'selectionchange'] as const
     for (const kind of kinds) el.addEventListener(kind, note)
     return () => {
       for (const kind of kinds) el.removeEventListener(kind, note)
@@ -164,6 +169,7 @@ export function useDictation(
       if (next === now) return false
       latest.current = { text: next, setText: set }
       caret.current = after
+      moved.current = false
       place.current = after
       set(next)
       return true
@@ -199,6 +205,10 @@ export function useDictation(
       if (!Recognition) return
       if (active && active !== me) active.end()
       if (rec) finish()
+      // The field keeps its selection after the button takes focus, so read
+      // where it is now if the person has touched it since the last write.
+      const el = field.current
+      if (el && moved.current) caret.current = el.selectionEnd
 
       const r = new Recognition()
       const s: Session = {

@@ -167,12 +167,12 @@ export function Gauge({ value, tier }: { value: number | null; tier: string | nu
         {[50, 70, 90].map((t) => {
           const [x, y] = at(cx, cy, r1 + 13, angleOf(t))
           return (
-            <text key={t} x={x} y={y + 4} textAnchor="middle" fontSize="11" fill="var(--mute)">{t}</text>
+            <text key={t} x={x} y={y + 4} textAnchor="middle" fontSize="12" fill="var(--mute)">{t}</text>
           )
         })}
         {/* The ends are labelled under the arc, where they cannot run off the edge. */}
         {[0, 100].map((t) => (
-          <text key={t} x={t === 0 ? cx - (r0 + r1) / 2 : cx + (r0 + r1) / 2} y={cy + 17} textAnchor="middle" fontSize="11" fill="var(--mute)">{t}</text>
+          <text key={t} x={t === 0 ? cx - (r0 + r1) / 2 : cx + (r0 + r1) / 2} y={cy + 17} textAnchor="middle" fontSize="12" fill="var(--mute)">{t}</text>
         ))}
         {value != null && (() => {
           // A pointer across the band, not a needle from the centre: the
@@ -317,7 +317,7 @@ export function StackedColumns({ columns, stacks, format, height = 280, minutes,
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={left} x2={w - SPAD.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
-                <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--mute)">{format(t)}</text>
+                <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--mute)">{format(t)}</text>
               </g>
             ))}
             {hover != null && (
@@ -351,7 +351,7 @@ export function StackedColumns({ columns, stacks, format, height = 280, minutes,
                       x={x + thick / 2}
                       y={h - 8}
                       textAnchor={colAnchor(i)}
-                      fontSize="11"
+                      fontSize="12"
                       fill="var(--mute)"
                     >
                       {c.label}
@@ -467,7 +467,7 @@ export function NightBars({ nights, height = 300, clock }: {
           {ticks.map((t) => (
             <g key={t}>
               <line x1={left} x2={w - SPAD.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
-              <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--mute)">{clock(t)}</text>
+              <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--mute)">{clock(t)}</text>
             </g>
           ))}
           {hover != null && <rect x={left + slot * hover} y={SPAD.top} width={slot} height={plotH} fill="var(--track)" />}
@@ -480,7 +480,7 @@ export function NightBars({ nights, height = 300, clock }: {
                   <rect x={x} y={y(n.bed)} width={thick} height={Math.max(1, y(n.wake) - y(n.bed))} rx={Math.min(4, thick / 2)} fill="var(--k-sleep)" />
                 )}
                 {label && (
-                  <text x={x + thick / 2} y={h - 8} textAnchor={nights.length > 8 && i === nights.length - 1 ? 'end' : 'middle'} fontSize="11" fill="var(--mute)">
+                  <text x={x + thick / 2} y={h - 8} textAnchor={nights.length > 8 && i === nights.length - 1 ? 'end' : 'middle'} fontSize="12" fill="var(--mute)">
                     {n.label}
                   </text>
                 )}

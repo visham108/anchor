@@ -61,7 +61,8 @@ test('every chart offers the numbers behind it', async ({ page }) => {
   await expect(figure.getByRole('cell', { name: '45m' })).toBeVisible()
 
   // And back, so the toggle is a view and not a one-way door.
-  await figure.getByRole('button', { name: 'Chart' }).click()
+  await expect(figure.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
+  await figure.getByRole('button', { name: 'Table' }).click()
   await expect(figure.getByRole('table')).toHaveCount(0)
 })
 
