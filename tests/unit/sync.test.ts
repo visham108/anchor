@@ -100,7 +100,7 @@ class FakeServer {
         // journal_skip_deleted(): a note deleted after this save stays deleted.
         if (table === 'journal_entries') {
           const t = this.tombstones.find((x) => x.user_id === row.user_id && x.id === row.id)
-          if (t && t.deleted_at >= String(row.client_at ?? '')) continue
+          if (t && row.client_at && t.deleted_at >= String(row.client_at)) continue
         }
         rows.push({ ...row })
       }
