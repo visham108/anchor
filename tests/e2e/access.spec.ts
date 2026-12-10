@@ -108,44 +108,35 @@ test('an empty Insights page links to Today and to importing', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Bring your history across' })).toBeFocused()
 })
 
-test('the day grid is one tab stop, moves by arrow, and opens on the newest days', async ({ page }) => {
+test('the calendar is one tab stop, moves by arrow, and opens on the newest days', async ({ page }) => {
   await page.goto('/#/day/2026-11-12')
   await page.getByLabel('Hearing minutes').fill('30')
   await expect(page.getByRole('listitem').filter({ hasText: 'Hearing' })).toContainText(/Minimum met|left/)
   await page.goto('/#/insights')
-  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: /90/ }).click()
+  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Routine', exact: true }).click()
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'This year' }).click()
 
-  const grid = page.getByRole('group', { name: /^Every box against every day/ })
-  await expect(grid).toBeVisible()
-  const cells = grid.getByRole('button')
-  const count = await cells.count()
-  expect(count).toBeGreaterThan(100)
-  // Only one cell is in the tab order.
-  await expect(grid.locator('button[tabindex="0"]')).toHaveCount(1)
+  const cal = page.getByRole('group', { name: /^Time given, a square a day/ })
+  await expect(cal).toBeVisible()
+  expect(await cal.getByRole('button').count()).toBeGreaterThan(300)
+  // Only one square is in the tab order, and it is the newest day.
+  await expect(cal.locator('button[tabindex="0"]')).toHaveCount(1)
+  const last = await cal.getByRole('button').count() - 1
+  await expect(cal.locator(`button[data-i="${last}"]`)).toHaveAttribute('tabindex', '0')
 
-  // Scrolled to the newest end.
-  const scroll = page.locator('.scroll', { has: grid })
+  // Scrolled to the newest end, where it does not all fit.
+  const scroll = page.locator('.calScroll', { has: cal })
   const at = await scroll.evaluate((el) => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }))
   expect(at.left).toBeGreaterThanOrEqual(at.max - 1)
 
-  await grid.locator('button[tabindex="0"]').focus()
-  const first = await page.evaluate(() => document.activeElement?.getAttribute('data-cell'))
+  // Left is a week back, up is a day back.
+  await cal.locator('button[tabindex="0"]').focus()
   await page.keyboard.press('ArrowLeft')
-  const left = await page.evaluate(() => document.activeElement?.getAttribute('data-cell'))
-  expect(left).not.toBe(first)
-  expect(left?.split(':')[0]).toBe(first?.split(':')[0])
-  await page.keyboard.press('ArrowDown')
-  const down = await page.evaluate(() => document.activeElement?.getAttribute('data-cell'))
-  expect(Number(down?.split(':')[0])).toBe(Number(left?.split(':')[0]) + 1)
-  await expect(grid.locator('button[tabindex="0"]')).toHaveCount(1)
-  await expect(grid.locator(`button[data-cell="${down}"]`)).toHaveAttribute('tabindex', '0')
+  await expect(page.locator(':focus')).toHaveAttribute('data-i', String(last - 7))
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator(':focus')).toHaveAttribute('data-i', String(last - 8))
+  await expect(cal.locator('button[tabindex="0"]')).toHaveCount(1)
 
-  // Scrolled to the newest days, the names are still beside their rows.
-  const edge = await scroll.evaluate((el) => el.getBoundingClientRect().left)
-  const nameLeft = await grid.locator('.n').nth(1).evaluate((el) => el.getBoundingClientRect().left)
-  expect(Math.abs(nameLeft - edge)).toBeLessThan(2)
-
-  // Long names wrap rather than being cut to the same few letters.
-  const clipped = await grid.locator('.n').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length)
-  expect(clipped).toBe(0)
+  // Every square says its day and its time.
+  await expect(cal.getByRole('button', { name: /12 Nov 2026: 30m$/ })).toHaveCount(1)
 })

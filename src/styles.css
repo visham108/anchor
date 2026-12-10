@@ -890,42 +890,69 @@ input.eIn:hover { background: var(--track) }
 .table tbody tr:hover > * { background: var(--track) }
 .table th:first-child, .table td:first-child { text-align: left }
 
-.sum { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 2fr) auto auto auto; gap: 0; align-items: stretch; font-size: 14px }
-/* Padding, not a column gap, holds the columns apart: a gap would break every row's rule. */
-.sum .hd.tk, .sum .hd.r, .sum .sr > .tk, .sum .sr > .r { padding-left: 22px }
-.sum .sr > * { display: flex; align-items: center }
-.sum .sr > .r { justify-content: flex-end }
-.sum .hd { color: var(--mute); font-size: 12.5px; font-weight: 600; padding-bottom: 10px; border-bottom: 1px solid var(--line2) }
-.sum .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums }
-.sum .sr { display: contents }
-.sum .sr > * { padding: 9px 0; border-bottom: 1px solid var(--line) }
-.sum .snm { font-weight: 500 }
-.sum .all > * { border-bottom: 0; font-weight: 700; padding-top: 12px }
-.sum .div { grid-column: 1 / -1; height: 0 }
-.ticks { display: flex; gap: 2px; align-items: center }
-.ticks i { flex: 1; height: 14px; border-radius: 3px; background: var(--track) }
+.changes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 36px; margin-top: 26px }
+.changes h4 { margin: 0 0 8px; font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--mute) }
+.changes ul { list-style: none; margin: 0; padding: 0; display: grid }
+.changes li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px }
+.changes li:last-child { border-bottom: 0 }
+.changes .nm { flex: 1; min-width: 0 }
+.changes b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right }
 
-.scroll { overflow-x: auto }
-.grid { display: grid; gap: 4px; padding: 8px 2px; font-size: 12.5px; width: max-content; min-width: 100%; box-sizing: border-box }
-/* As wide as its days, so the sticky names can travel the whole scroll. */
-.grid .h { align-self: end; text-align: center; color: var(--mute); font-weight: 600; white-space: nowrap }
-.grid .h.today { color: var(--gold) }
-.grid .n {
-  position: sticky; left: 0; z-index: 2; align-self: stretch; display: flex; align-items: center; padding-right: 12px;
-  background: var(--panel); line-height: 1.25; overflow-wrap: anywhere;
+.pick select { min-height: 34px; font-size: 13px; max-width: 12em }
+
+.vs { width: 100%; border-collapse: collapse; font-size: 14px }
+.vs th, .vs td { padding: 9px 0; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums }
+.vs thead th { color: var(--mute); font-size: 12.5px; font-weight: 600; border-bottom-color: var(--line2) }
+.vs tbody th { text-align: left; font-weight: 500 }
+.vs tbody th .dot { margin-right: 8px }
+.vs td { padding-left: 16px; white-space: nowrap }
+.vs td:nth-child(2) { font-weight: 600 }
+.vs tbody tr:last-child > * { border-bottom: 0 }
+
+.moves { display: grid; gap: 22px; max-width: 900px }
+/* The question beside its two bars; on a phone, above them. */
+.mv { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 8px 24px; align-items: center }
+.mv h4 { margin: 0; font-family: var(--sans); font-size: 14px; font-weight: 600 }
+.later { margin-top: 18px }
+
+.habits { display: grid }
+.hb {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); gap: 12px;
+  align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px;
 }
-.c { position: relative; overflow: hidden; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: var(--track) }
-.c:hover:not([disabled]) { border: 0; box-shadow: inset 0 0 0 1.5px var(--gold) }
-.c i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 0 0 7px 7px }
-.c.m i { border-radius: 7px }
-.c.o { background: transparent; box-shadow: inset 0 0 0 1px var(--line2); background-image: repeating-linear-gradient(135deg, var(--track) 0 2px, transparent 2px 6px) }
-.c.u { background: transparent; box-shadow: inset 0 0 0 1px var(--line) }
-.c.x::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 1.5px var(--panel) }
-.c.ip i { opacity: .45 }
-.c.td::before { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--gold) }
-.key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; color: var(--mute); font-size: 12.5px }
-.key > span { display: inline-flex; align-items: center }
-.key .c { display: inline-block; width: 16px; height: 16px; margin-right: 7px }
+.hb:last-child { border-bottom: 0 }
+.hb > span { display: grid; gap: 1px; min-width: 0 }
+.hb .nm { display: flex; align-items: center; gap: 10px; font-weight: 500 }
+.hb .nm > span:last-child { display: grid; min-width: 0 }
+.hb b { font-weight: 600; font-variant-numeric: tabular-nums }
+.hb small { color: var(--mute); font-size: 12px; font-weight: 400 }
+.hb.late .last b { color: var(--gold) }
+
+.cal { --cell: 15px; display: grid; gap: 14px }
+.cal[data-size="l"] { --cell: 22px }
+.cal[data-size="m"] { --cell: 18px }
+.calScroll { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; padding: 2px 2px 6px }
+.calDays { display: grid; grid-template-rows: repeat(8, var(--cell)); gap: 3px; font-size: 12px; color: var(--mute); text-align: right; flex: none }
+.calDays span { line-height: var(--cell) }
+.calCols { display: grid; gap: 3px }
+.calMonths { display: grid; gap: 3px; font-size: 12px; color: var(--mute); line-height: var(--cell); white-space: nowrap }
+.calGrid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); grid-auto-columns: var(--cell); gap: 3px }
+.calGrid .pad { width: var(--cell); height: var(--cell) }
+.calGrid button, .calKey i {
+  width: var(--cell); height: var(--cell); min-height: 0; padding: 0; border: 0; border-radius: 4px;
+  background: var(--track);
+}
+.calGrid button:hover { border: 0; box-shadow: inset 0 0 0 1.5px var(--gold) }
+.cal [data-l="1"] { background: color-mix(in srgb, var(--c) 30%, var(--track)) }
+.cal [data-l="2"] { background: color-mix(in srgb, var(--c) 55%, var(--track)) }
+.cal [data-l="3"] { background: color-mix(in srgb, var(--c) 78%, var(--track)) }
+.cal [data-l="4"] { background: var(--c) }
+.calGrid button.none, .calKey i.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line2) }
+.calGrid button.rest { background-image: repeating-linear-gradient(135deg, var(--line2) 0 1.5px, transparent 1.5px 5px) }
+.calGrid button.td { box-shadow: inset 0 0 0 1.5px var(--gold) }
+.calKey { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mute); font-size: 12.5px }
+.calKey i { display: inline-block; flex: none }
+.calKey .cuts { margin-left: 14px; display: inline-flex; align-items: center; gap: 6px }
 
 .split { display: flex; gap: 3px; height: 30px; margin: 4px 0 18px; border-radius: 10px; overflow: hidden }
 .split .sg { display: block; height: 100%; min-width: 6px; min-height: 0; padding: 0; border: 0; border-radius: 0; transition: opacity .2s ease, filter .2s ease }
@@ -1268,9 +1295,13 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   input.eIn { font-size: 34px }
   .entry.japa input.eIn { font-size: 26px }
 
-  .sum { grid-template-columns: repeat(3, minmax(0, 1fr)) }
-  .sum .hd:first-child, .sum .hd.tk, .sum .tk { display: none }
-  .sum .snm { grid-column: 1 / -1; padding-bottom: 0; border-bottom: 0 }
+  .changes { grid-template-columns: minmax(0, 1fr) }
+  .mv { grid-template-columns: minmax(0, 1fr) }
+  .cal[data-size] { --cell: 17px }
+  /* Name across the top, then the four figures in a row beneath it. */
+  .hb { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px }
+  .hb .nm { grid-column: 1 / -1 }
+  .vs td { padding-left: 10px }
   /* Name and figure share a line, the bar goes under them; dense packing puts
      each figure back beside its own name instead of the next row's. */
   .brows { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; gap: 4px 12px }

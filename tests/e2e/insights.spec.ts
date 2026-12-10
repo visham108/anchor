@@ -39,14 +39,33 @@ test('a note alone is enough of a record to read', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '#start is what you write about most' })).toBeVisible()
 })
 
-test('logged minutes reach the Routine lens, and its summary agrees with the day', async ({ page }) => {
+test('logged minutes reach the Routine lens, and it speaks in days and hours', async ({ page }) => {
   await logMinutes(page, 'Professional study', 120)
 
   await openInsights(page, 'Routine')
-  await expect(page.getByRole('heading', { name: /2h 00m given across 1 of \d+ days/ })).toBeVisible()
-  // The box's own row carries the same total.
-  const row = page.locator('.sr', { hasText: 'Professional study' }).first()
-  await expect(row).toContainText('2h 00m')
+  await expect(page.getByText(/2h 00m given across 1 of \d+ days/)).toBeVisible()
+  const typical = page.locator('.tile', { hasText: 'A typical day' })
+  await expect(typical).toContainText('2h 00m')
+  // The habit, and how long ago it was kept: 12 November to 10 December.
+  await expect(page.getByRole('heading', { name: 'Professional study has not been touched in 28 days' })).toBeVisible()
+  // Nothing on this lens counts minimums met.
+  await expect(page.getByText(/minimums met/i)).toHaveCount(0)
+})
+
+test('the Routine lens sets a period against the one before, box by box', async ({ page }) => {
+  // 4 December is in the last 7 days; 28 November in the 7 before them.
+  await page.goto('/#/day/2026-11-28')
+  await page.getByLabel('Reading minutes').fill('60')
+  await page.goto('/#/day/2026-12-04')
+  await page.getByLabel('Reading minutes').fill('30')
+  await page.getByLabel('Professional study minutes').fill('90')
+  await page.waitForTimeout(600)
+
+  await openInsights(page, 'Routine')
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: '7 days' }).click()
+  await expect(page.getByRole('heading', { name: '2h 00m a day, 1h 00m more than the 7 days before' })).toBeVisible()
+  await expect(page.locator('.changes li', { hasText: 'Professional study' })).toContainText('new, 1h 30m a day')
+  await expect(page.locator('.changes li', { hasText: 'Reading' })).toContainText('−30m a day')
 })
 
 test('every chart offers the numbers behind it', async ({ page }) => {
@@ -77,11 +96,13 @@ test('no axis prints the same label twice', async ({ page }) => {
   expect(new Set(labels).size).toBe(labels.length)
 })
 
-test('a grid cell opens the day it stands for', async ({ page }) => {
+test('a calendar square opens the day it stands for, for every box or one', async ({ page }) => {
   await logMinutes(page, 'Reading', 30)
   await openInsights(page, 'Routine')
 
-  await page.getByRole('button', { name: /^Reading, 12 Nov 2026/ }).click()
+  await page.getByRole('combobox', { name: 'Show' }).selectOption({ label: 'Reading' })
+  await expect(page.getByRole('heading', { name: 'Reading, day by day' })).toBeVisible()
+  await page.getByRole('button', { name: /12 Nov 2026: 30m to Reading$/ }).click()
   await expect(page).toHaveURL(new RegExp(`#/day/${DAY}$`))
   await expect(page.getByLabel('Reading minutes')).toHaveValue('30')
 })
@@ -129,7 +150,7 @@ test('a custom range asks for two dates and uses them', async ({ page }) => {
   await page.getByLabel('Range start').fill('2026-11-10')
   await page.getByLabel('Range end').fill('2026-11-16')
   await expect(page.getByText('What the record shows over 10–16 November 2026.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: /45m given across 1 of 7 days/ })).toBeVisible()
+  await expect(page.getByText(/45m given across 1 of 7 days/)).toBeVisible()
 })
 
 test('setting the end date leaves the start where you left it', async ({ page }) => {
@@ -238,5 +259,5 @@ test('All time starts where the record starts', async ({ page }) => {
   await openInsights(page, 'Routine')
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'All time' }).click()
   await expect(page.getByText('What the record shows over all time.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: /45m given across 1 of \d+ days/ })).toBeVisible()
+  await expect(page.getByText(/45m given across 1 of \d+ days/)).toBeVisible()
 })

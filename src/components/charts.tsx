@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { formatDay } from '../lib/date'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
 import { extremes } from '../lib/insights/trend'
@@ -563,113 +563,111 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
   )
 }
 
-export interface GridRow {
-  id: string
-  name: string
-  cells: Array<{
-    date: string
-    state: 'met' | 'partial' | 'empty' | 'resting' | 'untracked'
-    progress: number
-    beyond: number
-    isToday: boolean
-    title: string
-  }>
+export interface CalDay {
+  date: string
+  /** Minutes; null when nothing at all was recorded that day. */
+  value: number | null
+  /** Not asked for that day, and nothing given. */
+  resting?: boolean
+  isToday: boolean
+  title: string
 }
 
-const STATE_CLASS: Record<GridRow['cells'][number]['state'], string> = {
-  met: 'c m',
-  partial: 'c',
-  empty: 'c',
-  resting: 'c o',
-  untracked: 'c u',
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WEEK_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', '']
+
+/** The value at a quantile of a sorted list. */
+function at(sorted: number[], q: number): number {
+  return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
 }
 
-/** Every box against every day. A cell is a link into that date. */
-export function DayGrid({ rows, dates, colourOf, onPick, today }: {
-  rows: GridRow[]
-  dates: string[]
-  colourOf: (id: string) => string
+/**
+ * One square a day, weeks as columns, Monday at the top: a week or a year
+ * reads the same way, and nothing has to be counted to be seen. Shade is
+ * time given, in four steps cut at the range's own quarters, so a light
+ * record and a heavy one both use the whole scale. A square opens its day.
+ */
+export function Calendar({ days, colour, onPick, label, format }: {
+  days: CalDay[]
+  colour: string
   onPick: (date: string) => void
-  /** Marks this date's column, if it is in range; a past range has none. */
-  today: string
+  label: string
+  format: (v: number) => string
 }) {
-  const every = dates.length > 40 ? 7 : dates.length > 16 ? 3 : 1
-  const last = dates.length - 1
-  // One tab stop for the whole grid; the arrows move within it. It starts on
-  // the newest day of the first box.
-  const [at, setAt] = useState<[number, number]>([0, last])
-  const [r, c] = [Math.min(at[0], Math.max(0, rows.length - 1)), Math.min(at[1], Math.max(0, last))]
+  const lead = days.length ? (new Date(`${days[0]!.date}T12:00:00`).getDay() + 6) % 7 : 0
+  const weeks = Math.ceil((lead + days.length) / 7)
+  const given = days.map((d) => d.value ?? 0).filter((v) => v > 0).sort((a, b) => a - b)
+  const cuts = given.length ? [at(given, 0.25), at(given, 0.5), at(given, 0.75)] : []
+  const level = (v: number | null) => (v == null || v <= 0 ? 0 : 1 + cuts.filter((c) => v > c).length)
+
+  const last = days.length - 1
+  const [focus, setFocus] = useState(last)
+  const f = Math.min(focus, Math.max(0, last))
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-
-  // Open on the newest weeks, not the oldest, whenever the range changes.
-  const newest = dates[last]
+  const newest = days[last]?.date
   useEffect(() => {
+    setFocus(last)
     if (scroller) scroller.scrollLeft = scroller.scrollWidth
-  }, [scroller, newest, dates.length])
-
-  useEffect(() => {
-    setAt([0, last])
-  }, [last, newest])
+  }, [scroller, newest, last])
 
   function move(e: React.KeyboardEvent) {
-    const step: Record<string, [number, number]> = {
-      ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0],
-    }
-    let next: [number, number] | null = null
-    if (step[e.key]) next = [r + step[e.key][0], c + step[e.key][1]]
-    else if (e.key === 'Home') next = [r, 0]
-    else if (e.key === 'End') next = [r, last]
-    if (!next) return
+    const step: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }
+    let next: number | null = null
+    if (e.key in step) next = f + step[e.key]!
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = last
+    if (next == null) return
     e.preventDefault()
-    const to: [number, number] = [
-      Math.max(0, Math.min(rows.length - 1, next[0])),
-      Math.max(0, Math.min(last, next[1])),
-    ]
-    setAt(to)
-    scroller?.querySelector<HTMLElement>(`[data-cell="${to[0]}:${to[1]}"]`)?.focus()
+    const to = Math.max(0, Math.min(last, next))
+    setFocus(to)
+    scroller?.querySelector<HTMLElement>(`[data-i="${to}"]`)?.focus()
   }
 
+  const months = Array.from({ length: weeks }, (_, w) => {
+    const i = Math.max(0, w * 7 - lead)
+    const d = days[i]?.date
+    const prev = w > 0 ? days[Math.max(0, (w - 1) * 7 - lead)]?.date : undefined
+    return d && (!prev || prev.slice(5, 7) !== d.slice(5, 7)) ? MONTH_SHORT[Number(d.slice(5, 7)) - 1] : ''
+  })
+
   return (
-    <div className="scroll" ref={setScroller}>
-      <div
-        className="grid"
-        role="group"
-        aria-label="Every box against every day. The arrow keys move between days and boxes."
-        onKeyDown={move}
-        style={{ gridTemplateColumns: `minmax(6em, 9.5em) repeat(${dates.length}, minmax(15px, 1fr))` }}
-      >
-        <span className="n" aria-hidden="true" />
-        {dates.map((d, i) => (
-          <span key={d} className={`h${d === today ? ' today' : ''}`}>
-            {i % every === 0 ? d.slice(8).replace(/^0/, '') : ''}
-          </span>
-        ))}
-        {rows.map((row, ri) => (
-          <Fragment key={row.id}>
-            <span className="n">{row.name}</span>
-            {row.cells.map((cell, ci) => (
+    // Fewer weeks get larger squares, so a month is not a postage stamp.
+    <div className="cal" data-size={weeks <= 14 ? 'l' : weeks <= 27 ? 'm' : undefined}>
+      <div className="calScroll" ref={setScroller}>
+        <div className="calDays" aria-hidden="true">
+          <span />
+          {WEEK_LABELS.map((w, i) => <span key={i}>{w}</span>)}
+        </div>
+        <div className="calCols">
+          <div className="calMonths" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${weeks}, var(--cell))` }}>
+            {months.map((m, i) => <span key={i}>{m}</span>)}
+          </div>
+          <div className="calGrid" role="group" aria-label={`${label}. The arrow keys move between days.`} onKeyDown={move}>
+            {Array.from({ length: lead }, (_, i) => <span key={`p${i}`} className="pad" />)}
+            {days.map((d, i) => (
               <button
-                key={cell.date}
+                key={d.date}
                 type="button"
-                data-cell={`${ri}:${ci}`}
-                tabIndex={ri === r && ci === c ? 0 : -1}
-                className={[
-                  STATE_CLASS[cell.state],
-                  cell.beyond > 0 ? 'x' : '',
-                  cell.isToday ? 'td ip' : '',
-                ].filter(Boolean).join(' ')}
-                title={cell.title}
-                aria-label={cell.title}
-                onFocus={() => setAt([ri, ci])}
-                onClick={() => onPick(cell.date)}
-              >
-                {cell.progress > 0 && (
-                  <i style={{ height: `${Math.round(cell.progress * 100)}%`, background: colourOf(row.id) }} />
-                )}
-              </button>
+                data-i={i}
+                data-l={level(d.value)}
+                tabIndex={i === f ? 0 : -1}
+                className={[d.value == null ? 'none' : '', d.resting ? 'rest' : '', d.isToday ? 'td' : ''].filter(Boolean).join(' ') || undefined}
+                style={{ '--c': colour } as React.CSSProperties}
+                title={d.title}
+                aria-label={d.title}
+                onFocus={() => setFocus(i)}
+                onClick={() => onPick(d.date)}
+              />
             ))}
-          </Fragment>
-        ))}
+          </div>
+        </div>
+      </div>
+      <div className="calKey" aria-hidden="true">
+        <span>Less</span>
+        {[0, 1, 2, 3, 4].map((l) => <i key={l} data-l={l} style={{ '--c': colour } as React.CSSProperties} />)}
+        <span>More</span>
+        {cuts.length > 0 && <span className="cuts">Steps at {cuts.map(format).join(', ')}</span>}
+        <span className="cuts"><i className="none" /> nothing recorded</span>
       </div>
     </div>
   )

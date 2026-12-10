@@ -3,7 +3,6 @@ import { weekday, WEEKDAY_NAMES } from '../date'
 import { isTracked, met, mins, prog, target } from '../day'
 import type { Range } from './range'
 import { rangeDays, settledDays } from './range'
-import { bucketize, type Grain } from './trend'
 
 /** What one cell of the day grid is saying. */
 export type CellState = 'met' | 'partial' | 'empty' | 'resting' | 'untracked'
@@ -194,16 +193,12 @@ export interface RoutineDay {
   /** Minutes by category. */
   byCategory: Record<CategoryKey, number>
   minutes: number
-  /** Minimums asked for that day, and how many were met. */
-  asked: number
-  met: number
 }
 
-/** Each day's time by category, and how many of its minimums it met. */
+/** Each day's time by category. */
 export function routineDays(
   activities: Activity[],
   dayFor: DayLookup,
-  config: Config,
   range: Range,
   today: string,
 ): RoutineDay[] {
@@ -211,56 +206,13 @@ export function routineDays(
   return rangeDays(range).map((date) => {
     const day = dayFor(date)
     const byCategory: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
-    let asked = 0
-    let metCount = 0
-    for (const a of live) {
-      byCategory[a.category] += mins(a, day)
-      if (target(a, day, config) > 0) {
-        asked++
-        if (met(a, day, config)) metCount++
-      }
-    }
+    for (const a of live) byCategory[a.category] += mins(a, day)
     return {
       date,
       isToday: date === today,
       tracked: isTracked(day),
       byCategory,
       minutes: CATEGORY_KEYS.reduce((s, k) => s + byCategory[k], 0),
-      asked,
-      met: metCount,
-    }
-  })
-}
-
-export interface RoutineBucket {
-  key: string
-  /** Recorded days in the bucket, today excluded. */
-  days: number
-  /** Average minutes a recorded day, by category. */
-  byCategory: Record<CategoryKey, number>
-  minutes: number
-  /** Share of the minimums asked for that were met, 0–100; null with nothing recorded. */
-  metShare: number | null
-}
-
-/**
- * Days rolled up by grain. Averages are over the recorded days only: a day
- * with nothing in it says nothing about how a day is usually spent, and today
- * is still being lived.
- */
-export function routineBuckets(days: RoutineDay[], grain: Grain): RoutineBucket[] {
-  return bucketize(days, grain).map(({ key, rows }) => {
-    const rec = rows.filter((d) => d.tracked && !d.isToday)
-    const n = rec.length
-    const byCategory: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
-    for (const k of CATEGORY_KEYS) byCategory[k] = n ? rec.reduce((s, d) => s + d.byCategory[k], 0) / n : 0
-    const asked = rec.reduce((s, d) => s + d.asked, 0)
-    return {
-      key,
-      days: n,
-      byCategory,
-      minutes: CATEGORY_KEYS.reduce((s, k) => s + byCategory[k], 0),
-      metShare: asked ? (rec.reduce((s, d) => s + d.met, 0) / asked) * 100 : null,
     }
   })
 }

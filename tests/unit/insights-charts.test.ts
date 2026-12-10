@@ -5,7 +5,7 @@ import { resolveRange } from '../../src/lib/insights/range'
 import {
   bloopRuns, contributions, COMPONENTS, periodFigures, sadhanaBuckets, sadhanaSeries, scoreByWeekday,
 } from '../../src/lib/insights/sadhana'
-import { routineBuckets, routineDays, weekdayByCategory } from '../../src/lib/insights/boxes'
+import { routineDays, weekdayByCategory } from '../../src/lib/insights/boxes'
 import { bucketize, bucketKey, defaultGrain, extremes } from '../../src/lib/insights/trend'
 import { routineMinutes, sadhanaMinutes, immersionInputs, sadhanaShare } from '../../src/lib/sadhana/immersion'
 
@@ -135,20 +135,12 @@ describe('the routine lens figures', () => {
     '2026-12-08': { log: { japa: 7200, work: 10800, gym: 2700, teach: 1800 } },
     '2026-12-09': { log: { read: 1800, proj: 3600 } },
   })
-  const days = routineDays(live, dayFor, DEFAULT_CONFIG, resolveRange('7', TODAY), TODAY)
+  const days = routineDays(live, dayFor, resolveRange('7', TODAY), TODAY)
 
   it('splits each day by category', () => {
     const d = days.find((x) => x.date === '2026-12-08')!
     expect(d.byCategory).toEqual({ s: 120, m: 180, f: 30, b: 45, p: 0 })
     expect(d.minutes).toBe(375)
-    expect(d.met).toBeGreaterThan(0)
-    expect(d.asked).toBeGreaterThanOrEqual(d.met)
-  })
-
-  it('averages over the recorded days only', () => {
-    const [all] = routineBuckets(days, 'year')
-    expect(all.days).toBe(2)
-    expect(all.minutes).toBeCloseTo((375 + 90) / 2)
   })
 
   it('reads the week Monday first, by category', () => {
