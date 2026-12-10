@@ -2,8 +2,9 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { Outbox, type Pending } from '../../src/lib/backends/outbox'
+import { Outbox, Permanent, type Pending } from '../../src/lib/backends/outbox'
 import { SupabaseBackend } from '../../src/lib/backends/supabaseBackend'
+import { LocalBackend } from '../../src/lib/backends/localBackend'
 import { openDb } from '../../src/lib/backends/idb'
 import { blankDay } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG } from '../../src/lib/types'
@@ -22,33 +23,130 @@ const KEYS: Record<string, string[]> = {
   days: ['user_id', 'date'],
   journal_entries: ['user_id', 'id'],
 }
+/** The tables whose rows carry an edit time, and keep the newer one. */
+const STAMPED = new Set(['settings', 'days', 'journal_entries'])
 
 type Row = Record<string, unknown>
+type Err = { message: string; code: string }
+type Result = { data: Row[] | Row | null; error: Err | null; status: number; count?: number }
+
+const ok = (data: Row[] | Row | null = null, count?: number): Result => ({ data, error: null, status: 200, count })
+const fail = (status: number, code: string, message: string): Result => ({ data: null, error: { message, code }, status })
 
 /**
- * Just enough Postgres: upsert by primary key, delete by equality, read back.
- * `offline` makes every call fail the way a dead connection does.
+ * Just enough Postgres: upsert by primary key, delete by equality, read back,
+ * and the rules the migrations add — the check constraints, the newer edit
+ * winning, deleted notes staying deleted, and a replace that happens whole or
+ * not at all. `offline` makes every call fail the way a dead connection does;
+ * `down` fails only writes, as a struggling server does.
  */
 class FakeServer {
   tables: Record<string, Row[]> = { settings: [], activities: [], days: [], journal_entries: [] }
+  tombstones: Array<{ user_id: string; id: string; deleted_at: string }> = []
   offline = false
+  down = false
+  /** Rows a policy refuses, as row-level security would (42501). */
+  refuse: (table: string, row: Row) => boolean = () => false
   /** Every write that reached the server, in the order it arrived. */
   log: string[] = []
 
-  from(table: string) {
-    return new FakeQuery(this, table)
+  asClient(uid: string): SupabaseClient {
+    return {
+      from: (table: string) => new FakeQuery(this, table),
+      rpc: (name: string, args: { snap: Snap }) => Promise.resolve(this.rpc(uid, name, args)),
+    } as unknown as SupabaseClient
   }
 
-  asClient(): SupabaseClient {
-    return this as unknown as SupabaseClient
+  /** The `check` constraints in supabase/migrations that a client can trip. */
+  violates(table: string, row: Row): string | null {
+    if (table === 'days') {
+      const log = (row.log ?? {}) as Record<string, unknown>
+      for (const v of Object.values(log)) {
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 54_000) return 'days_log_check'
+      }
+      const r = row.japa_rounds
+      if (r != null && (typeof r !== 'number' || !Number.isInteger(r) || r < 0 || r > 200)) return 'days_japa_rounds_check'
+    }
+    if (table === 'journal_entries') {
+      const m = row.mood
+      if (m != null && (typeof m !== 'number' || m < 1 || m > 5)) return 'journal_entries_mood_check'
+      if (Array.isArray(row.tags) && row.tags.length > 50) return 'journal_entries_tags_check'
+    }
+    return null
+  }
+
+  /** Checks a whole statement first: Postgres changes no row if one fails. */
+  admit(table: string, rows: Row[]): Result | null {
+    if (this.offline) return fail(0, '', 'network')
+    if (this.down) return fail(503, '', 'unavailable')
+    for (const row of rows) {
+      if (this.refuse(table, row)) return fail(403, '42501', 'new row violates row-level security policy')
+      const c = this.violates(table, row)
+      if (c) return fail(400, '23514', `new row violates check constraint "${c}"`)
+    }
+    return null
+  }
+
+  upsert(table: string, incoming: Row[], keys: string[]): void {
+    const rows = this.tables[table] ?? []
+    for (const row of incoming) {
+      const at = rows.findIndex((r) => keys.every((k) => r[k] === row[k]))
+      if (at >= 0) {
+        const held = rows[at] as Row
+        // keep_newer(): an edit older than the stored one is ignored.
+        if (STAMPED.has(table) && row.client_at && held.client_at && String(row.client_at) < String(held.client_at)) continue
+        rows[at] = { ...held, ...row }
+      } else {
+        // journal_skip_deleted(): a note deleted after this save stays deleted.
+        if (table === 'journal_entries') {
+          const t = this.tombstones.find((x) => x.user_id === row.user_id && x.id === row.id)
+          if (t && t.deleted_at >= String(row.client_at ?? '')) continue
+        }
+        rows.push({ ...row })
+      }
+    }
+    this.tables[table] = rows
+  }
+
+  remove(table: string, keep: (r: Row) => boolean): number {
+    const rows = this.tables[table] ?? []
+    const gone = rows.filter((r) => !keep(r))
+    this.tables[table] = rows.filter(keep)
+    // journal_remember_delete()
+    if (table === 'journal_entries') {
+      const now = new Date().toISOString()
+      for (const r of gone) this.tombstones.push({ user_id: String(r.user_id), id: String(r.id), deleted_at: now })
+    }
+    return gone.length
+  }
+
+  rpc(uid: string, name: string, { snap }: { snap: Snap }): Result {
+    if (name !== 'replace_snapshot') return fail(404, 'PGRST202', `Could not find the function ${name}`)
+    const mine = (rows: Row[]): Row[] => rows.map((r) => ({ ...r, user_id: uid }))
+    const acts = mine(snap.activities)
+    const days = mine(snap.days)
+    const notes = mine(snap.journal)
+    // One transaction: everything is checked before anything is touched.
+    const bad = this.admit('activities', acts) ?? this.admit('days', days) ?? this.admit('journal_entries', notes)
+    if (bad) return bad
+    this.log.push(`replace ${days.length} days ${notes.length} notes`)
+    const others = (r: Row) => r.user_id !== uid
+    this.tables.settings = [...this.tables.settings.filter(others), { user_id: uid, config: snap.config }]
+    this.tables.activities = [...this.tables.activities.filter(others), ...acts]
+    this.tables.days = [...this.tables.days.filter(others), ...days]
+    this.tables.journal_entries = [...this.tables.journal_entries.filter(others), ...notes]
+    const ids = new Set(notes.map((n) => n.id))
+    this.tombstones = this.tombstones.filter((t) => t.user_id !== uid || !ids.has(t.id))
+    return ok()
   }
 }
 
-type Result = { data: Row[] | Row | null; error: { message: string } | null; count?: number }
+type Snap = { config: unknown; activities: Row[]; days: Row[]; journal: Row[] }
 
 class FakeQuery implements PromiseLike<Result> {
   private mode: 'select' | 'upsert' | 'delete' = 'select'
   private payload: Row[] = []
+  private conflict: string[] | null = null
   private filters: Array<[string, unknown]> = []
   private notIn: [string, string[]] | null = null
   private single = false
@@ -62,9 +160,10 @@ class FakeQuery implements PromiseLike<Result> {
     return this
   }
 
-  upsert(rows: Row | Row[]) {
+  upsert(rows: Row | Row[], opts?: { onConflict?: string }) {
     this.mode = 'upsert'
     this.payload = Array.isArray(rows) ? rows : [rows]
+    this.conflict = opts?.onConflict ? opts.onConflict.split(',') : null
     return this
   }
 
@@ -108,38 +207,42 @@ class FakeQuery implements PromiseLike<Result> {
   }
 
   private run(): Result {
-    if (this.server.offline) return { data: null, error: { message: 'network' } }
-    const rows = this.server.tables[this.table] ?? []
+    const s = this.server
+    if (s.offline) return fail(0, '', 'network')
 
     if (this.mode === 'upsert') {
+      const bad = s.admit(this.table, this.payload)
+      if (bad) return bad
+      // The real primary key, not whatever the caller names: a conflict
+      // target that is not a unique key is an error in Postgres.
       const keys = KEYS[this.table] ?? ['id']
-      for (const incoming of this.payload) {
-        const at = rows.findIndex((r) => keys.every((k) => r[k] === incoming[k]))
-        if (at >= 0) rows[at] = { ...rows[at], ...incoming }
-        else rows.push({ ...incoming })
+      if (this.conflict && this.conflict.join() !== keys.join()) {
+        return fail(400, '42P10', 'there is no unique or exclusion constraint matching the ON CONFLICT specification')
       }
-      this.server.log.push(`upsert ${this.table} ${this.payload.length}`)
-      return { data: null, error: null }
+      s.upsert(this.table, this.payload, keys)
+      s.log.push(`upsert ${this.table} ${this.payload.length}`)
+      return ok()
     }
 
     if (this.mode === 'delete') {
-      const kept = rows.filter((r) => !this.matches(r))
-      this.server.log.push(`delete ${this.table} ${rows.length - kept.length}`)
-      this.server.tables[this.table] = kept
-      return { data: null, error: null }
+      if (s.down) return fail(503, '', 'unavailable')
+      const n = s.remove(this.table, (r) => !this.matches(r))
+      s.log.push(`delete ${this.table} ${n}`)
+      return ok()
     }
 
+    const rows = s.tables[this.table] ?? []
     const found = rows.filter((r) => this.matches(r))
-    if (this.head) return { data: null, error: null, count: found.length }
-    if (this.single) return { data: found[0] ?? null, error: null }
-    return { data: found.slice(this.from_, this.to_ + 1), error: null }
+    if (this.head) return ok(null, found.length)
+    if (this.single) return ok(found[0] ?? null)
+    return ok(found.slice(this.from_, this.to_ + 1))
   }
 
   then<A = Result, B = never>(
-    ok?: ((value: Result) => A | PromiseLike<A>) | null,
-    bad?: ((reason: unknown) => B | PromiseLike<B>) | null,
+    onOk?: ((value: Result) => A | PromiseLike<A>) | null,
+    onBad?: ((reason: unknown) => B | PromiseLike<B>) | null,
   ): PromiseLike<A | B> {
-    return Promise.resolve(this.run()).then(ok, bad)
+    return Promise.resolve(this.run()).then(onOk, onBad)
   }
 }
 
@@ -190,7 +293,7 @@ describe('the outbox keeps the order changes were made in', () => {
     expect(await box.size()).toBe(0)
   })
 
-  it('stops at the first write the server will not take, and keeps the rest', async () => {
+  it('stops at the first write that fails for now, and keeps the rest', async () => {
     const db = await openDb(`outbox-stop-${freshUser()}`)
     const box = new Outbox(db)
     for (const d of ['2026-02-01', '2026-02-02', '2026-02-03']) await box.add(item(d))
@@ -207,6 +310,41 @@ describe('the outbox keeps the order changes were made in', () => {
     // The first went out; the one that failed and the one behind it waited.
     expect(seen).toEqual(['2026-02-01'])
     expect(await box.size()).toBe(2)
+  })
+
+  it('sets aside a write the server will never take, and sends the rest', async () => {
+    const db = await openDb(`outbox-refuse-${freshUser()}`)
+    const box = new Outbox(db)
+    for (const d of ['2026-02-11', '2026-02-12', '2026-02-13']) await box.add(item(d))
+
+    const seen: string[] = []
+    const sent = await box.drain(async (p) => {
+      if (p.op !== 'deleteDay') return
+      if (p.date === '2026-02-12') throw new Permanent('violates check constraint', '23514')
+      seen.push(p.date)
+    })
+
+    // One bad row no longer holds back every change made after it.
+    expect(sent).toBe(2)
+    expect(seen).toEqual(['2026-02-11', '2026-02-13'])
+    expect(await box.size()).toBe(0)
+    const refused = await box.refused()
+    expect(refused).toHaveLength(1)
+    expect(refused[0]?.item).toEqual(item('2026-02-12'))
+    expect(refused[0]?.reason).toContain('check constraint')
+    await box.forgetRefused()
+    expect(await box.refused()).toHaveLength(0)
+  })
+
+  it('gives changes made at the same moment their own places', async () => {
+    const db = await openDb(`outbox-race-${freshUser()}`)
+    const box = new Outbox(db)
+    const dates = Array.from({ length: 8 }, (_, i) => `2026-02-2${i}`)
+    // Not awaited one by one: all eight are in flight together.
+    await Promise.all(dates.map((d) => box.add(item(d))))
+    expect(await box.size()).toBe(8)
+    const seen = (await box.items()).map((p) => (p.op === 'deleteDay' ? p.date : ''))
+    expect(seen.sort()).toEqual(dates)
   })
 
   it('is emptied outright when the whole record is replaced', async () => {
@@ -232,7 +370,7 @@ describe('a signed-in day survives losing the network', () => {
     withMinutes(blankDay(date), 'hear', minutes)
 
   function backendFor(server: FakeServer, user: string) {
-    const b = new SupabaseBackend(server.asClient(), user, 'someone@example.com')
+    const b = new SupabaseBackend(server.asClient(user), user, 'someone@example.com')
     // The account starts seeded, as the signup trigger leaves it.
     server.tables.settings.push({ user_id: user, config: DEFAULT_CONFIG })
     for (const a of DEFAULT_ACTIVITIES) server.tables.activities.push({ user_id: user, ...a })
@@ -331,7 +469,7 @@ describe('a signed-in day survives losing the network', () => {
   it('reads Project work back as Projects, not Spiritual', async () => {
     const server = new FakeServer()
     const user = freshUser()
-    const b = new SupabaseBackend(server.asClient(), user, 'someone@example.com')
+    const b = new SupabaseBackend(server.asClient(user), user, 'someone@example.com')
     server.tables.settings.push({ user_id: user, config: DEFAULT_CONFIG })
     server.tables.activities.push({
       user_id: user, id: 'proj', name: 'Project work', description: '', category: 'p',
@@ -383,5 +521,190 @@ describe('a signed-in day survives losing the network', () => {
 
     expect(server.tables.days.map((d) => d.date)).toEqual(['2026-07-01'])
     expect(b.describe()).not.toContain('waiting')
+  })
+
+  it('keeps to the database limits, so the server never has to refuse them', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = backendFor(server, user)
+
+    const wild = { ...blankDay('2026-08-01'), log: { hear: 999_999, read: -5, chant: 12.6 }, japaRounds: 16.4 }
+    await b.saveDay(wild)
+
+    const row = server.tables.days[0] as { log: Record<string, number>; japa_rounds: number }
+    expect(row.log).toEqual({ hear: 54_000, read: 0, chant: 13 })
+    expect(row.japa_rounds).toBe(16)
+    expect(b.describe()).not.toContain('not accepted')
+  })
+
+  it('sets a refused change aside, says so, and lets the next ones through', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = backendFor(server, user)
+    server.refuse = (table, row) => table === 'days' && row.date === '2026-08-02'
+
+    await b.saveDay(day('2026-08-02', 30))
+    await b.saveDay(day('2026-08-03', 40))
+
+    expect(server.tables.days.map((d) => d.date)).toEqual(['2026-08-03'])
+    expect(b.describe()).toContain('1 change not accepted')
+    expect(b.describe()).not.toContain('waiting')
+    const refused = await b.refused()
+    expect(refused).toHaveLength(1)
+    expect(refused[0]?.reason).toContain('row-level security')
+    await b.forgetRefused()
+    expect(b.describe()).not.toContain('not accepted')
+  })
+
+  it('keeps waiting changes on screen after a reload', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = backendFor(server, user)
+
+    // The server answers reads but cannot take writes.
+    server.down = true
+    await b.saveDay(day('2026-08-04', 55))
+    const snap = await b.load()
+
+    expect(server.tables.days).toHaveLength(0)
+    expect(snap.days['2026-08-04']?.log.hear).toBe(55 * 60)
+    expect(b.describe()).toContain('1 change waiting')
+  })
+
+  it('keeps the newer edit when an older one from another device arrives late', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const server = new FakeServer()
+      const user = freshUser()
+      const phone = backendFor(server, user)
+      const laptop = new SupabaseBackend(server.asClient(user), user, 'someone@example.com')
+
+      // The phone logs 20 minutes on a plane at nine…
+      vi.setSystemTime(new Date('2026-08-05T09:00:00Z'))
+      server.offline = true
+      await phone.saveDay(day('2026-08-05', 20))
+
+      // …the laptop logs 50 at ten, online…
+      vi.setSystemTime(new Date('2026-08-05T10:00:00Z'))
+      server.offline = false
+      await laptop.saveDay(day('2026-08-05', 50))
+
+      // …and the phone lands at eleven and sends its older edit.
+      vi.setSystemTime(new Date('2026-08-05T11:00:00Z'))
+      await phone.flush()
+
+      const row = server.tables.days[0] as { log: Record<string, number> }
+      expect(row.log.hear).toBe(50 * 60)
+      expect(phone.describe()).not.toContain('waiting')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not bring back a note deleted after a late save was made', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const server = new FakeServer()
+      const user = freshUser()
+      const phone = backendFor(server, user)
+      const laptop = new SupabaseBackend(server.asClient(user), user, 'someone@example.com')
+      const note = {
+        id: '00000000-0000-4000-8000-000000000001', at: '2026-08-06T06:00:00.000Z', date: '2026-08-06',
+        title: 'Draft', body: '', tags: [], mood: null, pinned: false,
+        createdAt: '2026-08-06T06:00:00.000Z', updatedAt: '2026-08-06T06:00:00.000Z',
+      }
+      vi.setSystemTime(new Date('2026-08-06T08:00:00Z'))
+      await laptop.saveEntry(note)
+
+      vi.setSystemTime(new Date('2026-08-06T09:00:00Z'))
+      server.offline = true
+      await phone.saveEntry({ ...note, title: 'Edited offline' })
+
+      vi.setSystemTime(new Date('2026-08-06T10:00:00Z'))
+      server.offline = false
+      await laptop.deleteEntry(note.id)
+
+      vi.setSystemTime(new Date('2026-08-06T11:00:00Z'))
+      await phone.flush()
+      expect(server.tables.journal_entries).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lets two accounts hold the same note', async () => {
+    const server = new FakeServer()
+    const one = freshUser()
+    const two = freshUser()
+    const note = {
+      id: '00000000-0000-4000-8000-000000000002', at: '2026-08-07T06:00:00.000Z', date: '2026-08-07',
+      title: 'Shared', body: '', tags: [], mood: null, pinned: false,
+      createdAt: '2026-08-07T06:00:00.000Z', updatedAt: '2026-08-07T06:00:00.000Z',
+    }
+    await backendFor(server, one).saveEntry(note)
+    await backendFor(server, two).saveEntry(note)
+    expect(server.tables.journal_entries.map((e) => e.user_id).sort()).toEqual([one, two].sort())
+  })
+
+  it('replaces the whole record or none of it', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = backendFor(server, user)
+    const note = {
+      id: 'kept', at: '2026-08-08T06:00:00.000Z', date: '2026-08-08', title: 'Kept', body: '',
+      tags: [], mood: null, pinned: false, createdAt: '2026-08-08T06:00:00.000Z', updatedAt: '2026-08-08T06:00:00.000Z',
+    }
+    await b.saveDay(day('2026-08-08', 30))
+    await b.saveEntry(note)
+
+    // One row in the file is refused: nothing at all may change.
+    server.refuse = (table, row) => table === 'journal_entries' && row.id === 'bad'
+    await b.replaceAll({
+      config: DEFAULT_CONFIG,
+      activities: DEFAULT_ACTIVITIES.map((a) => ({ ...a })),
+      days: { '2026-09-01': day('2026-09-01', 10) },
+      journal: [{ ...note, id: 'bad' }],
+    })
+    expect(server.tables.days.map((d) => d.date)).toEqual(['2026-08-08'])
+    expect(server.tables.journal_entries.map((e) => e.id)).toEqual(['kept'])
+    expect(b.describe()).toContain('1 change not accepted')
+  })
+
+  it('takes boxes removed since out of the account on a restore', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = backendFor(server, user)
+    server.tables.activities.push({ user_id: user, id: 'added-later', name: 'Added later', category: 'm' })
+
+    await b.replaceAll({
+      config: DEFAULT_CONFIG,
+      activities: DEFAULT_ACTIVITIES.map((a) => ({ ...a })),
+      days: {},
+      journal: [],
+    })
+    expect(server.tables.activities.some((a) => a.id === 'added-later')).toBe(false)
+    expect(server.tables.activities).toHaveLength(DEFAULT_ACTIVITIES.length)
+  })
+})
+
+describe('the record on this device', () => {
+  it('is replaced whole or not at all', async () => {
+    const local = new LocalBackend(`replace-${freshUser()}`)
+    await local.saveDay(withMinutes(blankDay('2026-10-01'), 'hear', 30))
+
+    // A value IndexedDB cannot store fails partway through the replace. The
+    // clear before it must not be kept, or the device is left empty.
+    const broken = { ...blankDay('2026-10-02'), log: { hear: () => 1 } } as unknown as ReturnType<typeof blankDay>
+    await expect(
+      local.replaceAll({
+        config: DEFAULT_CONFIG,
+        activities: DEFAULT_ACTIVITIES.map((a) => ({ ...a })),
+        days: { '2026-10-02': broken },
+        journal: [],
+      }),
+    ).rejects.toThrow()
+
+    const snap = await local.load()
+    expect(Object.keys(snap.days)).toEqual(['2026-10-01'])
   })
 })

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { App } from './App'
+import { Mark } from './components/ui'
 import { Store } from './state/store'
 import { Toasts } from './state/toasts'
 import { useSession } from './state/session'
@@ -18,24 +19,37 @@ import { SupabaseBackend } from './lib/backends/supabaseBackend'
  */
 export function Boot() {
   const { session } = useSession()
+  const userId = session.status === 'in' ? session.userId : null
+  const email = session.status === 'in' ? session.email : ''
 
+  // Keyed on who, not on the session object: a refreshed sign-in for the
+  // same person must keep the same backend, and with it the edits in flight.
   const backend = useMemo<Backend>(() => {
-    if (session.status === 'in' && supabase) {
-      return new SupabaseBackend(supabase, session.userId, session.email)
-    }
+    if (userId && supabase) return new SupabaseBackend(supabase, userId, email)
     return new LocalBackend()
-  }, [session])
+  }, [userId, email])
 
   // Signing in or out builds a new backend; the old one may be holding a
   // listener, so it is told when it is no longer the one in use.
   useEffect(() => () => backend.dispose?.(), [backend])
 
-  // A held breath, not a splash: the answer comes from storage and is quick.
-  // Drawing the app first and swapping the data under it would be worse.
-  if (session.status === 'loading') return null
+  // Usually a moment. When it is not — a slow network renewing the sign-in —
+  // the page says so instead of staying blank.
+  if (session.status === 'loading') {
+    return (
+      <div className="app">
+        <main className="main">
+          <div className="waiting">
+            <Mark size={44} />
+            <p role="status">Opening…</p>
+          </div>
+        </main>
+      </div>
+    )
+  }
 
   return (
-    <Store key={session.status === 'in' ? session.userId : 'device'} backend={backend}>
+    <Store key={userId ?? 'device'} backend={backend}>
       <Toasts>
         <App />
       </Toasts>

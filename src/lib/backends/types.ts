@@ -1,4 +1,5 @@
 import type { Activity, Config, Day, JournalEntry } from '../types'
+import type { Refused } from './outbox'
 
 /** Everything Anchor holds. Personal history is small enough to keep in memory. */
 export interface Snapshot {
@@ -31,6 +32,9 @@ export interface Backend {
   saveMany(days: Day[], entries: JournalEntry[]): Promise<void>
   /** Used by restore and import; replaces wholesale. */
   replaceAll(snapshot: Snapshot): Promise<void>
+  /** Changes the server would never accept, kept with the reason. Synced backends only. */
+  refused?(): Promise<Refused[]>
+  forgetRefused?(): Promise<void>
   /** Lets go of anything the backend is listening to. Not every one listens. */
   dispose?(): void
 }

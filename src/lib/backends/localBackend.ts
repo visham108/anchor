@@ -3,7 +3,7 @@ import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, readProgram } from '../types'
 import { blankDay } from '../day'
 import { isDayKey } from '../date'
 import type { Backend, Snapshot } from './types'
-import { openDb, idbAll, idbGet, idbPut, idbDelete, idbClear, idbPutMany } from './idb'
+import { openDb, idbAll, idbGet, idbPut, idbDelete, idbPutMany, idbReplace } from './idb'
 
 /**
  * On-device storage. No account, no network — which is also how the
@@ -11,7 +11,8 @@ import { openDb, idbAll, idbGet, idbPut, idbDelete, idbClear, idbPutMany } from 
  */
 export class LocalBackend implements Backend {
   readonly kind = 'local' as const
-  private db: IDBDatabase | null = null
+  /** Opened once; callers at the same moment share the one handle. */
+  private db: Promise<IDBDatabase> | null = null
 
   constructor(private readonly dbName = 'anchor') {}
 
@@ -19,8 +20,11 @@ export class LocalBackend implements Backend {
     return 'Saved on this device'
   }
 
-  private async open(): Promise<IDBDatabase> {
-    if (!this.db) this.db = await openDb(this.dbName)
+  private open(): Promise<IDBDatabase> {
+    this.db ??= openDb(this.dbName).catch((e: unknown) => {
+      this.db = null
+      throw e
+    })
     return this.db
   }
 
@@ -77,12 +81,14 @@ export class LocalBackend implements Backend {
     await idbPutMany(db, 'journal', entries.map((e) => [e.id, e]))
   }
 
+  /** The whole record, in one transaction, so a cut-short replace changes nothing. */
   async replaceAll(snapshot: Snapshot): Promise<void> {
     const db = await this.open()
-    await Promise.all([idbClear(db, 'days'), idbClear(db, 'journal')])
-    await idbPut(db, 'meta', 'config', snapshot.config)
-    await idbPut(db, 'meta', 'activities', snapshot.activities)
-    await idbPutMany(db, 'days', Object.entries(snapshot.days))
-    await idbPutMany(db, 'journal', snapshot.journal.map((e) => [e.id, e]))
+    await idbReplace(db, ['days', 'journal'], [
+      ['meta', 'config', snapshot.config],
+      ['meta', 'activities', snapshot.activities],
+      ...Object.entries(snapshot.days).map(([k, d]): ['days', string, Day] => ['days', k, d]),
+      ...snapshot.journal.map((e): ['journal', string, JournalEntry] => ['journal', e.id, e]),
+    ])
   }
 }

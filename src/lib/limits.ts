@@ -1,0 +1,83 @@
+import type { Activity, Day, JournalEntry } from './types'
+import { isDayKey, toKey } from './date'
+
+/**
+ * The database's limits, kept on the device too.
+ *
+ * Every one of these is a check constraint in supabase/migrations. A value
+ * past one is refused by the server for ever, so it has to be stopped here,
+ * where a person can still see and correct it, and not discovered in a
+ * queue. Each function returns its input untouched when it is already in
+ * range, so applying them is free for the ordinary case.
+ */
+export const LIMITS = {
+  /** Fifteen hours in one box, in seconds. */
+  boxSeconds: 900 * 60,
+  /** Minutes asked of one box. */
+  boxMinutes: 900,
+  rounds: 200,
+  tags: 50,
+  body: 100_000,
+  title: 300,
+} as const
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isUuid(s: unknown): s is string {
+  return typeof s === 'string' && UUID.test(s)
+}
+
+/** Whole rounds from 0 to 200, or null for "not recorded". */
+export function safeRounds(n: unknown): number | null {
+  if (n == null || n === '') return null
+  const v = Number(n)
+  if (!Number.isFinite(v)) return null
+  return Math.min(LIMITS.rounds, Math.max(0, Math.round(v)))
+}
+
+/** Seconds in one box: a whole number from 0 to fifteen hours. */
+export function safeSeconds(n: unknown): number {
+  const v = Number(n)
+  if (!Number.isFinite(v)) return 0
+  return Math.min(LIMITS.boxSeconds, Math.max(0, Math.round(v)))
+}
+
+export function safeDay(day: Day): Day {
+  let log = day.log
+  for (const [k, v] of Object.entries(day.log ?? {})) {
+    const s = safeSeconds(v)
+    if (s !== v) {
+      if (log === day.log) log = { ...day.log }
+      log[k] = s
+    }
+  }
+  const rounds = safeRounds(day.japaRounds)
+  const type = day.type === 'ek' ? 'ek' : 'reg'
+  if (log === day.log && rounds === day.japaRounds && type === day.type) return day
+  return { ...day, log: log ?? {}, japaRounds: rounds, type }
+}
+
+/** Tags as the database keeps them: unique, at most fifty. */
+export function safeTags(tags: string[]): string[] {
+  const seen: string[] = []
+  for (const t of tags) if (t && !seen.includes(t)) seen.push(t)
+  return seen.length > LIMITS.tags ? seen.slice(0, LIMITS.tags) : seen.length === tags.length ? tags : seen
+}
+
+export function safeEntry(e: JournalEntry): JournalEntry {
+  const mood = e.mood != null && e.mood >= 1 && e.mood <= 5 ? Math.round(e.mood) : null
+  const title = e.title.length > LIMITS.title ? e.title.slice(0, LIMITS.title) : e.title
+  const body = e.body.length > LIMITS.body ? e.body.slice(0, LIMITS.body) : e.body
+  const tags = safeTags(e.tags)
+  const date = isDayKey(e.date) ? e.date : toKey(new Date(e.at))
+  if (mood === e.mood && title === e.title && body === e.body && tags === e.tags && date === e.date) return e
+  return { ...e, mood, title, body, tags, date }
+}
+
+export function safeActivity(a: Activity): Activity {
+  const clampMin = (n: number) => Math.min(LIMITS.boxMinutes, Math.max(0, Math.round(Number(n) || 0)))
+  const minWork = clampMin(a.minWork)
+  const minOff = clampMin(a.minOff)
+  if (minWork === a.minWork && minOff === a.minOff) return a
+  return { ...a, minWork, minOff }
+}

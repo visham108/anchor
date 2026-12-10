@@ -6,15 +6,21 @@ import { isDayKey } from '../date'
 import type { Backend, Snapshot } from './types'
 import { LocalBackend } from './localBackend'
 import { openDb } from './idb'
-import { Outbox, type Pending } from './outbox'
+import { Outbox, Permanent, overlay, type Pending, type Refused } from './outbox'
+import { safeDay, safeEntry } from '../limits'
 
 /**
  * The record in Postgres, with this device as its mirror.
  *
- * Three things happen on every change, in this order: the screen updates (the
- * store did that before calling here), this device is written, and the server
- * is told. Only the last of the three can fail, and when it does the change
- * waits in the outbox rather than being lost or silently rolled back.
+ * Four things happen on every change, in this order: the screen updates (the
+ * store did that before calling here), this device is written, the change is
+ * added to the outbox, and the outbox is sent. The change is safe on the
+ * device before any request leaves, so a request lost in flight, a closed tab
+ * or a dead connection costs nothing: the next send picks it up.
+ *
+ * Every row carries the time it was edited (`client_at`). The server keeps
+ * the newer row when two devices write the same day, and remembers deleted
+ * notes, so a late save from a phone that was offline cannot bring one back.
  *
  * The mirror is what makes a signed-in Anchor work on a plane. It is kept in
  * its own database, named for the account, so that signing in never writes
@@ -84,7 +90,8 @@ function toDay(row: DayRow): Day {
   }
 }
 
-function fromDay(day: Day, userId: string) {
+function fromDay(raw: Day, userId: string) {
+  const day = safeDay(raw)
   return {
     user_id: userId,
     date: day.date,
@@ -147,7 +154,8 @@ function toEntry(row: EntryRow): JournalEntry {
   }
 }
 
-function fromEntry(e: JournalEntry, userId: string) {
+function fromEntry(raw: JournalEntry, userId: string) {
+  const e = safeEntry(raw)
   return {
     user_id: userId,
     id: e.id,
@@ -165,15 +173,47 @@ function fromEntry(e: JournalEntry, userId: string) {
 
 /** Rows come back a page at a time; this walks every page of one table. */
 const PAGE = 1000
+/** A year of days in one request is a request a proxy somewhere will refuse. */
+const BATCH = 500
+
+/** What PostgREST says when it refuses, kept whole so it can be sorted. */
+type PgError = { message: string; code?: string; details?: string | null; hint?: string | null }
+
+/**
+ * Throws the refusal in the form the outbox understands: `Permanent` when no
+ * retry can ever succeed, a plain error when waiting might help.
+ *
+ * Waiting helps when there is no network (status 0), the sign-in has lapsed
+ * (401), the request timed out or was rate-limited (408, 429), the server is
+ * struggling (5xx), or the database is mid-upgrade and a function is briefly
+ * missing (PGRST202). A value past a limit (22xxx, 23xxx), a permission
+ * refusal (42xxx) or any other request the server rejects is final.
+ */
+function check(error: PgError | null, status?: number): void {
+  if (!error) return
+  const code = error.code ?? ''
+  const s = status ?? 0
+  const transient =
+    s === 0 || s === 401 || s === 408 || s === 429 || s >= 500 || code === 'PGRST202' || code.startsWith('PGRST3')
+  const final = /^(22|23|42)/.test(code) || (s >= 400 && s < 500)
+  const text = [error.message, error.details, error.hint].filter(Boolean).join(' — ')
+  if (final && !transient) throw new Permanent(text, code)
+  throw new Error(text)
+}
 
 export class SupabaseBackend implements Backend {
   readonly kind = 'supabase' as const
 
   private readonly mirror: LocalBackend
-  private outbox: Outbox | null = null
+  private outbox: Promise<Outbox> | null = null
   private waiting = 0
+  private refusedCount = 0
   private note = 'Syncing…'
   private unwatch: (() => void) | null = null
+  /** The send in progress, if any; there is only ever one. */
+  private sending: Promise<number> | null = null
+  /** Set when a change arrives while a send is running, so it goes round again. */
+  private again = false
 
   constructor(
     private readonly client: SupabaseClient,
@@ -202,165 +242,161 @@ export class SupabaseBackend implements Backend {
   }
 
   describe(): string {
-    return this.waiting > 0
-      ? `${this.email} · ${this.waiting} ${this.waiting === 1 ? 'change' : 'changes'} waiting to sync`
-      : `${this.email} · ${this.note}`
+    const parts = [this.email]
+    if (this.refusedCount > 0) {
+      parts.push(`${this.refusedCount} ${this.refusedCount === 1 ? 'change' : 'changes'} not accepted — see Settings`)
+    }
+    parts.push(
+      this.waiting > 0
+        ? `${this.waiting} ${this.waiting === 1 ? 'change' : 'changes'} waiting to sync`
+        : this.note,
+    )
+    return parts.join(' · ')
   }
 
-  private async queue(): Promise<Outbox> {
-    if (!this.outbox) this.outbox = new Outbox(await openDb(`anchor-cloud-${this.userId}`))
+  /** Opened once: two callers at the same moment share one database handle. */
+  private queue(): Promise<Outbox> {
+    this.outbox ??= openDb(`anchor-cloud-${this.userId}`).then((db) => new Outbox(db))
     return this.outbox
   }
 
+  private async count(): Promise<void> {
+    const q = await this.queue()
+    this.waiting = await q.size()
+    this.refusedCount = (await q.refused()).length
+  }
+
   /**
-   * Does the write, or remembers it. Nothing here throws: a failed send is a
-   * normal part of using an app away from a signal, and the caller has
-   * already shown the change on screen.
+   * Queues the change, then sends the queue. Nothing here throws on a failed
+   * send: that is a normal part of using an app away from a signal, and the
+   * caller has already shown the change on screen. Only failing to write the
+   * change down on this device is reported.
    */
   private async send(item: Pending): Promise<void> {
     const q = await this.queue()
-
-    // If anything is already waiting, this change joins the back of the queue
-    // instead of going straight out. Sending it first would put it on the
-    // server ahead of writes that were made before it, and draining would
-    // then lay those older writes back over the top of it — clear a day on a
-    // plane, fill it in again after landing, and the day would end up empty.
-    if ((await q.size()) > 0) {
-      await q.add(item)
-      this.waiting = await q.size()
-      await this.flush()
-      return
-    }
-
-    try {
-      await this.push(item)
-    } catch {
-      await q.add(item)
-      this.waiting = await q.size()
-    }
+    await q.add({ ...item, at: item.at ?? new Date().toISOString() })
+    await this.flush()
   }
 
   /** Sends one change, throwing if the server will not take it. */
   private async push(item: Pending): Promise<void> {
     const { client: c, userId: u } = this
+    const at = item.at ?? new Date().toISOString()
     switch (item.op) {
       case 'config': {
-        const { error } = await c.from('settings').upsert({ user_id: u, config: item.config })
-        if (error) throw new Error(error.message)
-        return
+        const r = await c.from('settings').upsert({ user_id: u, config: item.config, client_at: at })
+        return check(r.error, r.status)
       }
       case 'activities': {
-        const { error } = await c.from('activities').upsert(item.activities.map((a) => fromActivity(a, u)))
-        if (error) throw new Error(error.message)
+        const r = await c.from('activities').upsert(item.activities.map((a) => fromActivity(a, u)))
+        check(r.error, r.status)
         // A box that is gone here is gone there. Done after the upsert so a
         // rename never leaves the list empty for an instant.
         const keep = item.activities.map((a) => a.id)
-        const { error: cut } = await c.from('activities').delete().eq('user_id', u).not('id', 'in', `(${keep.map((k) => `"${k}"`).join(',')})`)
-        if (cut) throw new Error(cut.message)
-        return
+        const cut = await c.from('activities').delete().eq('user_id', u).not('id', 'in', `(${keep.map((k) => `"${k}"`).join(',')})`)
+        return check(cut.error, cut.status)
       }
       case 'day': {
-        const { error } = await c.from('days').upsert(fromDay(item.day, u))
-        if (error) throw new Error(error.message)
-        return
+        const r = await c.from('days').upsert({ ...fromDay(item.day, u), client_at: at })
+        return check(r.error, r.status)
       }
       case 'deleteDay': {
-        const { error } = await c.from('days').delete().eq('user_id', u).eq('date', item.date)
-        if (error) throw new Error(error.message)
-        return
+        const r = await c.from('days').delete().eq('user_id', u).eq('date', item.date)
+        return check(r.error, r.status)
       }
       case 'entry': {
-        const { error } = await c.from('journal_entries').upsert(fromEntry(item.entry, u))
-        if (error) throw new Error(error.message)
-        return
+        const r = await c
+          .from('journal_entries')
+          .upsert({ ...fromEntry(item.entry, u), client_at: at }, { onConflict: 'user_id,id' })
+        return check(r.error, r.status)
       }
       case 'deleteEntry': {
-        const { error } = await c.from('journal_entries').delete().eq('user_id', u).eq('id', item.id)
-        if (error) throw new Error(error.message)
-        return
+        const r = await c.from('journal_entries').delete().eq('user_id', u).eq('id', item.id)
+        return check(r.error, r.status)
       }
       case 'many': {
-        await this.pushMany(item.days, item.entries)
+        const days = item.days.map((d) => ({ ...fromDay(d, u), client_at: at }))
+        for (let i = 0; i < days.length; i += BATCH) {
+          const r = await c.from('days').upsert(days.slice(i, i + BATCH))
+          check(r.error, r.status)
+        }
+        const notes = item.entries.map((e) => ({ ...fromEntry(e, u), client_at: at }))
+        for (let i = 0; i < notes.length; i += BATCH) {
+          const r = await c.from('journal_entries').upsert(notes.slice(i, i + BATCH), { onConflict: 'user_id,id' })
+          check(r.error, r.status)
+        }
         return
       }
       case 'replaceAll': {
-        await this.pushEverything(item.snapshot)
-        return
+        // One transaction on the server: either the whole record is replaced
+        // or none of it is. Deleting first and inserting in batches once left
+        // an account with no journal when a later batch was refused.
+        const snap = item.snapshot
+        const strip = <T extends { user_id: string }>({ user_id: _u, ...rest }: T) => rest
+        const r = await c.rpc('replace_snapshot', {
+          snap: {
+            config: snap.config,
+            activities: snap.activities.map((a) => strip(fromActivity(a, u))),
+            days: Object.values(snap.days).map((d) => strip(fromDay(d, u))),
+            journal: snap.journal.map((e) => strip(fromEntry(e, u))),
+          },
+        })
+        return check(r.error, r.status)
       }
     }
   }
 
-  /** Many days and notes at once, added to what the server holds. */
-  private async pushMany(days: Day[], entries: JournalEntry[]): Promise<void> {
-    const { client: c, userId: u } = this
-    // In batches, because a year of days in one request is a request a proxy
-    // somewhere will decide is too large.
-    const rows = days.map((d) => fromDay(d, u))
-    for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await c.from('days').upsert(rows.slice(i, i + 500))
-      if (error) throw new Error(error.message)
+  /**
+   * Sends everything the outbox holds, one change at a time and oldest first.
+   * Only one send runs at once; a change added meanwhile is picked up by the
+   * send already running. Quiet about failing: the change will keep.
+   */
+  flush(): Promise<number> {
+    if (this.sending) {
+      this.again = true
+      return this.sending
     }
-    const notes = entries.map((e) => fromEntry(e, u))
-    for (let i = 0; i < notes.length; i += 500) {
-      const { error } = await c.from('journal_entries').upsert(notes.slice(i, i + 500))
-      if (error) throw new Error(error.message)
-    }
-  }
-
-  /** A restore or an import: the server ends up holding exactly this. */
-  private async pushEverything(snap: Snapshot): Promise<void> {
-    const { client: c, userId: u } = this
-    const settings = await c.from('settings').upsert({ user_id: u, config: snap.config })
-    if (settings.error) throw new Error(settings.error.message)
-
-    const wipeDays = await c.from('days').delete().eq('user_id', u)
-    if (wipeDays.error) throw new Error(wipeDays.error.message)
-    const wipeJournal = await c.from('journal_entries').delete().eq('user_id', u)
-    if (wipeJournal.error) throw new Error(wipeJournal.error.message)
-
-    const acts = await c.from('activities').upsert(snap.activities.map((a) => fromActivity(a, u)))
-    if (acts.error) throw new Error(acts.error.message)
-
-    // In batches, because a year of days in one request is a request a proxy
-    // somewhere will decide is too large.
-    const days = Object.values(snap.days).map((d) => fromDay(d, u))
-    for (let i = 0; i < days.length; i += 500) {
-      const { error } = await c.from('days').upsert(days.slice(i, i + 500))
-      if (error) throw new Error(error.message)
-    }
-    const entries = snap.journal.map((e) => fromEntry(e, u))
-    for (let i = 0; i < entries.length; i += 500) {
-      const { error } = await c.from('journal_entries').upsert(entries.slice(i, i + 500))
-      if (error) throw new Error(error.message)
-    }
-  }
-
-  /** Sends anything the outbox is holding. Quiet about failing: it will keep. */
-  async flush(): Promise<number> {
-    const q = await this.queue()
-    if ((await q.size()) === 0) {
-      this.waiting = 0
-      return 0
-    }
-    try {
-      const sent = await q.drain((item) => this.push(item))
-      this.waiting = await q.size()
+    const run = async (): Promise<number> => {
+      const q = await this.queue()
+      let sent = 0
+      try {
+        do {
+          this.again = false
+          sent += await q.drain((item) => this.push(item))
+        } while (this.again)
+      } catch {
+        // Offline or the server is struggling; what is left waits.
+      } finally {
+        await this.count()
+      }
       return sent
-    } catch {
-      this.waiting = await q.size()
-      return 0
     }
+    this.sending = run().finally(() => {
+      this.sending = null
+    })
+    return this.sending
+  }
+
+  /** Changes the server would not take, with the reason, oldest first. */
+  async refused(): Promise<Refused[]> {
+    return (await this.queue()).refused()
+  }
+
+  /** Forgets the refused changes once they have been looked at or saved. */
+  async forgetRefused(): Promise<void> {
+    await (await this.queue()).forgetRefused()
+    await this.count()
   }
 
   private async readAll<T>(table: string): Promise<T[]> {
     const out: T[] = []
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await this.client
+      const { data, error, status } = await this.client
         .from(table)
         .select('*')
         .eq('user_id', this.userId)
         .range(from, from + PAGE - 1)
-      if (error) throw new Error(error.message)
+      check(error, status)
       const rows = (data ?? []) as T[]
       out.push(...rows)
       if (rows.length < PAGE) return out
@@ -376,12 +412,12 @@ export class SupabaseBackend implements Backend {
         this.readAll<DayRow>('days'),
         this.readAll<EntryRow>('journal_entries'),
       ])
-      if (settings.error) throw new Error(settings.error.message)
+      check(settings.error, settings.status)
 
       const byDate: Record<string, Day> = {}
       for (const row of days) if (isDayKey(row.date)) byDate[row.date] = toDay(row)
 
-      const snap: Snapshot = {
+      let snap: Snapshot = {
         config: { ...DEFAULT_CONFIG, ...((settings.data?.config as Partial<Config> | undefined) ?? {}) },
         activities: activities.length
           ? orderActivities(activities.map(toActivity))
@@ -390,17 +426,23 @@ export class SupabaseBackend implements Backend {
         journal: journal.map(toEntry),
       }
 
-      // The mirror is only ever a copy of what the server holds, so it is
-      // replaced outright rather than merged.
+      // Anything still waiting was made on this device after what the server
+      // holds, so it is laid over the top. Without this a change the server
+      // has not taken yet would vanish from the screen on every reload.
+      const left = await (await this.queue()).items()
+      if (left.length) snap = overlay(snap, left)
+
       await this.mirror.replaceAll(snap)
       this.note = 'Synced'
+      await this.count()
       return snap
     } catch {
       // Offline, or the server is having a bad day. The mirror is what this
-      // account last saw, which is the right thing to show.
-      this.note = 'Offline — showing the last synced copy'
+      // account last saw, with every change made here since, which is the
+      // right thing to show.
+      this.note = 'Offline — showing the copy on this device'
       const local = await this.mirror.load()
-      this.waiting = await (await this.queue()).size()
+      await this.count()
       return local
     }
   }
@@ -444,24 +486,24 @@ export class SupabaseBackend implements Backend {
     await this.mirror.replaceAll(snapshot)
     // A wholesale replace makes every queued change moot: they were edits to
     // a record that no longer exists. Replaying them afterwards would put
-    // deleted days back.
+    // deleted days back. A send already running finishes its current change
+    // first, so the replace still lands last.
     await (await this.queue()).clear()
-    this.waiting = 0
     await this.send({ op: 'replaceAll', snapshot })
   }
 
   /** True when the account has nothing in it — the question sign-in asks. */
   async isEmpty(): Promise<boolean> {
-    const { count, error } = await this.client
+    const days = await this.client
       .from('days')
       .select('date', { count: 'exact', head: true })
       .eq('user_id', this.userId)
-    if (error) throw new Error(error.message)
+    check(days.error, days.status)
     const notes = await this.client
       .from('journal_entries')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', this.userId)
-    if (notes.error) throw new Error(notes.error.message)
-    return (count ?? 0) === 0 && (notes.count ?? 0) === 0
+    check(notes.error, notes.status)
+    return (days.count ?? 0) === 0 && (notes.count ?? 0) === 0
   }
 }

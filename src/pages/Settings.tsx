@@ -12,6 +12,7 @@ import { LocalBackend } from '../lib/backends/localBackend'
 import { SupabaseBackend } from '../lib/backends/supabaseBackend'
 import { carryIsEmpty, describeCarry, planCarry, type CarryPlan } from '../lib/carry'
 import type { Snapshot } from '../lib/backends/types'
+import type { Refused } from '../lib/backends/outbox'
 import {
   CATEGORIES, DEFAULT_ACTIVITIES, type Activity, type CategoryKey, type Config,
 } from '../lib/types'
@@ -579,13 +580,21 @@ function Bring({ snapshot, applySnapshot, setActivities }: {
  */
 function Account() {
   const { session, available, signIn, signOut } = useSession()
-  const { backend, config, activities, days, journal, mergeIn } = useStore()
+  const { backend, config, activities, days, journal, mergeIn, saveNote, refreshNote } = useStore()
   const toast = useToast()
   const [problem, setProblem] = useState('')
   const [offer, setOffer] = useState<CarryPlan | null>(null)
   const [busy, setBusy] = useState(false)
+  const [refused, setRefused] = useState<Refused[]>([])
 
   const cloud = backend instanceof SupabaseBackend ? backend : null
+
+  // Read again whenever the footer changes, which is when a send has finished.
+  useEffect(() => {
+    let live = true
+    void backend.refused?.().then((r) => live && setRefused(r), () => undefined)
+    return () => { live = false }
+  }, [backend, saveNote])
 
   useEffect(() => {
     if (!cloud) {
@@ -628,6 +637,23 @@ function Account() {
     }
   }
 
+  async function leave() {
+    setProblem('')
+    const failed = await signOut()
+    if (failed) setProblem(`Not signed out: ${failed}`)
+  }
+
+  function keepRefused() {
+    const text = JSON.stringify({ anchor: 'changes-not-accepted', refused }, null, 2)
+    download(`anchor-not-accepted-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', text)
+  }
+
+  async function dropRefused() {
+    await backend.forgetRefused?.()
+    setRefused([])
+    refreshNote()
+  }
+
   if (session.status !== 'in') {
     return (
       <Block
@@ -646,8 +672,31 @@ function Account() {
     <Block title="Account" note={backend.describe()}>
       <div className="row">
         <span className="lab">{session.email}</span>
-        <button type="button" className="ghost" onClick={() => void signOut()}>Sign out</button>
+        <button type="button" className="ghost" onClick={() => void leave()}>Sign out</button>
       </div>
+      {problem && <p className="warn" role="alert">{problem}</p>}
+
+      {refused.length > 0 && (
+        <div className="prev">
+          <h4>
+            {refused.length} {refused.length === 1 ? 'change was' : 'changes were'} not accepted by your account
+          </h4>
+          <p className="cap">
+            They are still on this device, but the account would not take them, so other devices will
+            not see them. Save them to a file before dismissing them.
+          </p>
+          <ul className="cap">
+            {refused.slice(0, 5).map((r, i) => (
+              <li key={i}>{refusedLabel(r)}: {r.reason}</li>
+            ))}
+            {refused.length > 5 && <li>and {refused.length - 5} more</li>}
+          </ul>
+          <div className="row">
+            <button type="button" onClick={keepRefused}>Save to a file</button>
+            <button type="button" className="ghost" onClick={() => void dropRefused()}>Dismiss</button>
+          </div>
+        </div>
+      )}
 
       {offer && (
         <div className="prev">
@@ -666,11 +715,26 @@ function Account() {
       )}
 
       <p className="cap">
-        Signing out leaves this account untouched and puts Anchor back on the record kept on this
-        device alone.
+        Signing out affects this device only. It leaves the account untouched and puts Anchor back on
+        the record kept on this device alone.
       </p>
     </Block>
   )
+}
+
+/** What a refused change was about, in a few words. */
+function refusedLabel(r: Refused): string {
+  const p = r.item
+  switch (p.op) {
+    case 'day': return `The day ${p.day.date}`
+    case 'deleteDay': return `Clearing ${p.date}`
+    case 'entry': return `The note “${p.entry.title || p.entry.date}”`
+    case 'deleteEntry': return 'Deleting a note'
+    case 'config': return 'Settings'
+    case 'activities': return 'Your boxes'
+    case 'many': return `${p.days.length} days and ${p.entries.length} notes`
+    case 'replaceAll': return 'A restore or import'
+  }
 }
 
 /* ──────────────────────────────── take out ──────────────────────────── */

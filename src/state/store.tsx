@@ -8,6 +8,7 @@ import { todayKey } from '../lib/date'
 import type { Backend, Snapshot } from '../lib/backends/types'
 import { LocalBackend } from '../lib/backends/localBackend'
 import { loadCalendar, type VaisnavaCalendar } from '../lib/calendar'
+import { safeActivity, safeDay, safeEntry } from '../lib/limits'
 
 interface StoreValue {
   ready: boolean
@@ -32,6 +33,8 @@ interface StoreValue {
   applySnapshot: (next: Snapshot) => Promise<void>
   /** Adds many days and notes at once; a day given replaces the one held. */
   mergeIn: (days: Day[], notes: JournalEntry[]) => Promise<void>
+  /** Reads the save line again, after something outside a write changed it. */
+  refreshNote: () => void
 }
 
 const Ctx = createContext<StoreValue | null>(null)
@@ -57,6 +60,8 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   const [saveNote, setSaveNote] = useState('Opening…')
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  /** Read by setConfig, which must not write defaults over a record still loading. */
+  const loaded = useRef(false)
 
   useEffect(() => {
     let live = true
@@ -67,6 +72,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
         setActivitiesState(orderActivities(snap.activities))
         setDays(snap.days)
         setJournal(snap.journal)
+        loaded.current = true
         setReady(true)
         setSaveNote(be.describe())
       },
@@ -157,7 +163,8 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   )
 
   const replaceDay = useCallback(
-    (day: Day) => {
+    (raw: Day) => {
+      const day = safeDay(raw)
       setDays((prev) => ({ ...prev, [day.date]: day }))
       later(`day:${day.date}`, () => be.saveDay(day))
     },
@@ -172,7 +179,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
           if (config.autoEkadasi && calendar?.isEkadasi(date)) d.type = 'ek'
           return d
         })()
-        const next = change(base)
+        const next = safeDay(change(base))
         later(`day:${date}`, () => be.saveDay(next))
         return { ...prev, [date]: next }
       })
@@ -182,6 +189,9 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
 
   const setConfig = useCallback(
     (change: (c: Config) => Config) => {
+      // Before the record has loaded, the settings on screen are the
+      // defaults; saving a change to them would write those over the real ones.
+      if (!loaded.current) return
       setConfigState((prev) => {
         const next = change(prev)
         // Settings are chosen, not typed, so there is no storm to hold back:
@@ -198,7 +208,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
 
   const setActivities = useCallback(
     (next: Activity[]) => {
-      const ordered = orderActivities(next)
+      const ordered = orderActivities(next.map(safeActivity))
       setActivitiesState(ordered)
       later('activities', () => be.saveActivities(ordered))
     },
@@ -206,7 +216,8 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   )
 
   const addEntry = useCallback(
-    (entry: JournalEntry) => {
+    (raw: JournalEntry) => {
+      const entry = safeEntry(raw)
       setJournal((prev) => [entry, ...prev])
       later(`entry:${entry.id}`, () => be.saveEntry(entry))
     },
@@ -216,7 +227,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   const updateEntry = useCallback(
     (id: string, change: (e: JournalEntry) => JournalEntry) => {
       setJournal((prev) => {
-        const next = prev.map((e) => (e.id === id ? change(e) : e))
+        const next = prev.map((e) => (e.id === id ? safeEntry(change(e)) : e))
         const changed = next.find((e) => e.id === id)
         if (changed) later(`entry:${id}`, () => be.saveEntry(changed))
         return next
@@ -234,7 +245,13 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   )
 
   const applySnapshot = useCallback(
-    async (next: Snapshot) => {
+    async (given: Snapshot) => {
+      const next: Snapshot = {
+        ...given,
+        activities: given.activities.map(safeActivity),
+        days: Object.fromEntries(Object.entries(given.days).map(([k, d]) => [k, safeDay(d)])),
+        journal: given.journal.map(safeEntry),
+      }
       setConfigState(next.config)
       setActivitiesState(orderActivities(next.activities))
       setDays(next.days)
@@ -246,7 +263,9 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   )
 
   const mergeIn = useCallback(
-    async (more: Day[], notes: JournalEntry[]) => {
+    async (givenDays: Day[], givenNotes: JournalEntry[]) => {
+      const more = givenDays.map(safeDay)
+      const notes = givenNotes.map(safeEntry)
       setDays((prev) => {
         const next = { ...prev }
         for (const d of more) next[d.date] = d
@@ -262,16 +281,18 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     [be],
   )
 
+  const refreshNote = useCallback(() => setSaveNote(be.describe()), [be])
+
   const value = useMemo<StoreValue>(
     () => ({
       ready, config, activities, days, journal, calendar, today, backend: be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote,
     }),
     [
       ready, config, activities, days, journal, calendar, today, be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote,
     ],
   )
 
