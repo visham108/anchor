@@ -205,7 +205,10 @@ export function Radar({ points, colour = 'var(--s)', format, height = 300 }: {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   const cx = w / 2
   const cy = h / 2
-  const R = Math.max(10, Math.min(w, h) / 2 - 40)
+  // The side labels sit beside the web, so on a narrow screen the web
+  // shrinks until the widest of them fits rather than running off the edge.
+  const labelW = Math.max(0, ...points.map((p) => (p.label.length + format(p.value).length) * 7 + 5))
+  const R = Math.max(10, Math.min(h / 2 - 40, w / 2 - 24 - labelW))
   const n = points.length
   const angle = (i: number) => (i / n) * Math.PI * 2
   const ring = (f: number) => points.map((_, i) => at(cx, cy, R * f, angle(i)).join(',')).join(' ')

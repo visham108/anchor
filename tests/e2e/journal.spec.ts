@@ -117,3 +117,30 @@ test('the command palette changes the theme', async ({ page }) => {
   await box.press('Enter')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })
+
+test('a tag can be picked, typed in its own field, and taken off without editing the words', async ({ page }) => {
+  await write(page, 'Sixteen rounds before the sun. #japa')
+  const box = page.getByLabel('Write a new note')
+  const tags = page.locator('.journalTop').getByRole('group', { name: 'Tags for this note' })
+
+  // A tag used before is offered, and picking it writes it in.
+  await box.fill('A long class on the Bhāgavatam.')
+  await tags.getByRole('button', { name: '#japa' }).click()
+  await expect(box).toHaveValue('A long class on the Bhāgavatam.\n#japa ')
+  await expect(tags.getByRole('button', { name: '#japa' })).toHaveAttribute('aria-pressed', 'true')
+
+  // A new one is typed without the #, and joins the line of tags.
+  await tags.getByLabel('New tag').fill('Hearing')
+  await tags.getByLabel('New tag').press('Enter')
+  await expect(box).toHaveValue('A long class on the Bhāgavatam.\n#japa #hearing ')
+  await expect(tags.getByLabel('New tag')).toHaveValue('')
+
+  // Unpicking takes it off again.
+  await tags.getByRole('button', { name: '#japa' }).click()
+  await expect(box).toHaveValue('A long class on the Bhāgavatam.\n#hearing')
+
+  await page.getByRole('button', { name: 'Save note' }).click()
+  await page.locator('.tagbar').getByRole('button', { name: /^#hearing/ }).click()
+  await expect(page.locator('.jcard')).toHaveCount(1)
+  await expect(page.locator('.jcard')).toContainText('Bhāgavatam')
+})

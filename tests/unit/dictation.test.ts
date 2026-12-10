@@ -77,6 +77,7 @@ describe('writing what was heard into a note', () => {
     const { text } = insertDictation('Sixteen rounds.', 15, 'hashtag japa')
     expect(text).toBe('Sixteen rounds. #japa')
     expect(extractTags(text)).toEqual(['japa'])
+    expect(insertDictation('', 0, 'sixteen rounds full stop hashtag japa', { pause: true }).text).toBe('Sixteen rounds. #japa')
   })
 
   it('changes nothing when nothing was heard', () => {
@@ -109,5 +110,46 @@ describe('repeats from Chrome on Android', () => {
 
   it('keeps the punctuation a repeat runs into', () => {
     expect(freshWords('hello', 'hello, world')).toBe(', world')
+  })
+})
+
+describe('a pause ends a sentence', () => {
+  it('puts a full stop where the speaker paused, and a capital after it', () => {
+    let note = insertDictation('', 0, 'chanted sixteen rounds this morning', { pause: true })
+    expect(note.text).toBe('Chanted sixteen rounds this morning.')
+    note = insertDictation(note.text, note.caret, 'then heard a class on the Gita', { pause: true })
+    expect(note.text).toBe('Chanted sixteen rounds this morning. Then heard a class on the Gita.')
+  })
+
+  it('asks when the sentence opens like a question', () => {
+    expect(insertDictation('', 0, 'why was the morning so slow', { pause: true }).text).toBe('Why was the morning so slow?')
+    expect(insertDictation('', 0, 'it rained full stop did I still go', { pause: true }).text).toBe('It rained. Did I still go?')
+    expect(insertDictation('', 0, 'whatever happens keep chanting', { pause: true }).text).toBe('Whatever happens keep chanting.')
+  })
+
+  it('leaves a phrase that already ends in a mark', () => {
+    expect(insertDictation('', 0, 'first comma', { pause: true }).text).toBe('First,')
+    expect(insertDictation('', 0, 'Was it enough?', { pause: true }).text).toBe('Was it enough?')
+    expect(insertDictation('', 0, 'three things colon', { pause: true }).text).toBe('Three things:')
+    expect(insertDictation('', 0, 'one line new line', { pause: true }).text).toBe('One line\n')
+  })
+
+  it('ends a sentence after a tag without taking the stop into it', () => {
+    const { text } = insertDictation('', 0, 'a good day hashtag japa', { pause: true })
+    expect(text).toBe('A good day #japa.')
+    expect(extractTags(text)).toEqual(['japa'])
+    expect(insertDictation('', 0, 'sixteen rounds full stop hashtag japa', { pause: true }).text).toBe('Sixteen rounds. #japa')
+  })
+
+  it('carries on into the rest of a line when spoken into the middle of it', () => {
+    expect(insertDictation('Morning  and evening.', 8, 'japa', { pause: true }).text).toBe('Morning japa and evening.')
+    expect(insertDictation('First.\nSecond.', 6, 'and more', { pause: true }).text).toBe('First. And more.\nSecond.')
+  })
+
+  it('takes more spoken marks', () => {
+    expect(shapeSpeech('japa dash sixteen rounds')).toBe('japa – sixteen rounds')
+    expect(shapeSpeech('a quiet day open bracket mostly close bracket')).toBe('a quiet day (mostly)')
+    expect(shapeSpeech('and then dot dot dot')).toBe('and then…')
+    expect(shapeSpeech('done full-stop')).toBe('done.')
   })
 })

@@ -325,12 +325,19 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
               const x = xAt(m.index)
               const y = yAt(m.value)
               const above = k === 0
-              const anchor = x < left + 50 ? 'start' : x > w - PAD.right - 50 ? 'end' : 'middle'
+              // A low on the baseline has no room under it before the dates,
+              // so its name goes beside the point, on the side with more room.
+              const beside = !above && y + 19 > PAD.top + plotH - 2
+              const anchor = beside
+                ? (x > left + plotW / 2 ? 'end' : 'start')
+                : x < left + 50 ? 'start' : x > w - PAD.right - 50 ? 'end' : 'middle'
+              const tx = beside ? x + (anchor === 'end' ? -10 : 10) : x
+              const ty = beside ? y - 8 : above ? Math.max(11, y - 10) : y + 19
               return (
                 <g key={k === 0 ? 'hi' : 'lo'}>
                   <circle cx={x} cy={y} r="5.5" fill="var(--panel)" stroke={marked.colour} strokeWidth="2" />
                   <text
-                    x={x} y={above ? Math.max(11, y - 10) : Math.min(PAD.top + plotH + 14, y + 19)}
+                    x={tx} y={ty}
                     textAnchor={anchor} fontSize="12" fontWeight="600" fill="var(--ink)"
                   >
                     {above ? 'Highest' : 'Lowest'} {format(m.value)}

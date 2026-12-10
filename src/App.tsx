@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ChartNoAxesColumnIncreasing, Feather, SlidersHorizontal } from 'lucide-react'
+import { ChartNoAxesColumnIncreasing, Feather, Moon, SlidersHorizontal, Sun } from 'lucide-react'
 import { Mark } from './components/ui'
 import { Palette } from './components/Palette'
 import { Today } from './pages/Today'
@@ -11,15 +11,61 @@ import { useStore } from './state/store'
 import { useToast } from './state/toasts'
 import { reloadToNewBuild, watchForUpdates } from './lib/updates'
 
-/** The theme choice reaches the document, so `light-dark()` can resolve it. */
+/** The page colour behind each theme, for the browser's and phone's chrome. */
+const CHROME = { light: '#f3f4f8', dark: '#0a0f1e' } as const
+
+/**
+ * The theme choice reaches the document, so `light-dark()` can resolve it,
+ * and the browser's own bar follows it rather than the device's setting.
+ */
 function Theme() {
   const { config } = useStore()
   useEffect(() => {
     const root = document.documentElement
     if (config.theme === 'system') delete root.dataset.theme
     else root.dataset.theme = config.theme
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      const own = meta.media.includes('light') ? CHROME.light : CHROME.dark
+      meta.content = config.theme === 'system' ? own : CHROME[config.theme]
+    }
   }, [config.theme])
   return null
+}
+
+/** Whether the device itself asks for dark, kept current as it changes. */
+function useDeviceDark(): boolean {
+  const query = '(prefers-color-scheme: dark)'
+  const [dark, setDark] = useState(() => window.matchMedia?.(query).matches ?? false)
+  useEffect(() => {
+    const m = window.matchMedia?.(query)
+    if (!m) return
+    const on = () => setDark(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return dark
+}
+
+/**
+ * Light or dark in one tap, from any page. It flips what is on the screen;
+ * "Match the device" stays a choice in Settings.
+ */
+function ThemeSwitch({ className }: { className: string }) {
+  const { config, setConfig } = useStore()
+  const deviceDark = useDeviceDark()
+  const dark = config.theme === 'system' ? deviceDark : config.theme === 'dark'
+  const next = dark ? 'light' : 'dark'
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={`Switch to the ${next} theme`}
+      title={`Switch to the ${next} theme`}
+      onClick={() => setConfig((c) => ({ ...c, theme: next }))}
+    >
+      {dark ? <Sun className="navIcon" aria-hidden="true" /> : <Moon className="navIcon" aria-hidden="true" />}
+    </button>
+  )
 }
 
 /**
@@ -105,12 +151,14 @@ function Shell() {
           <ChartNoAxesColumnIncreasing className="navIcon" aria-hidden="true" />
         </Tab>
         <span className="spacer" />
+        <ThemeSwitch className="themeSwitch inRail" />
         <Tab to="/settings" match={['/settings']} label="Settings">
           <SlidersHorizontal className="navIcon" aria-hidden="true" />
         </Tab>
       </nav>
 
       <main className="main">
+        <ThemeSwitch className="themeSwitch onPage" />
         {!ready ? (
           <div className="waiting">
             <Mark size={44} />

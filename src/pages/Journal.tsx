@@ -8,6 +8,7 @@ import {
 } from '../lib/journal'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { useStore } from '../state/store'
+import { TagPicker } from '../components/Tags'
 import { useToast } from '../state/toasts'
 import type { JournalEntry } from '../lib/types'
 import { plural } from '../lib/plural'
@@ -363,6 +364,7 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
           }
         }}
       />
+      <TagPicker text={draft} setText={setDraft} />
       <div className="foot">
         <DictationHint dictation={dictation}>{['Esc discards.', saveHint()].filter(Boolean).join(' ')}</DictationHint>
         <div className="row">
@@ -380,7 +382,6 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
   const [text, setText, clearText] = useDraft('new')
   const box = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(box, text, setText)
-  const tags = extractTags(text)
 
   function save() {
     const body = dictation.finish().trim()
@@ -409,9 +410,10 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
           if (e.key === 'Escape' && dictation.listening) dictation.stop()
         }}
       />
+      <TagPicker text={text} setText={setText} />
       <div className="foot">
         <DictationHint dictation={dictation}>
-          {tags.length > 0 ? `Filing under ${tags.map((t) => `#${t}`).join(', ')}` : ['A #tag files it.', saveHint()].filter(Boolean).join(' ')}
+          {['A #tag files it.', saveHint()].filter(Boolean).join(' ')}
         </DictationHint>
         <div className="row">
           <DictateButton dictation={dictation} />

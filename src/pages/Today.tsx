@@ -18,6 +18,7 @@ import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 import { useStore } from '../state/store'
+import { TagPicker } from '../components/Tags'
 import { useToast } from '../state/toasts'
 import { usePageTitle } from '../lib/title'
 import type { Activity, CategoryKey, Config, Day } from '../lib/types'
@@ -510,6 +511,7 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
             if (e.key === 'Escape' && dictation.listening) dictation.stop()
           }}
         />
+        <TagPicker text={text} setText={setText} />
         <div className="foot">
           <DictationHint dictation={dictation}>
             {['A #tag files it.', saveHint()].filter(Boolean).join(' ')}

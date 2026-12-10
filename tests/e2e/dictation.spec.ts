@@ -95,6 +95,11 @@ async function fail(page: Page, error: string) {
   }, error)
 }
 
+/** Whether the page runs as Chrome on Android, whose results repeat and run on. */
+async function onAndroid(page: Page): Promise<boolean> {
+  return page.evaluate(() => /Android/i.test(navigator.userAgent))
+}
+
 async function speech(page: Page) {
   return page.evaluate(() => {
     const s = (window as unknown as { __speech: Speech }).__speech
@@ -118,7 +123,7 @@ test.describe('in the journal', () => {
 
     await page.getByRole('button', { name: 'Speak' }).click()
     await expect(page.getByRole('button', { name: 'Stop listening' })).toBeVisible()
-    await expect(hint).toContainText('Say “comma”, “full stop” or “new paragraph” as you go.')
+    await expect(hint).toContainText('A pause ends a sentence; say “comma” or “new paragraph” as you go.')
     await expect(page.getByRole('status').filter({ hasText: 'Listening' })).toHaveCount(1)
 
     // Words still settling are shown, not written.
@@ -154,7 +159,7 @@ test.describe('in the journal', () => {
     await expect(page.locator('.hint.heard')).toHaveText('a quiet mind after mangala arati')
 
     await page.getByRole('button', { name: 'Save note' }).click()
-    await expect(page.locator('.jcard .jbody')).toHaveText('A quiet mind after mangala arati')
+    await expect(page.locator('.jcard .jbody')).toHaveText('A quiet mind after mangala arati.')
     await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
     await expect(page.getByLabel('Write a new note')).toHaveValue('')
     expect(await speech(page)).toMatchObject({ aborts: 1, running: false })
@@ -194,10 +199,11 @@ test.describe('in the journal', () => {
     expect((await speech(page)).starts).toBe(2)
     await expect(page.getByRole('button', { name: 'Stop listening' })).toBeVisible()
     await hear(page, [['second thought', true]])
-    await expect(box).toHaveValue('First thought second thought')
+    // A pause ends each sentence; on Android, the end of the run does.
+    await endRun(page)
+    await expect(box).toHaveValue('First thought. Second thought.')
 
     // Three runs in a row that hear nothing, and it stops without complaint.
-    await endRun(page)
     for (let i = 0; i < 3; i++) await endRun(page)
     await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
     await expect(page.locator('.hint.problem')).toHaveCount(0)
@@ -221,7 +227,8 @@ test.describe('in the journal', () => {
     await hear(page, [['one thought', true], [' and another', false]], 1)
     await endRun(page)
 
-    await expect(box).toHaveValue('One thought and another')
+    // Android's results run on across pauses, so only the run's end closes it.
+    await expect(box).toHaveValue(await onAndroid(page) ? 'One thought and another.' : 'One thought. And another.')
     await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
     await expect(page.locator('.hint.problem')).toHaveCount(0)
   })
@@ -235,7 +242,7 @@ test.describe('in the journal', () => {
 
     await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible()
     await expect(page.locator('.hint.problem')).toHaveCount(0)
-    await expect(page.getByLabel('Write a new note')).toHaveValue('First part')
+    await expect(page.getByLabel('Write a new note')).toHaveValue('First part.')
   })
 
   test('once a spoken note is saved, typing is left where it is', async ({ page }) => {
@@ -244,7 +251,9 @@ test.describe('in the journal', () => {
     await page.getByRole('button', { name: 'Speak' }).click()
     await hear(page, [['a short line', true], [' still coming', false]])
     await page.getByRole('button', { name: 'Save note' }).click()
-    await expect(page.locator('.jcard .jbody')).toHaveText('A short line still coming')
+    await expect(page.locator('.jcard .jbody')).toHaveText(
+      await onAndroid(page) ? 'A short line still coming.' : 'A short line. Still coming.',
+    )
 
     await box.fill('Typed afterwards, well past where the last words ended')
     await box.press('X')
@@ -298,6 +307,9 @@ test.describe('in the journal', () => {
     await hear(page, [['hare krishna hare rama', true]])
     await hear(page, [['hare krishna hare rama', true]])
     await expect(box).toHaveValue('Hare krishna hare rama')
+    // Its results do not mark the pauses, so the sentence ends with the run.
+    await page.getByRole('button', { name: 'Stop listening' }).click()
+    await expect(box).toHaveValue('Hare krishna hare rama.')
   })
 })
 

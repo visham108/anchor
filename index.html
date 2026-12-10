@@ -6,15 +6,17 @@
 <!--CSP-->
 <title>Anchor</title>
 <meta name="description" content="Daily minimums, sādhana and journal, in one place.">
-<meta name="theme-color" content="#eaebe7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e1014" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0f1e" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Anchor">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- "default", not "black-translucent": the translucent bar always draws
+     white text, which vanishes over the light theme. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <!-- Type is served from the app itself, not a font CDN: Anchor is installable
      and used offline, and it should not tell a third party when you open it.
      Only the two faces that paint first are preloaded; the latin-ext files

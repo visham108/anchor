@@ -115,7 +115,7 @@ test('both exports merge, and the overlap agrees', async ({ page }) => {
   // a cell per box per day — four thousand of them — so this one gets room.
   await page.goto('/#/insights')
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'This year' }).click()
-  await expect(page.getByRole('heading', { name: /given across 34\d of 34\d days/ })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText(/given across 34\d of 34\d days/)).toBeVisible({ timeout: 20_000 })
 })
 
 test('an import can be undone', async ({ page }) => {
@@ -334,4 +334,29 @@ test('at the foot of the page, the contents mark the last section', async ({ pag
   await page.evaluate(() => window.scrollTo(0, 0))
   await contents.getByRole('button', { name: 'Take it with you' }).click()
   await expect(contents.getByRole('button', { name: 'Take it with you' })).toHaveAttribute('aria-current', 'location')
+})
+
+test('light or dark is one tap from any page, and is remembered', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/#/journal')
+  const root = page.locator('html')
+  await expect(root).not.toHaveAttribute('data-theme', /./)
+  // The switch for this screen size: the rail's on a wide one, the page's on a phone.
+  const flip = page.getByRole('button', { name: 'Switch to the light theme' }).locator('visible=true')
+  await flip.click()
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#f3f4f8')
+  expect(await page.evaluate(() => getComputedStyle(document.body).colorScheme)).toContain('light')
+
+  await page.reload()
+  await expect(root).toHaveAttribute('data-theme', 'light')
+  await page.getByRole('button', { name: 'Switch to the dark theme' }).locator('visible=true').click()
+  await expect(root).toHaveAttribute('data-theme', 'dark')
+
+  // Settings still offers the device's own choice.
+  await page.goto('/#/settings')
+  await page.getByRole('button', { name: 'Match the device' }).click()
+  await expect(root).not.toHaveAttribute('data-theme', /./)
+  await expect(page.locator('meta[name="theme-color"][media*="light"]')).toHaveAttribute('content', '#f3f4f8')
+  await expect(page.locator('meta[name="theme-color"][media*="dark"]')).toHaveAttribute('content', '#0a0f1e')
 })

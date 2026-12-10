@@ -198,3 +198,52 @@ export function longestWritingRun(entries: JournalEntry[]): { days: number; from
   }
   return best
 }
+
+/** A tag as it may be typed into the picker: "#Japa ", "japa" and "Japa" are one. */
+export function cleanTag(raw: string): string {
+  const m = raw.normalize('NFC').trim().replace(/^#+/, '').match(/^[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*/u)
+  return m ? normalTag(m[0]) : ''
+}
+
+/** A line holding nothing but tags, where a picked tag is put. */
+const TAG_LINE = /^(?:#[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*[ \t]*)+$/u
+
+/**
+ * Files a note under a tag without the tag being typed: it joins a last line
+ * of tags if there is one, or starts one under the words.
+ */
+export function addTag(body: string, raw: string): string {
+  const tag = cleanTag(raw)
+  if (!tag || extractTags(body).includes(tag)) return body
+  const text = body.replace(/\s+$/, '')
+  if (!text) return `#${tag} `
+  const lines = text.split('\n')
+  const last = lines[lines.length - 1]
+  if (TAG_LINE.test(last.trim())) return `${text} #${tag} `
+  return `${text}\n#${tag} `
+}
+
+/**
+ * Takes a tag off a note. On a line of tags it goes; inside a sentence only
+ * the # goes, so "a morning of #japa" reads as "a morning of japa".
+ */
+export function dropTag(body: string, raw: string): string {
+  const tag = cleanTag(raw)
+  if (!tag) return body
+  const hashed = new RegExp(`(^|\\s)#(${escapeRe(tag)})(?![\\p{L}\\p{M}\\p{N}_-])`, 'giu')
+  const out: string[] = []
+  for (const line of body.normalize('NFC').split('\n')) {
+    if (!TAG_LINE.test(line.trim())) {
+      out.push(line.replace(hashed, '$1$2'))
+      continue
+    }
+    const left = line.replace(hashed, '').replace(/[ \t]{2,}/g, ' ').trim()
+    // A line of tags left empty goes, with its break.
+    if (left) out.push(left)
+  }
+  return out.join('\n').replace(/\s+$/, '')
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}

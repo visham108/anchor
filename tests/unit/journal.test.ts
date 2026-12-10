@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  extractTags, groupByDay, highlight, longestWritingRun, newEntry,
+  addTag, cleanTag, dropTag, extractTags, groupByDay, highlight, longestWritingRun, newEntry,
   searchEntries, tagCounts, wordCount, writingHeat, writingStreak,
 } from '../../src/lib/journal'
 import type { JournalEntry } from '../../src/lib/types'
@@ -179,5 +179,37 @@ describe('accents', () => {
   it('filters by a tag whatever its spelling', () => {
     const e = [{ ...entry('2026-01-01', 'x'), tags: ['seva\u0304'] }]
     expect(searchEntries(e, { tags: ['Sevā'] })).toHaveLength(1)
+  })
+})
+
+describe('tags picked rather than typed', () => {
+  it('starts a line of tags under the words, then joins it', () => {
+    let body = addTag('A quiet morning.', 'Japa')
+    expect(body).toBe('A quiet morning.\n#japa ')
+    body = addTag(body, '#sevā')
+    expect(body).toBe('A quiet morning.\n#japa #sevā ')
+    expect(extractTags(body)).toEqual(['japa', 'sevā'])
+  })
+
+  it('writes a tag into an empty note, and never twice', () => {
+    expect(addTag('', 'reading')).toBe('#reading ')
+    expect(addTag('Read with the #Reading group', 'reading')).toBe('Read with the #Reading group')
+    expect(addTag('words', '  ')).toBe('words')
+  })
+
+  it('takes a tag off a line of tags, and the line when it is the last', () => {
+    expect(dropTag('A quiet morning.\n#japa #sevā', 'japa')).toBe('A quiet morning.\n#sevā')
+    expect(dropTag('A quiet morning.\n#japa', 'japa')).toBe('A quiet morning.')
+  })
+
+  it('keeps the word when the tag sits inside a sentence', () => {
+    expect(dropTag('A morning of #japa and #kirtan.', 'japa')).toBe('A morning of japa and #kirtan.')
+    expect(dropTag('#Japa first, then #japanese class', 'japa')).toBe('Japa first, then #japanese class')
+  })
+
+  it('reads a typed tag the way the note does', () => {
+    expect(cleanTag('#Sevā ')).toBe('sevā')
+    expect(cleanTag('kirtan, japa')).toBe('kirtan')
+    expect(cleanTag('#')).toBe('')
   })
 })

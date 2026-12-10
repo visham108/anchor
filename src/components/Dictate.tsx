@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Mic } from 'lucide-react'
-import { freshWords, insertDictation, shapeSpeech } from '../lib/dictation'
+import { closeSentence, freshWords, insertDictation, shapeSpeech } from '../lib/dictation'
 
 /*
  * Speaking a note instead of typing it, through the browser's own speech
@@ -163,14 +163,36 @@ export function useDictation(
     let stopTimer = 0
     const me = { end: () => void finish() }
 
-    function write(words: string): boolean {
+    /**
+     * Writes a phrase the recogniser has finished. It ends where the speaker
+     * paused, except on Android, whose results run on across pauses and are
+     * ended by `close` when a run is over.
+     */
+    function write(words: string, pause = true): boolean {
       const { text: now, setText: set } = latest.current
-      const { text: next, caret: after } = insertDictation(now, caret.current ?? now.length, words)
+      const { text: next, caret: after } = insertDictation(now, caret.current ?? now.length, words, { pause })
+      return put(now, next, after, set)
+    }
+
+    /** Where the last write left the caret: a sentence is closed only there. */
+    let wroteAt: number | null = null
+
+    function close() {
+      // The caret is where the words ended unless the person has put it
+      // somewhere else since, and then it is not this sentence to end.
+      if (wroteAt === null || caret.current !== wroteAt) return
+      const { text: now, setText: set } = latest.current
+      const { text: next, caret: after } = closeSentence(now, caret.current ?? now.length)
+      put(now, next, after, set)
+    }
+
+    function put(now: string, next: string, after: number, set: (t: string) => void): boolean {
       if (next === now) return false
       latest.current = { text: next, setText: set }
       caret.current = after
       moved.current = false
       place.current = after
+      wroteAt = after
       set(next)
       return true
     }
@@ -233,7 +255,7 @@ export function useDictation(
           }
           const fresh = ANDROID ? freshWords(s.lastFinal, said) : said
           if (ANDROID) s.lastFinal = said
-          if (write(fresh)) s.wrote = true
+          if (write(fresh, !ANDROID)) s.wrote = true
         }
         s.heard = (ANDROID ? freshWords(s.lastFinal, unsettled) : unsettled).trim()
         setHeard(s.heard)
@@ -257,6 +279,7 @@ export function useDictation(
       r.onend = () => {
         if (rec !== r) return
         if (!s.discard && s.heard && write(s.heard)) s.wrote = true
+        else if (!s.discard && ANDROID && s.wrote) close()
         s.heard = ''
         setHeard('')
         if (!s.gotResult) s.emptyRuns += 1
@@ -295,7 +318,10 @@ export function useDictation(
       window.clearTimeout(stopTimer)
       stopTimer = window.setTimeout(() => {
         if (rec !== r) return
-        if (session && !session.discard && session.heard) write(session.heard)
+        if (session && !session.discard) {
+          if (session.heard) write(session.heard)
+          else if (ANDROID && session.wrote) close()
+        }
         try {
           r.abort()
         } catch {
@@ -319,7 +345,10 @@ export function useDictation(
     }
 
     function finish(): string {
-      if (session && !session.discard && session.heard) write(session.heard)
+      if (session && !session.discard) {
+        if (session.heard) write(session.heard)
+        else if (ANDROID && session.wrote) close()
+      }
       cancel()
       return latest.current.text
     }
@@ -395,7 +424,7 @@ export function DictationHint({ dictation, children }: { dictation: Dictation; c
   if (listening && heard) {
     shown = <span className="hint heard" aria-hidden="true">{lastWords(shapeSpeech(heard))}</span>
   } else if (listening) {
-    shown = <span className="hint" aria-hidden="true">Listening. Say “comma”, “full stop” or “new paragraph” as you go.</span>
+    shown = <span className="hint" aria-hidden="true">Listening. A pause ends a sentence; say “comma” or “new paragraph” as you go.</span>
   } else if (problem) {
     shown = <span className="hint problem" aria-hidden="true">{problem}</span>
   } else {
@@ -405,7 +434,7 @@ export function DictationHint({ dictation, children }: { dictation: Dictation; c
     <>
       {shown}
       <span className="sr" role="status">
-        {listening ? 'Listening. Say comma, full stop or new paragraph as you go.' : problem ?? ''}
+        {listening ? 'Listening. A pause ends a sentence; say comma or new paragraph as you go.' : problem ?? ''}
       </span>
     </>
   )
