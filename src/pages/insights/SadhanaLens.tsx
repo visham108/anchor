@@ -8,7 +8,7 @@ import { isTracked, minutesReader } from '../../lib/day'
 import { evaluateBadges, type BadgeDay } from '../../lib/sadhana/badges'
 import { PROGRAM_SECTIONS, barometerTier, scoreDay, type ScoreComponent } from '../../lib/sadhana/scoring'
 import {
-  COMPONENTS, counted, periodFigures, sadhanaBuckets, sadhanaSeries, sadhanaSummary, scoreByWeekday,
+  bloopRuns, COMPONENTS, counted, periodFigures, sadhanaBuckets, sadhanaSeries, sadhanaSummary, scoreByWeekday,
   type Measure, type SadhanaRow,
 } from '../../lib/insights/sadhana'
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Grain } from '../../lib/insights/trend'
@@ -73,6 +73,7 @@ export function SadhanaLens({ range }: { range: Range }) {
   const rows = span
   const nights = useMemo(() => nightsBy(rows, grain), [rows, grain])
   const summary = useMemo(() => sadhanaSummary(rows), [rows])
+  const runs = useMemo(() => bloopRuns(rows), [rows])
   const figures = useMemo(() => periodFigures(rows, measure), [rows, measure])
   const buckets = useMemo(() => sadhanaBuckets(rows, grain), [rows, grain])
   const weekdays = useMemo(() => scoreByWeekday(rows), [rows])
@@ -227,6 +228,9 @@ export function SadhanaLens({ range }: { range: Range }) {
             { key: 'bloops', value: String(figures.bloops), label: 'Bloops', note: `in ${summary.loggedDays} logged days` },
             { key: 'free', value: String(bloopFree), label: 'Bloop-free days', note: `${summary.bloopFreeRun} in a row now`, lit: figures.bloops === 0 },
             { key: 'rate', value: pct(figures.bloopRate), label: 'Bloop rate' },
+            { key: 'freeRun', value: runs.longestFree ? dayCount(runs.longestFree.length) : '—', label: 'Longest bloop-free run', note: runs.longestFree ? runSpan(runs.longestFree) : undefined, lit: runs.longestFree != null && runs.longestFree.length === summary.bloopFreeRun },
+            { key: 'bloopRun', value: runs.longestBloop ? dayCount(runs.longestBloop.length) : '—', label: 'Longest run of bloops', note: runs.longestBloop ? runSpan(runs.longestBloop) : 'none in range' },
+            { key: 'slip', value: runs.typicalSlip == null ? '—' : dayCount(runs.typicalSlip), label: 'A slip usually lasts', note: runs.afterBloop == null || runs.afterClear == null ? undefined : `${Math.round(runs.afterBloop)}% of bloops are followed by another, against ${Math.round(runs.afterClear)}% of clear days` },
           ]}
         />
       </Figure>
@@ -620,4 +624,15 @@ function weekdayTitle(weekdays: Array<{ weekday: number; score: number; days: nu
   const worst = live.reduce((a, b) => (b.score < a.score ? b : a))
   if (best.score === worst.score) return 'Every day of the week scores alike'
   return `${WEEKDAY_NAMES[best.weekday]} scores highest, ${WEEKDAY_NAMES[worst.weekday]} lowest`
+}
+
+function dayCount(n: number): string {
+  const v = Number.isInteger(n) ? String(n) : n.toFixed(1)
+  return `${v} ${n === 1 ? 'day' : 'days'}`
+}
+
+/** "3 Feb – 14 Apr", or one date for a run of one day. */
+function runSpan(r: { from: string; to: string }): string {
+  const short = (d: string) => formatDay(d, { year: undefined })
+  return r.from === r.to ? short(r.from) : `${short(r.from)} – ${short(r.to)}`
 }

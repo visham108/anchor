@@ -282,3 +282,70 @@ export function periodFigures(rows: SadhanaRow[], measure: Measure): PeriodFigur
     bloopRate: logged.length ? (bloops / logged.length) * 100 : null,
   }
 }
+
+/** An unbroken run of days, first and last date included. */
+export interface Run {
+  length: number
+  from: string
+  to: string
+}
+
+export interface BloopRuns {
+  /** The longest stretch of logged days without a bloop. */
+  longestFree: Run | null
+  /** The longest stretch of bloops on consecutive days. */
+  longestBloop: Run | null
+  /** How long a slip usually lasts: the median length of the bloop runs. */
+  typicalSlip: number | null
+  /** Of the days after a bloop, the share that were bloops too, in per cent. */
+  afterBloop: number | null
+  /** Of the days after a day without one, the share that were bloops. */
+  afterClear: number | null
+}
+
+/**
+ * Runs of bloops and of days without one, over the past days in range.
+ *
+ * A day with no entry breaks both kinds of run: nothing is known about it, so
+ * it cannot be counted as clear, and counting it as a bloop would invent one.
+ * Today is left out, as everywhere in Insights, because it is not over.
+ */
+export function bloopRuns(rows: SadhanaRow[]): BloopRuns {
+  const past = rows.filter((r) => !r.isToday)
+  const runs: Array<Run & { bloop: boolean }> = []
+  let open: (Run & { bloop: boolean }) | null = null
+  for (const r of past) {
+    if (!r.logged) {
+      open = null
+      continue
+    }
+    if (open && open.bloop === r.blooped) {
+      open.length++
+      open.to = r.date
+    } else {
+      open = { bloop: r.blooped, length: 1, from: r.date, to: r.date }
+      runs.push(open)
+    }
+  }
+  const longest = (bloop: boolean) =>
+    runs.filter((x) => x.bloop === bloop).reduce<Run | null>((a, x) => (!a || x.length > a.length ? { length: x.length, from: x.from, to: x.to } : a), null)
+  const slips = runs.filter((x) => x.bloop).map((x) => x.length)
+
+  // What the next day did, after a bloop and after a clear day: two logged
+  // days in a row only, so a gap is never read as either.
+  let afterB = 0, afterBB = 0, afterC = 0, afterCB = 0
+  for (let i = 1; i < past.length; i++) {
+    const prev = past[i - 1]!, cur = past[i]!
+    if (!prev.logged || !cur.logged) continue
+    if (prev.blooped) { afterB++; if (cur.blooped) afterBB++ }
+    else { afterC++; if (cur.blooped) afterCB++ }
+  }
+
+  return {
+    longestFree: longest(false),
+    longestBloop: longest(true),
+    typicalSlip: median(slips),
+    afterBloop: afterB ? (afterBB / afterB) * 100 : null,
+    afterClear: afterC ? (afterCB / afterC) * 100 : null,
+  }
+}

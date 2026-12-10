@@ -4,13 +4,13 @@
             in the morning and again at eleven at night.
    COLOUR   śyāma and pīta — the rain-cloud indigo of the dark Lord and the
             gold of his silk. Night indigo is the ground; gold is light, used
-            for what is complete or beyond, for focus and for the head bead.
+            for what is complete or beyond, and for focus.
             The five category colours appear only where they carry meaning.
             The light theme is porcelain and indigo ink, not cream.
    TYPE     Cormorant Garamond for dates, headings and every number worth
             reading from across a room, always with lining figures; Inter for
             everything read closely or touched. Both carry the full IAST set.
-   FORM     one memorable thing — the day as a mālā of 108 beads — and quiet,
+   FORM     one memorable thing — the day as a ring of its minimums, a section to a box — and quiet,
             exact surfaces around it. Entries are gestures where they can be:
             tap a bead, light a lamp, draw a thread out to its knot. The
             number field stays for precision, and for screen readers.
@@ -468,25 +468,26 @@ section.band { padding-bottom: 110px }
 .mala { display: grid; gap: 14px; justify-items: center }
 .malaFig { position: relative; width: 100%; max-width: 420px; aspect-ratio: 1 }
 .malaFig > svg { display: block; width: 100%; height: 100%; overflow: visible }
-.mala .thread { fill: none; stroke: var(--line2); stroke-width: 1 }
-.mala .bead { fill: var(--bead); transition: fill .5s ease, r .3s ease, opacity .2s ease }
-.mala .run { cursor: pointer }
-.mala .run.dim .bead { opacity: .3 }
-.mala .hit { fill: none; stroke: transparent; stroke-width: 30; pointer-events: stroke }
-.mala .beyond { fill: none; stroke: var(--gold); stroke-width: 2.2; stroke-linecap: round }
-.mala .tassel { stroke: var(--gold); stroke-width: 2; stroke-linecap: round }
-.mala .head { fill: var(--bg); stroke: var(--gold); stroke-width: 2.2; transition: fill .6s ease }
-.mala .head.on { fill: var(--gold) }
+.mala .inner { fill: none; stroke: var(--gold); stroke-opacity: .35; stroke-width: 1 }
+.mala .restTrack { fill: none; stroke: var(--track); stroke-width: 22 }
+.mala .sec { cursor: pointer }
+.mala .sec .track { fill: none; stroke-width: 22; stroke-opacity: .2 }
+.mala .sec .fill { fill: none; stroke-width: 22; transition: d .5s ease }
+.mala .sec.dim { opacity: .35 }
+.mala .sec, .mala .sec.dim { transition: opacity .2s ease }
+.mala .hit { fill: none; stroke: transparent; stroke-width: 40; pointer-events: stroke }
+.mala .beyond { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round }
 .malaMid {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
   gap: 6px; text-align: center; pointer-events: none;
 }
 .malaMid b {
-  font-family: var(--serif); font-weight: 500; line-height: .86;
-  font-size: clamp(66px, 8.4vw, 104px); letter-spacing: -.03em; font-variant-numeric: lining-nums;
+  font-family: var(--serif); font-weight: 500; line-height: .9;
+  font-size: clamp(54px, 7vw, 84px); letter-spacing: -.02em; font-variant-numeric: lining-nums;
 }
-.malaMid b small { font-size: .4em; color: var(--mute); margin-left: 3px; letter-spacing: 0 }
-.malaMid span { font-size: 13px; color: var(--mute); max-width: 14em }
+.malaMid .eb { font-size: 14px; color: var(--ink); font-weight: 600 }
+.malaMid .ln { font-size: 15px; color: var(--ink); max-width: 17em }
+.malaMid .sm { font-size: 13px; color: var(--mute); max-width: 17em }
 .mala.complete .malaMid b { color: var(--gold) }
 
 .malaKey { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px }

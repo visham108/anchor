@@ -3,7 +3,7 @@ import { blankDay, mins } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, type Day } from '../../src/lib/types'
 import { resolveRange } from '../../src/lib/insights/range'
 import {
-  contributions, COMPONENTS, periodFigures, sadhanaBuckets, sadhanaSeries, scoreByWeekday,
+  bloopRuns, contributions, COMPONENTS, periodFigures, sadhanaBuckets, sadhanaSeries, scoreByWeekday,
 } from '../../src/lib/insights/sadhana'
 import { routineBuckets, routineDays, weekdayByCategory } from '../../src/lib/insights/boxes'
 import { bucketize, bucketKey, defaultGrain, extremes } from '../../src/lib/insights/trend'
@@ -183,5 +183,41 @@ describe('axis labels never touch', () => {
     for (let k = 1; k < shown.length; k++) {
       expect(span(shown[k]!)[0]).toBeGreaterThanOrEqual(span(shown[k - 1]!)[1])
     }
+  })
+})
+
+describe('bloop runs', () => {
+  // 1–14 December: clear, clear, bloop, bloop, bloop, clear, (no entry), clear,
+  // clear, clear, bloop, clear, clear. Today (10th) is not counted.
+  const pattern: Array<boolean | null> = [false, false, true, true, true, false, null, false, false]
+  const entries: Record<string, Partial<Day>> = {}
+  pattern.forEach((b, i) => {
+    if (b == null) return
+    const date = `2026-12-0${i + 1}`
+    entries[date] = { japaRounds: 16, blooped: b }
+  })
+  entries[TODAY] = { japaRounds: 16, blooped: true }
+  const rows = sadhanaSeries(live, lookup(entries), DEFAULT_CONFIG, resolveRange('30', TODAY), TODAY)
+  const runs = bloopRuns(rows)
+
+  it('finds the longest stretch of bloops, with its dates', () => {
+    expect(runs.longestBloop).toEqual({ length: 3, from: '2026-12-03', to: '2026-12-05' })
+  })
+
+  it('lets a day with no entry break a clear run rather than join it', () => {
+    // 6 Dec alone, then 8–9 Dec after the gap: two runs, neither of three.
+    expect(runs.longestFree).toEqual({ length: 2, from: '2026-12-01', to: '2026-12-02' })
+  })
+
+  it('leaves today out until it is over', () => {
+    expect(runs.longestBloop?.to).not.toBe(TODAY)
+  })
+
+  it('says how long a slip lasts and whether bloops follow bloops', () => {
+    expect(runs.typicalSlip).toBe(3)
+    // After a bloop (3rd, 4th, 5th): two of three next days were bloops.
+    expect(runs.afterBloop).toBeCloseTo((2 / 3) * 100, 6)
+    // After a clear day with a logged next day (1st, 2nd, 8th): one bloop.
+    expect(runs.afterClear).toBeCloseTo((1 / 3) * 100, 6)
   })
 })

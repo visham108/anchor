@@ -76,7 +76,6 @@ export function Today() {
   const towardMin = toward(boxes, day, config)
   const beyond = Math.max(0, engaged - towardMin)
   const asked = boxes.filter((a) => target(a, day, config) > 0)
-  const metCount = asked.filter((a) => met(a, day, config)).length
   // The heading follows the day's own type: a calendar Ekādaśī switched to a
   // regular day has none, and one marked by hand has one, with the
   // calendar's name and pāraṇa when it knows them.
@@ -182,7 +181,7 @@ export function Today() {
       </header>
 
       <section className="hero" aria-label="The day at a glance">
-        <Mala activities={boxes} day={day} config={config} onPick={focusCategory} />
+        <Mala activities={boxes} day={day} config={config} isToday={isToday} onPick={focusCategory} onPickBox={(a) => focusBox(a.id)} />
 
         <div className="state">
           <p className="statement">
@@ -207,13 +206,11 @@ export function Today() {
             </div>
           </dl>
 
-          <p className="verdict">
-            {!asked.length
-              ? 'A day of rest: nothing is asked of it.'
-              : open === 0
-                ? `Complete. All ${asked.length} minimums met.`
-                : `${metCount} of ${asked.length} minimums met.`}
-          </p>
+          {(!asked.length || open === 0) && (
+            <p className="verdict">
+              {!asked.length ? 'A day of rest: nothing is asked of it.' : 'Complete. Every minimum met.'}
+            </p>
+          )}
 
           <div className="modes" role="group" aria-label="This day">
             <Toggle
@@ -314,7 +311,7 @@ export function Today() {
                   {g.name}
                 </h3>
                 <span className="lab">
-                  {g.asked === 0 ? 'Resting today' : `${g.done} of ${g.asked} met, ${hm(g.got)} of ${hm(g.want)}`}
+                  {g.want === 0 ? 'Resting today' : g.got >= g.want ? `${hm(g.got)}, every minimum met` : `${hm(g.got)} of ${hm(g.want)}`}
                 </span>
                 <span className="cbar" aria-hidden="true">
                   <i style={{ width: `${g.want ? (g.got / g.want) * 100 : 0}%` }} />

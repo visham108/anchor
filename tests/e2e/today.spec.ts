@@ -28,8 +28,32 @@ test('logging minutes moves the mālā, the totals and the chips', async ({ page
   await expect(chips).toHaveCount(0)
   await expect(page.getByRole('listitem').filter({ hasText: 'Professional study' })).toContainText('Minimum met')
 
-  // The mālā reports the same thing to a screen reader.
-  await expect(page.getByRole('img', { name: /Day mālā/ })).toHaveAccessibleName(/1 of 13 minimums met/)
+  // The ring says, in time, what is still open, and a screen reader hears
+  // the same: the open time matches the figure beside it.
+  const stillOpen = await page.locator('.stats div', { hasText: /Still open|Left open/ }).locator('dd').innerText()
+  const ring = page.getByRole('img', { name: /^Day ring/ })
+  await expect(ring).toHaveAccessibleName(new RegExp(`^Day ring: ${stillOpen} left open of \\d+h \\d+m minimum, \\d+% done`))
+  await expect(page.locator('.malaMid b')).toHaveText(stillOpen)
+  await expect(page.locator('.malaMid')).toContainText('work day')
+})
+
+test('the day ring has a section per box, and pointing at one shows that box', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Hearing minutes').fill('20')
+  const sections = page.locator('.mala .sec')
+  await expect(sections).toHaveCount(13)
+
+  // The ring names no count of minimums: it speaks in time.
+  await expect(page.locator('.mala')).not.toContainText('minimums met')
+
+  // Hovering hearing's section puts hearing in the middle.
+  await page.locator('.mala .sec').nth(1).locator('.hit').hover({ force: true })
+  await expect(page.locator('.malaMid')).toContainText('Hearing, of')
+  await expect(page.locator('.malaMid b')).toHaveText('20m')
+
+  // A tap goes to that box's field.
+  await page.locator('.mala .sec').nth(1).locator('.hit').click({ force: true })
+  await expect(page.getByLabel('Hearing minutes')).toBeFocused()
 })
 
 test('Full fills a box and Clear can be undone', async ({ page }) => {
