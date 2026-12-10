@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carryIsEmpty, carryKey, planCarry } from '../../src/lib/carry'
+import { carryDeclined, carryIsEmpty, carryKey, declineCarry, planCarry } from '../../src/lib/carry'
 import { blankDay, withMinutes } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day, type JournalEntry } from '../../src/lib/types'
 import type { Snapshot } from '../../src/lib/backends/types'
@@ -64,5 +64,28 @@ describe('bringing the device record into the account', () => {
     const one = planCarry(snap([]), snap([{ ...blankDay('2026-04-01'), japaRounds: 1 }]))
     const two = planCarry(snap([]), snap([{ ...blankDay('2026-04-01'), japaRounds: 1 }, { ...blankDay('2026-04-02'), japaRounds: 2 }]))
     expect(carryKey(one)).not.toBe(carryKey(two))
+  })
+
+  it('keeps "Leave them here" per account, and offers again when the device has more', () => {
+    const kept = new Map<string, string>()
+    const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }
+    const one = planCarry(snap([]), snap([{ ...blankDay('2026-04-01'), japaRounds: 1 }]))
+    const two = planCarry(snap([]), snap([{ ...blankDay('2026-04-01'), japaRounds: 1 }, { ...blankDay('2026-04-02'), japaRounds: 2 }]))
+
+    expect(carryDeclined('a', one, store)).toBe(false)
+    declineCarry('a', one, store)
+    // Settings opened again: the same offer stays away…
+    expect(carryDeclined('a', one, store)).toBe(true)
+    // …another account on this device is still asked…
+    expect(carryDeclined('b', one, store)).toBe(false)
+    // …and a day logged on the device since brings it back.
+    expect(carryDeclined('a', two, store)).toBe(false)
+  })
+
+  it('treats storage that refuses as nothing remembered', () => {
+    const refusing = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') } }
+    const one = planCarry(snap([]), snap([{ ...blankDay('2026-04-01'), japaRounds: 1 }]))
+    expect(() => declineCarry('a', one, refusing)).not.toThrow()
+    expect(carryDeclined('a', one, refusing)).toBe(false)
   })
 })

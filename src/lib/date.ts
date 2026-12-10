@@ -97,17 +97,6 @@ export function hm(mins: number): string {
   return `${h}h ${String(m).padStart(2, '0')}m`
 }
 
-/** Long form for prose: `2 hours 8 minutes`. */
-export function hmLong(mins: number): string {
-  const n = Math.max(0, Math.round(mins))
-  const h = Math.floor(n / 60)
-  const m = n % 60
-  const parts: string[] = []
-  if (h) parts.push(`${h} hour${h === 1 ? '' : 's'}`)
-  if (m || !h) parts.push(`${m} minute${m === 1 ? '' : 's'}`)
-  return parts.join(' ')
-}
-
 export function formatDay(key: string, opts: Intl.DateTimeFormatOptions = {}): string {
   return fromKey(key).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', ...opts })
 }

@@ -109,8 +109,14 @@ export function loadCalendar(slug: string): Promise<VaisnavaCalendar> {
   let found = cache.get(key)
   if (!found) {
     const load = loaders[key] ?? loaders['new-delhi']
-    found = load().then((m) => new VaisnavaCalendar(m.default as CalendarFile, place))
-    cache.set(key, found)
+    const loading = load().then((m) => new VaisnavaCalendar(m.default as CalendarFile, place))
+    cache.set(key, loading)
+    // A failed load is forgotten, so the next call tries again rather than
+    // handing back the same failure for the rest of the session.
+    loading.catch(() => {
+      if (cache.get(key) === loading) cache.delete(key)
+    })
+    found = loading
   }
   return found
 }

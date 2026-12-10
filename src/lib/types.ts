@@ -200,5 +200,3 @@ export const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'proj', name: 'Project work', description: 'Building your own: apps, writing, ventures', category: 'p', minWork: 30, minOff: 30, position: 13, enabled: true },
 ]
 
-/** Activity ids the sādhana score reads. */
-export const SADHANA_IDS = { hearing: 'hear', reading: 'read', seva: 'seva', japa: 'japa' } as const

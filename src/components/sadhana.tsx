@@ -359,6 +359,15 @@ export function Immersion({ day, config, spiritual, total }: {
           <b>{totalPct.toFixed(1)}%</b> total immersion, {hm(total)} in all
           {share != null && given > 0 ? <>; sādhana is {Math.round(share * 100)}% of it</> : null}
         </span>
+        {/* Not capped: the figure is the record. Past 100% the arc stays full
+            and this says why, rather than leaving a number that reads as a fault. */}
+        {totalPct > 100 && (
+          <span className="over">
+            {config.immersionBasis === 'waking'
+              ? 'More is logged than the hours between waking and bed. Check the times?'
+              : 'More is logged than the day holds. Check the boxes?'}
+          </span>
+        )}
       </div>
     </div>
   )

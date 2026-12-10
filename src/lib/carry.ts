@@ -57,6 +57,23 @@ export function carryKey(plan: CarryPlan): string {
   return `${plan.days.length}:${plan.notes.length}:${last}`
 }
 
+/** The bit of browser storage this needs; a test passes its own. */
+type Store = Pick<Storage, 'getItem' | 'setItem'>
+
+/** Where "Leave them here" is remembered: one fingerprint per account, on this device. */
+const LEFT = 'anchor.carry-left.'
+
+/** True when this account was offered exactly this and said "Leave them here". */
+export function carryDeclined(userId: string, plan: CarryPlan, store: Store = localStorage): boolean {
+  try { return store.getItem(LEFT + userId) === carryKey(plan) } catch { return false }
+}
+
+/** Remembers "Leave them here" until the device has something new to offer. */
+export function declineCarry(userId: string, plan: CarryPlan, store: Store = localStorage): void {
+  // Private browsing can refuse storage; the offer then simply comes back.
+  try { store.setItem(LEFT + userId, carryKey(plan)) } catch { /* nothing to do */ }
+}
+
 function count(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }

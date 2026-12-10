@@ -1,8 +1,12 @@
 name: Keepalive
 
 # A Supabase project on the free plan pauses after a week with no traffic, and
-# a paused project is a signed-in app that cannot load anything. One harmless
-# read a week keeps it awake.
+# a paused project is a signed-in app that cannot load anything. A harmless
+# read twice a week keeps it awake with days to spare; once a week left none.
+#
+# GitHub turns scheduled workflows off in a public repository after 60 days
+# with no commits, and sends an email first. When it does, re-enable this
+# workflow (Actions → Keepalive → Enable) or push any small commit.
 #
 # The key below is the publishable one, which is in the bundle anyway; it
 # reaches nothing without a signed-in session. It is read from the committed
@@ -10,7 +14,8 @@ name: Keepalive
 # it.
 on:
   schedule:
-    - cron: '17 6 * * 2'
+    # Tuesdays and Fridays.
+    - cron: '17 6 * * 2,5'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +26,7 @@ jobs:
     name: Touch the database
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Ping
         run: |
           set -a

@@ -1,9 +1,10 @@
 -- The limits, as the database's rules rather than the form's.
 --
--- Every one of these is already enforced in the client, which is where a
--- person meets them. They are repeated here because the client is replaceable
--- and the database is not: a bad row written by a stale tab, a broken import
--- or a hand-rolled request is a bad row forever.
+-- The client checks most of these too, where a person meets them, but not
+-- every path through it does. The database is the one place every write
+-- passes, and the client is replaceable where the database is not: a bad row
+-- written by a stale tab, a broken import or a hand-rolled request is a bad
+-- row forever.
 
 -- Postgres will not take a subquery inside a check constraint, and `log` is
 -- one object holding every box, so the per-box rule has to be a function the

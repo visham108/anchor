@@ -24,12 +24,6 @@ const MINUTES_PER_ROUND = DEFAULT_CONFIG.minutesPerRound
  * verbatim in `legacyScores` and every score is recomputed from the raw inputs.
  */
 
-export const SADHANA_COLUMNS = [
-  'date', 'wake_time', 'sleep_time', 'hearing_minutes', 'reading_minutes',
-  'seva_minutes', 'japa_rounds', 'mangala_arati', 'japa', 'guru_puja',
-  'bhagavatam', 'blooped',
-] as const
-
 const LEGACY_COLUMNS = [
   'wake_score', 'sleep_score', 'hearing_score', 'reading_score', 'seva_score',
   'japa_score', 'morning_program_score', 'overall_score', 'sadhana_immersion_pct',

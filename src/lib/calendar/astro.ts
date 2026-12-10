@@ -15,11 +15,6 @@ export function norm360(x: number): number {
   return ((x % 360) + 360) % 360
 }
 
-/** Julian Day for a UTC instant. */
-export function toJulianDay(date: Date): number {
-  return date.getTime() / 86_400_000 + 2440587.5
-}
-
 export function fromJulianDay(jd: number): Date {
   return new Date((jd - 2440587.5) * 86_400_000)
 }
@@ -124,11 +119,6 @@ export function moonSidereal(jd: number): number {
 /** Nakṣatra index 0–26: 0 is Aśvinī, 3 Rohiṇī, 6 Punarvasu, 7 Puṣya, 21 Śravaṇa. */
 export function naksatraIndex(jd: number): number {
   return Math.floor((moonSidereal(jd) * 3) / 40)
-}
-
-/** Tithi index 0–29: 0–14 are śukla pakṣa, 15–29 kṛṣṇa pakṣa. */
-export function tithiIndex(jd: number): number {
-  return Math.floor(elongation(jd) / 12)
 }
 
 export interface Place {

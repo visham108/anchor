@@ -11,7 +11,7 @@ import { useSession } from '../state/session'
 import { useToast } from '../state/toasts'
 import { LocalBackend } from '../lib/backends/localBackend'
 import { SupabaseBackend } from '../lib/backends/supabaseBackend'
-import { carryIsEmpty, describeCarry, planCarry, type CarryPlan } from '../lib/carry'
+import { carryDeclined, carryIsEmpty, declineCarry, describeCarry, planCarry, type CarryPlan } from '../lib/carry'
 import type { Snapshot } from '../lib/backends/types'
 import type { Refused } from '../lib/backends/outbox'
 import { JAPA_ID } from '../lib/day'
@@ -99,22 +99,36 @@ function sectionId(title: string): string {
  */
 function Contents() {
   const [here, setHere] = useState(SECTIONS[0])
+  // A section picked from the list stays marked while the page scrolls to it,
+  // even when it sits too near the end to reach the top of the screen.
+  const picked = useRef(0)
 
   useEffect(() => {
     const seen = new Map<string, boolean>()
+    const present = () => SECTIONS.filter((t) => document.getElementById(sectionId(t)))
+    const mark = () => {
+      if (Date.now() - picked.current < 1200) return
+      // The last sections can never reach the band the observer watches, so
+      // at the foot of the page the last one is the one being read.
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+      const last = present().at(-1)
+      if (atEnd && last) return setHere(last)
+      const first = SECTIONS.find((t) => seen.get(sectionId(t)))
+      if (first) setHere(first)
+    }
     const watch = new IntersectionObserver(
       (entries) => {
         for (const e of entries) seen.set(e.target.id, e.isIntersecting)
-        const first = SECTIONS.find((t) => seen.get(sectionId(t)))
-        if (first) setHere(first)
+        mark()
       },
       { rootMargin: '-20% 0px -55% 0px' },
     )
-    for (const t of SECTIONS) {
-      const el = document.getElementById(sectionId(t))
-      if (el) watch.observe(el)
+    for (const t of present()) watch.observe(document.getElementById(sectionId(t))!)
+    window.addEventListener('scroll', mark, { passive: true })
+    return () => {
+      watch.disconnect()
+      window.removeEventListener('scroll', mark)
     }
-    return () => watch.disconnect()
   }, [])
 
   return (
@@ -127,6 +141,8 @@ function Contents() {
           onClick={() => {
             const el = document.getElementById(sectionId(t))
             if (!el) return
+            picked.current = Date.now()
+            setHere(t)
             el.scrollIntoView({ behavior: 'smooth', block: 'start' })
             el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
           }}
@@ -581,7 +597,9 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
     }
 
     const config = snapshot.config
-    toast.show(`Brought in ${taking.fileName}`, () => {
+    // The file's name is in the preview; a toast is a short pill, and a long
+    // unbroken name wraps it to three lines on a phone.
+    toast.show(`Brought in your ${SOURCE_NAMES[taking.kind].replace(/^an? /, '')}`, () => {
       void applySnapshot(before)
       if (takeSettings) setConfig(() => config)
     })
@@ -708,6 +726,12 @@ function Account() {
   const [refused, setRefused] = useState<Refused[]>([])
 
   const cloud = backend instanceof SupabaseBackend ? backend : null
+  const userId = session.status === 'in' ? session.userId : null
+
+  function leaveHere(plan: CarryPlan) {
+    if (userId) declineCarry(userId, plan)
+    setOffer(null)
+  }
 
   // Read again whenever the footer changes, which is when a send has finished.
   useEffect(() => {
@@ -728,7 +752,9 @@ function Account() {
         // is never written over; this is the only thing that reads it.
         const device = await new LocalBackend().load()
         const plan = planCarry({ config, activities, days, journal }, device)
-        if (live) setOffer(carryIsEmpty(plan) ? null : plan)
+        // "Leave them here" holds until the device has something new to offer.
+        const declined = userId !== null && carryDeclined(userId, plan)
+        if (live) setOffer(carryIsEmpty(plan) || declined ? null : plan)
       } catch {
         // The device record could not be read. Nothing to offer, and nothing
         // worth saying: the app works either way.
@@ -736,7 +762,7 @@ function Account() {
     })()
     return () => { live = false }
     // Worked out once per account, against what it held when the page opened.
-  }, [cloud])
+  }, [cloud, userId])
 
   if (!available) return null
 
@@ -829,7 +855,7 @@ function Account() {
             <button type="button" disabled={busy} onClick={() => void carryUp(offer)}>
               Add them to my account
             </button>
-            <button type="button" className="ghost" onClick={() => setOffer(null)}>Leave them here</button>
+            <button type="button" className="ghost" onClick={() => leaveHere(offer)}>Leave them here</button>
           </div>
         </div>
       )}
@@ -869,15 +895,17 @@ function download(name: string, type: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** "anchor-days-2026-12-08.csv" → "Days". */
-function csvLabel(name: string): string {
-  const stem = name.replace(/^anchor-|-\d{4}-\d{2}-\d{2}\.csv$/g, '')
-  return stem.charAt(0).toUpperCase() + stem.slice(1)
-}
+/** The files, in the order exportFiles gives them: the backup, then the sheets. */
+const SHEETS = ['Days', 'Journal', 'Boxes'] as const
 
 function Take({ snapshot }: { snapshot: Snapshot }) {
-  const files = exportFiles(snapshot)
-  const [backup, ...csvs] = files
+  // The files are built when a button is pressed, not on every render: with a
+  // few hundred days the backup alone is a sizeable string, and Settings
+  // re-renders on every keystroke in its fields.
+  function save(i: number) {
+    const f = exportFiles(snapshot)[i]
+    if (f) download(f.name, f.type, f.text)
+  }
 
   return (
     <Block
@@ -886,12 +914,12 @@ function Take({ snapshot }: { snapshot: Snapshot }) {
     >
       <p className="big">{describeExport(snapshot)}</p>
       <div className="row">
-        <button type="button" onClick={() => backup && download(backup.name, backup.type, backup.text)}>
+        <button type="button" onClick={() => save(0)}>
           <Download size={16} aria-hidden="true" /> Backup (JSON)
         </button>
-        {csvs.map((f) => (
-          <button key={f.name} type="button" className="ghost" onClick={() => download(f.name, f.type, f.text)}>
-            {csvLabel(f.name)} (CSV)
+        {SHEETS.map((label, i) => (
+          <button key={label} type="button" className="ghost" onClick={() => save(i + 1)}>
+            {label} (CSV)
           </button>
         ))}
       </div>

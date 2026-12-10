@@ -9,10 +9,6 @@ export interface Snapshot {
   journal: JournalEntry[]
 }
 
-export function emptySnapshot(config: Config, activities: Activity[]): Snapshot {
-  return { config, activities, days: {}, journal: [] }
-}
-
 /**
  * Where the data lives. Two implementations: this device only, and Supabase.
  * Everything above this line is written once and works against either.

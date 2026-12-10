@@ -376,3 +376,50 @@ test('one round fewer from one round records nought, not nothing', async ({ page
   await page.getByRole('button', { name: 'One round fewer' }).click()
   await expect(page.getByLabel('Japa rounds', { exact: true })).toHaveValue('0')
 })
+
+test('a calendar that fails to load once is tried again when the network returns', async ({ page }) => {
+  let refused = 0
+  await page.route(/new-delhi-[^/]*\.js$/, (route) => {
+    refused++
+    return route.abort('internetdisconnected')
+  })
+  await page.goto(`/#/day/${EKADASI}`)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
+  await expect.poll(() => refused).toBeGreaterThan(0)
+  const ek = page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' })
+  await expect(ek).toHaveAttribute('aria-pressed', 'false')
+
+  await page.unroute(/new-delhi-[^/]*\.js$/)
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(ek).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a phone woken after midnight shows the new day at once, not after the next check', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 23, 58))
+  await open(page)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('10 December')
+
+  // The screen was off: no timer ran. Waking it is a visibility change.
+  await page.clock.setFixedTime(new Date(2026, 11, 11, 6, 5))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('11 December', { timeout: 2_000 })
+})
+
+test('immersion past 100% keeps its figure and says why', async ({ page }) => {
+  await page.goto('/#/settings')
+  await page.getByRole('group', { name: 'Immersion basis' }).getByRole('button', { name: 'Waking hours' }).click()
+  await page.waitForTimeout(500)
+
+  // An hour between waking and bed, and two hours of japa in it.
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Woke at').fill('04:00')
+  await page.getByLabel('In bed at').fill('05:00')
+  await page.getByLabel('Japa rounds').fill('16')
+  const immersion = page.locator('.immersion')
+  await expect(immersion.locator('.v')).toHaveText('200.0%')
+  await expect(immersion.locator('.over')).toHaveText(/More is logged than the hours between waking and bed/)
+
+  // Within the hours, nothing is said.
+  await page.getByLabel('In bed at').fill('21:00')
+  await expect(immersion.locator('.over')).toHaveCount(0)
+})

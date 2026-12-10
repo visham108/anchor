@@ -2,9 +2,9 @@ import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * The import tests run the user's own exports through the real interface —
- * the same two files the merge rule was written against. If these pass, the
- * history moves across.
+ * The import tests run synthetic files, shaped like the Sādhana tracker's and
+ * Timebox's real exports, through the real interface. If these pass, a
+ * history in those formats moves across.
  */
 
 const SADHANA = fileURLToPath(new URL('../fixtures/sadhana-sample.csv', import.meta.url))
@@ -123,6 +123,11 @@ test('an import can be undone', async ({ page }) => {
   await bring(page, SADHANA)
   await page.getByRole('button', { name: 'Bring it in' }).click()
   await expect(page.getByText(/^341 days/)).toBeVisible({ timeout: 20_000 })
+
+  // The toast names the kind of file, not the file: a long name wrapped it
+  // to three lines on a phone, and the preview had already shown it.
+  await expect(page.locator('.toast')).toContainText('Brought in your Sādhana tracker export')
+  await expect(page.locator('.toast')).not.toContainText('.csv')
 
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByText('0 days · 0 notes · 0m logged')).toBeVisible()
@@ -314,4 +319,19 @@ test("a Daily Timebox file's settings are offered, not taken unasked", async ({ 
   // Undo puts the settings back too.
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(rounds).toHaveValue('25')
+})
+
+test('at the foot of the page, the contents mark the last section', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page)
+  const contents = page.getByRole('navigation', { name: 'Settings sections' })
+  test.skip(!(await contents.isVisible()), 'the contents list shows on wide screens only')
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(contents.getByRole('button', { name: 'Danger' })).toHaveAttribute('aria-current', 'location')
+
+  // A section picked from the list is marked at once, even one too near the
+  // end to reach the top of the screen.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await contents.getByRole('button', { name: 'Take it with you' }).click()
+  await expect(contents.getByRole('button', { name: 'Take it with you' })).toHaveAttribute('aria-current', 'location')
 })

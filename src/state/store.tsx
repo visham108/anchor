@@ -113,22 +113,58 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     }
   }, [be])
 
-  // The Ekādaśī table for the chosen place.
+  // The Ekādaśī table for the chosen place. A load that fails (offline, the
+  // first launch after an update) is tried again when the network returns,
+  // and every half minute meanwhile, so Ekādaśī does not stay off.
   useEffect(() => {
     let live = true
-    loadCalendar(config.calendarPlace).then(
-      (c) => live && setCalendar(c),
-      () => undefined,
-    )
+    let done = false
+    let retry = 0
+    const attempt = () => {
+      if (done || !live) return
+      loadCalendar(config.calendarPlace).then(
+        (c) => {
+          if (!live) return
+          done = true
+          setCalendar(c)
+        },
+        () => {
+          if (live) retry = window.setTimeout(attempt, 30_000)
+        },
+      )
+    }
+    attempt()
+    const online = () => {
+      window.clearTimeout(retry)
+      attempt()
+    }
+    window.addEventListener('online', online)
+    return () => {
+      live = false
+      window.clearTimeout(retry)
+      window.removeEventListener('online', online)
+    }
   }, [config.calendarPlace])
 
-  // Roll over at midnight without a reload.
+  // Roll over at midnight without a reload. A sleeping phone pauses the
+  // timer, so the date is also checked the moment the page is seen again:
+  // otherwise the first box logged in the morning could land on last night.
   useEffect(() => {
-    const id = setInterval(() => {
+    const check = () => {
       const k = todayKey()
       setToday((prev) => (prev === k ? prev : k))
-    }, 30_000)
-    return () => clearInterval(id)
+    }
+    const seen = () => { if (document.visibilityState === 'visible') check() }
+    const id = setInterval(check, 30_000)
+    document.addEventListener('visibilitychange', seen)
+    window.addEventListener('focus', check)
+    window.addEventListener('pageshow', check)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', seen)
+      window.removeEventListener('focus', check)
+      window.removeEventListener('pageshow', check)
+    }
   }, [])
 
   /** Writes still waiting out their delay, so a sudden close can flush them. */

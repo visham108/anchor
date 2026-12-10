@@ -125,9 +125,10 @@ test('the worker leaves version.json alone', async ({ page }) => {
   expect(cached).toBe(false)
 })
 
-test('a newer build is offered, not imposed', async ({ page }) => {
-  // The first answer is the build the app starts on; every answer after it is
-  // a different one, which is exactly the situation a deploy creates.
+test('a newer build is offered, not imposed', async ({ page, request }) => {
+  // The first answer is the build the app is; every answer after it is a
+  // different one, which is exactly the situation a deploy creates.
+  const own = (JSON.parse(await (await request.get('/version.json')).text()) as { build: string }).build
   let asked = 0
   await page.route('**/version.json*', async (route) => {
     asked += 1
@@ -135,7 +136,7 @@ test('a newer build is offered, not imposed', async ({ page }) => {
       status: 200,
       contentType: 'application/json',
       headers: { 'cache-control': 'no-store' },
-      body: JSON.stringify({ build: asked === 1 ? 'first' : 'second', at: new Date().toISOString() }),
+      body: JSON.stringify({ build: asked === 1 ? own : 'second', at: new Date().toISOString() }),
     })
   })
 
@@ -153,8 +154,59 @@ test('a newer build is offered, not imposed', async ({ page }) => {
   // And it is an offer: the page has not moved.
   expect(new URL(page.url()).hash).toBe('#/journal')
 
+  // The reload brings the build the server really has, which is the app's own.
+  await page.unroute('**/version.json*')
   await page.getByRole('button', { name: 'Reload' }).click()
   await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible()
   // Reloaded onto the new build, so there is nothing left to offer.
   await expect(page.getByRole('button', { name: 'Reload' })).toHaveCount(0)
+})
+
+test('an app opened before a new build is out offers it on its first reading', async ({ page }) => {
+  // As after an offline launch: the very first answer is already newer.
+  await page.route('**/version.json*', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    headers: { 'cache-control': 'no-store' },
+    body: JSON.stringify({ build: 'newer-than-this-bundle', at: new Date().toISOString() }),
+  }))
+  await page.goto('/#/journal')
+  await expect(page.getByText('A newer Anchor is ready.')).toBeVisible()
+})
+
+test('the sign-in return address is never kept in the offline cache', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  // Controlled now, come back the way a sign-in does.
+  await page.goto('/?code=synthetic-review-code#/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect.poll(async () => page.evaluate(async () => {
+    const urls: string[] = []
+    for (const name of await caches.keys()) for (const r of await (await caches.open(name)).keys()) urls.push(r.url)
+    return urls
+  })).toEqual(expect.arrayContaining([expect.stringMatching(/\/$/)]))
+  const withCode = await page.evaluate(async () => {
+    for (const name of await caches.keys()) {
+      for (const r of await (await caches.open(name)).keys()) if (r.url.includes('code=')) return r.url
+    }
+    return null
+  })
+  expect(withCode).toBeNull()
+})
+
+test('assets the current build no longer uses are pruned from the cache', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await page.reload()
+  // A chunk from a release long gone, still sitting in the cache.
+  await page.evaluate(async () => {
+    const name = (await caches.keys()).find((n) => n.endsWith('-assets'))!
+    await (await caches.open(name)).put(new URL('./assets/old-release-AbCdEf12.js', location.href).href, new Response('// old'))
+  })
+  await page.reload()
+  await expect.poll(async () => page.evaluate(async () => {
+    const name = (await caches.keys()).find((n) => n.endsWith('-assets'))!
+    const urls = (await (await caches.open(name)).keys()).map((r) => r.url)
+    return { old: urls.some((u) => u.includes('old-release')), current: urls.some((u) => /assets\/index-/.test(u)) }
+  })).toEqual({ old: false, current: true })
 })

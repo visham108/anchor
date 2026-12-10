@@ -57,9 +57,61 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((names) => Promise.all(names.filter((n) => !KEEP.has(n)).map((n) => caches.delete(n))))
+      .then(() => forgetQueries())
+      .then(() => caches.open(SHELL).then((c) => c.match('./index.html')))
+      .then((page) => page && page.text().then(pruneAssets))
+      .catch(() => undefined)
       .then(() => self.clients.claim()),
   )
 })
+
+const ASSET_REF = /assets\/[A-Za-z0-9_.-]+\.(?:js|css|woff2?)/g
+
+/**
+ * Drops hashed assets the current build no longer uses, so the cache does not
+ * grow with every release. It runs whenever a fresh copy of the page comes
+ * in, since that is when a new release shows itself; this file rarely
+ * changes, so its own activation is not enough. The build is read from the
+ * page and the scripts it loads, which name every chunk they can load later
+ * (the calendars among them). When anything cannot be read, nothing is
+ * deleted: a cache a little too big is better than an app missing a file.
+ */
+async function pruneAssets(pageText) {
+  const keep = new Set()
+  const queue = [...new Set(pageText.match(ASSET_REF) ?? [])]
+  if (!queue.length) return
+  while (queue.length) {
+    const name = queue.shift()
+    if (keep.has(name)) continue
+    keep.add(name)
+    if (!name.endsWith('.js')) continue
+    const res = (await caches.match(`./${name}`)) ?? (await fetch(`./${name}`))
+    if (!res.ok) return
+    for (const ref of (await res.text()).match(ASSET_REF) ?? []) if (!keep.has(ref)) queue.push(ref)
+  }
+  if (!keep.size) return
+  const assets = await caches.open(ASSETS)
+  for (const req of await assets.keys()) {
+    const path = new URL(req.url).pathname
+    if (!path.includes('/assets/')) continue
+    const name = path.slice(path.lastIndexOf('/assets/') + 1)
+    if (!keep.has(name)) await assets.delete(req)
+  }
+}
+
+/** Pages cached with a query by earlier versions of this file go. */
+async function forgetQueries() {
+  const shell = await caches.open(SHELL)
+  for (const req of await shell.keys()) if (new URL(req.url).search) await shell.delete(req)
+}
+
+/**
+ * What a page is kept under: its path, never its query. A sign-in comes back
+ * to ./?code=…, and that one-time code has no business on disk.
+ */
+function shellKey(url) {
+  return `${url.origin}${url.pathname}`
+}
 
 /** A hashed asset's name changes with its contents, so it can be kept forever. */
 function immutable(url) {
@@ -103,12 +155,16 @@ self.addEventListener('fetch', (event) => {
       .then((res) => {
         if (cacheable(res) && ours) {
           const copy = res.clone()
-          void caches.open(SHELL).then((c) => c.put(request, copy))
+          void caches.open(SHELL).then((c) => c.put(shellKey(url), copy))
+          if (request.mode === 'navigate' && (res.headers.get('content-type') ?? '').includes('text/html')) {
+            const page = res.clone()
+            event.waitUntil(page.text().then(pruneAssets).catch(() => undefined))
+          }
         }
         return res
       })
       .catch(async () => {
-        const hit = await caches.match(request)
+        const hit = await caches.match(shellKey(url))
         if (hit) return hit
         // A navigation that cannot be answered still has to open the app:
         // every route lives behind the hash, so index.html is the answer.
@@ -121,6 +177,3 @@ self.addEventListener('fetch', (event) => {
   )
 })
 
-self.addEventListener('message', (event) => {
-  if (event.data === 'skip-waiting') void self.skipWaiting()
-})

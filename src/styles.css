@@ -57,7 +57,6 @@
 
   /* Ground and surfaces. Dark is the primary mode; light is porcelain. */
   --bg: light-dark(#f3f4f8, #0a0f1e);
-  --bg2: light-dark(#eceef5, #0d1327);
   --panel: light-dark(#ffffff, #121a31);
   --panel2: light-dark(#f6f7fb, #172039);
   --ink: light-dark(#141a33, #efe8da);
@@ -665,6 +664,7 @@ section.band { padding-bottom: 110px }
 .immArc .fill.all { stroke: var(--m) }
 .immersion .tot { margin-top: 6px; color: var(--mute); font-size: 12.5px; line-height: 1.45 }
 .immersion .tot b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums }
+.immersion .over { margin-top: 6px; color: var(--ink); font-size: 12.5px; line-height: 1.45 }
 .immersion > div { display: grid }
 .immersion .v { font-family: var(--serif); font-size: 38px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums }
 
@@ -1177,7 +1177,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 .palette .box {
   width: min(640px, 92vw); overflow: hidden; border-radius: 26px;
   background: var(--panel); border: 1px solid var(--line2); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7);
-  animation: rise .22s cubic-bezier(.2, .8, .2, 1);
+  animation: riseBox .22s cubic-bezier(.2, .8, .2, 1);
 }
 .palette input {
   min-height: 62px; padding: 0 22px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
@@ -1267,7 +1267,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   input.eIn { font-size: 34px }
   .entry.japa input.eIn { font-size: 26px }
 
-  .sum { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 }
+  .sum { grid-template-columns: repeat(3, minmax(0, 1fr)) }
   .sum .hd:first-child, .sum .hd.tk, .sum .tk { display: none }
   .sum .snm { grid-column: 1 / -1; padding-bottom: 0; border-bottom: 0 }
   /* Name and figure share a line, the bar goes under them; dense packing puts
@@ -1288,8 +1288,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .streaks { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .seal { grid-template-columns: auto minmax(0, 1fr); }
   .seal .won { grid-column: 2 }
-  .fig2 { height: 240px }
-  .heatFacts { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 
   .boxes li.boxHead { display: none }
   .keyline { display: block }
@@ -1313,7 +1311,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 /* ─────────────────────────────── motion ────────────────────────────── */
 
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px) } to { opacity: 1; transform: translate(-50%, 0) } }
-.palette .box { animation-name: riseBox }
 @keyframes riseBox { from { opacity: 0; transform: translateY(8px) scale(.99) } to { opacity: 1; transform: none } }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1323,7 +1320,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     30% { transform: scale(1.04, .97) rotate(-1.5deg) }
     60% { transform: scale(.97, 1.04) rotate(1.2deg) }
   }
-  .mala .bead { transition-delay: calc(var(--i, 0) * 4ms) }
   .dictate .rec { animation: listening 1.8s ease-out infinite }
   @keyframes listening {
     0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 50%, transparent) }

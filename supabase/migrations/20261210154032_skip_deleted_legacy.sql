@@ -1,5 +1,5 @@
 -- A save with no edit time comes from a client older than the tombstone rule
--- in 20261210180000_sync_integrity. Treating its missing time as "oldest
+-- in 20261210152603_sync_integrity. Treating its missing time as "oldest
 -- possible" dropped every note such a client restored after deleting it, so
 -- it is let through, as it was before that rule existed. Saves that carry an
 -- edit time are judged as before: dropped when the note was deleted later.

@@ -1,11 +1,11 @@
 /**
  * Knowing when there is a newer Anchor.
  *
- * The build writes `version.json` with a build id. The running app reads it
- * at launch, when the tab comes back to the front, and every half hour, and
- * compares it with the id it started on. A difference means a new build is
- * live; the app says so and offers to reload, rather than reloading under
- * someone who is mid-sentence in a note.
+ * The build writes `version.json` with a build id, and builds the same id
+ * into the bundle. The running app reads the file at launch, when the tab
+ * comes back to the front, and every half hour, and compares it with its
+ * own. A difference means a new build is live; the app says so and offers to
+ * reload, rather than reloading under someone who is mid-sentence in a note.
  *
  * The check is deliberately separate from the service worker: a worker knows
  * when its own script changed, which is not the same as the app having
@@ -38,7 +38,10 @@ async function readBuild(): Promise<string | null> {
  * not again — one offer is enough, and the offer stays on screen.
  */
 export function watchForUpdates(onNew: (build: string) => void): VersionWatch {
-  let current: string | null = null
+  // The build this bundle is. Without it, the first reading would have to be
+  // taken on trust, and after an offline launch that reading may already be
+  // the next build.
+  let current: string | null = typeof __ANCHOR_BUILD__ === 'string' ? __ANCHOR_BUILD__ : null
   let told = false
   let timer: ReturnType<typeof setInterval> | null = null
 
@@ -88,8 +91,9 @@ export function registerWorker(): void {
 /** Takes the newest build, after the person has asked for it. */
 export async function reloadToNewBuild(): Promise<void> {
   if ('serviceWorker' in navigator) {
+    // The worker takes over as soon as it installs, so asking it to check
+    // for itself is all that is needed before the reload.
     const reg = await navigator.serviceWorker.getRegistration().catch(() => null)
-    reg?.waiting?.postMessage('skip-waiting')
     await reg?.update().catch(() => undefined)
   }
   window.location.reload()

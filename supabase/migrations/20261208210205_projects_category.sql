@@ -18,7 +18,7 @@ alter table public.activities
     check (category in ('s', 'm', 'f', 'b', 'p'));
 
 -- The whole function again, because Postgres replaces a body outright. It is
--- the text of 20261208120200_new_user.sql with one row added; if you change
+-- the text of 20261208175157_new_user.sql with one row added; if you change
 -- one, read the other.
 create or replace function public.seed_new_user()
 returns trigger

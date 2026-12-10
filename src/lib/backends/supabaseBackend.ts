@@ -491,19 +491,4 @@ export class SupabaseBackend implements Backend {
     await (await this.queue()).clear()
     await this.send({ op: 'replaceAll', snapshot })
   }
-
-  /** True when the account has nothing in it — the question sign-in asks. */
-  async isEmpty(): Promise<boolean> {
-    const days = await this.client
-      .from('days')
-      .select('date', { count: 'exact', head: true })
-      .eq('user_id', this.userId)
-    check(days.error, days.status)
-    const notes = await this.client
-      .from('journal_entries')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', this.userId)
-    check(notes.error, notes.status)
-    return (days.count ?? 0) === 0 && (notes.count ?? 0) === 0
-  }
 }

@@ -181,15 +181,4 @@ export function applyPlan(existing: Record<string, Day>, plan: MergePlan): Recor
   return out
 }
 
-/** Summary line for the preview. */
-export function describePlan(plan: MergePlan): string {
-  const bits = [
-    `${plan.added.length} ${plan.added.length === 1 ? 'day' : 'days'} added`,
-    `${plan.updated.length} updated`,
-    `${plan.unchanged.length} unchanged`,
-  ]
-  if (plan.conflicts.length) bits.push(`${plan.conflicts.length} to resolve`)
-  return bits.join(' · ')
-}
-
 export { blankDay }
