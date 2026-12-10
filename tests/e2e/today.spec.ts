@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** A known Ekādaśī in the generated New Delhi table, and a mahādvādaśī. */
 const EKADASI = '2026-12-04'
-const MAHADVADASI = '2026-11-21'
+const DVADASI_FAST = '2026-11-21'
 /** An ordinary day a fortnight clear of either. */
 const REGULAR = '2026-11-12'
 
@@ -65,8 +65,15 @@ test('an Ekādaśī is recognised, and japa asks for 25 rounds', async ({ page }
 })
 
 test('a mahādvādaśī names itself and gives its pāraṇa window', async ({ page }) => {
-  await open(page, `day/${MAHADVADASI}`)
-  await expect(page.getByText(/Mahādvādaśī, pāraṇa 22 Nov, 06:49–08:49/)).toBeVisible()
+  // Pavitropanā 2026: Dvādaśī holds at two sunrises, so ISKCON fasts on the
+  // first of them, a Vyañjulī mahādvādaśī.
+  await open(page, 'day/2026-08-24')
+  await expect(page.getByText(/Vyañjulī Mahādvādaśī, pāraṇa 25 Aug, 05:55–06:22/)).toBeVisible()
+})
+
+test('a fast kept on Dvādaśī is broken in the first third of the next day', async ({ page }) => {
+  await open(page, `day/${DVADASI_FAST}`)
+  await expect(page.getByText(/Ekādaśī, pāraṇa 22 Nov, 06:49–10:21/)).toBeVisible()
 })
 
 test('an ordinary day is not marked Ekādaśī', async ({ page }) => {

@@ -21,10 +21,11 @@ import { useToast } from '../state/toasts'
 import type { Activity, CategoryKey, Config, Day } from '../lib/types'
 
 
-function paranaLabel(parana: { from: string; to: string }): string {
+function paranaLabel(parana: { from: string; to: string | null }): string {
   const [d0, t0] = parana.from.split('T')
-  const [d1, t1] = parana.to.split('T')
   const day0 = formatDay(d0, { year: undefined })
+  if (!parana.to) return `pāraṇa ${day0}, after ${t0}`
+  const [d1, t1] = parana.to.split('T')
   if (d0 === d1) return `pāraṇa ${day0}, ${t0}–${t1}`
   return `pāraṇa ${day0} ${t0} – ${formatDay(d1, { year: undefined })} ${t1}`
 }
@@ -115,8 +116,10 @@ export function Today() {
           {ek && (
             <p className="tithi">
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 10.4A5 5 0 0 1 5.6 4.4a5 5 0 1 0 6 6z" /></svg>
-              {ek.mahadvadasi ? 'Mahādvādaśī' : 'Ekādaśī'}
-              {ek.parana ? `, ${paranaLabel(ek.parana)}` : ''}
+              <span>
+                {ek.name ? `${ek.name} Mahādvādaśī` : 'Ekādaśī'}
+                {ek.parana && <>, <span className="keep">{paranaLabel(ek.parana)}</span></>}
+              </span>
             </p>
           )}
         </div>

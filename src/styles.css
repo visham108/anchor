@@ -450,6 +450,7 @@ section.band { padding-bottom: 110px }
   padding: 6px 14px 6px 10px; border-radius: 999px;
   background: var(--goldwash); color: var(--gold); font-size: 13.5px; font-weight: 500;
 }
+.tithi .keep { white-space: nowrap }
 .tithi svg { width: 15px; height: 15px; fill: currentColor }
 .daynav { display: flex; align-items: center; gap: 8px }
 .daynav input[type=date] {

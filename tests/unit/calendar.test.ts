@@ -58,40 +58,78 @@ describe('Ekādaśī for New Delhi', () => {
   it('always breaks the fast the morning after, never on the fast day', () => {
     for (const e of events) {
       expect(e.parana, e.date).not.toBeNull()
-      // The window opens the next day, and can run past midnight.
       expect(e.parana!.from.slice(0, 10), e.date).toBe(
         new Date(Date.parse(e.date) + 86_400_000).toISOString().slice(0, 10),
       )
-      expect(e.parana!.to > e.parana!.from, e.date).toBe(true)
-    }
-  })
-
-  it('breaks a mahādvādaśī fast in trayodaśī, Dvādaśī having passed', () => {
-    for (const e of events.filter((x) => x.mahadvadasi)) {
-      expect(e.parana!.afterDvadasi, e.date).toBe(true)
+      if (e.parana!.to) expect(e.parana!.to > e.parana!.from, e.date).toBe(true)
     }
   })
 
   /**
-   * The real check, kept as its result. These are the 2026 dates up to
-   * 7 December, and when they were first computed every one of them matched
-   * a day of a year-long sādhana log that carried 25 rounds or more, the
-   * mark of an observed Ekādaśī. The log itself is not kept in this public
-   * repository; what it proved is pinned here instead.
+   * These are the 2026 dates up to 7 December. Each is a day a year-long
+   * sādhana log kept with 25 rounds or more, the mark of an observed Ekādaśī,
+   * including 26 June and 24 August, which the Smārta rule would put a day
+   * earlier. The log itself is not kept in this public repository.
    */
   it('matches the days observed in a year of real practice', () => {
     const computed = events.map((e) => e.date).filter((d) => d <= '2026-12-07')
     expect(computed).toEqual([
       '2026-01-14', '2026-01-29', '2026-02-13', '2026-02-27', '2026-03-15', '2026-03-29',
-      '2026-04-13', '2026-04-27', '2026-05-13', '2026-05-27', '2026-06-11', '2026-06-25',
-      '2026-07-11', '2026-07-25', '2026-08-09', '2026-08-23', '2026-09-07', '2026-09-22',
+      '2026-04-13', '2026-04-27', '2026-05-13', '2026-05-27', '2026-06-11', '2026-06-26',
+      '2026-07-11', '2026-07-25', '2026-08-09', '2026-08-24', '2026-09-07', '2026-09-22',
       '2026-10-06', '2026-10-22', '2026-11-05', '2026-11-21', '2026-12-04',
     ])
   })
 
-  it('flags the two mahādvādaśīs of 2026', () => {
-    // On both, the tithi began and ended between two sunrises.
-    expect(events.filter((e) => e.mahadvadasi).map((e) => e.date)).toEqual(['2026-07-11', '2026-11-21'])
+  it('names the mahādvādaśīs of 2026, and keeps two fasts on Dvādaśī', () => {
+    const kinds = Object.fromEntries(events.filter((e) => e.kind !== 'ekadasi').map((e) => [e.date, e.kind]))
+    expect(kinds).toEqual({
+      '2026-06-26': 'paksavardhini',
+      '2026-07-11': 'dvadasi',
+      '2026-08-24': 'vyanjuli',
+      '2026-11-21': 'dvadasi',
+    })
+    expect(events.filter((e) => e.mahadvadasi).map((e) => e.date)).toEqual(['2026-06-26', '2026-08-24'])
+  })
+})
+
+/**
+ * Dates and break-fast windows as ISKCON publishes them. On every one of these
+ * the Smārta rule, and calendars that leave out the mahādvādaśīs, give the day
+ * before.
+ */
+describe('agreement with the ISKCON calendar', () => {
+  const at = (slug: string, year: number, date: string) =>
+    ekadasiBetween(year, year, PLACES[slug]).find((e) => e.date === date)
+
+  it.each([
+    ['new-delhi', '2025-06-07', 'vyanjuli'], // Pāṇḍava Nirjalā
+    ['new-delhi', '2025-12-16', 'paksavardhini'], // Saphalā
+    ['new-delhi', '2026-08-24', 'vyanjuli'], // Pavitropanā
+    ['new-delhi', '2027-03-04', 'unmilani'], // Vijayā
+    ['mumbai', '2025-12-16', 'paksavardhini'], // Saphalā
+  ])('%s keeps the fast on %s (%s)', (slug, date, kind) => {
+    const e = at(slug, Number(date.slice(0, 4)), date)
+    expect(e, date).toBeDefined()
+    expect(e!.kind).toBe(kind)
+    const before = new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10)
+    expect(at(slug, Number(date.slice(0, 4)), before)).toBeUndefined()
+  })
+
+  it('gives the published break-fast windows', () => {
+    expect(at('new-delhi', 2025, '2025-12-16')!.parana).toEqual({ from: '2025-12-17T07:07', to: '2025-12-17T10:33' })
+    expect(at('mumbai', 2025, '2025-12-16')!.parana).toEqual({ from: '2025-12-17T07:04', to: '2025-12-17T10:44' })
+    // Published as 06:59–10:28; a minute is within the astronomy's margin.
+    const p = at('new-delhi', 2026, '2026-12-04')!.parana!
+    expect(p.from).toBe('2026-12-05T06:59')
+    expect(['2026-12-05T10:27', '2026-12-05T10:28']).toContain(p.to)
+  })
+
+  it('breaks a fast kept on Dvādaśī from sunrise, never past the first third of the day', () => {
+    for (const e of ekadasiBetween(2015, 2040, delhi).filter((x) => x.kind === 'dvadasi')) {
+      expect(e.parana!.to, e.date).not.toBeNull()
+      expect(e.parana!.to!.slice(11) < '12:00', e.date).toBe(true)
+    }
   })
 })
 
@@ -134,6 +172,12 @@ describe('the shipped tables', () => {
     // Same timezone, 11° apart: most years coincide, a handful of days do not.
     expect(apart.length).toBeGreaterThan(0)
     expect(apart.length).toBeLessThan(a.length / 20)
+  })
+
+  it('names a mahādvādaśī from its row', () => {
+    expect(cal.get('2026-08-24')).toMatchObject({ kind: 'vyanjuli', mahadvadasi: true, name: 'Vyañjulī' })
+    expect(cal.get('2026-07-11')).toMatchObject({ kind: 'dvadasi', mahadvadasi: false, name: null })
+    expect(cal.get('2026-12-04')).toMatchObject({ kind: 'ekadasi', mahadvadasi: false, name: null })
   })
 
   it('carries a break-fast window on every shipped row', () => {

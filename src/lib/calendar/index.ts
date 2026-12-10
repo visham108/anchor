@@ -1,14 +1,17 @@
 import { PLACES, type Place } from './astro'
 
 export { PLACES, type Place } from './astro'
-export { ekadasiBetween, ARUNODAYA_MINUTES, type EkadasiEvent } from './tithi'
+export { ekadasiBetween, mahadvadasiName, ARUNODAYA_MINUTES, type EkadasiEvent, type FastKind } from './tithi'
+import { mahadvadasiName, type FastKind } from './tithi'
 
 /** One row as the generated file stores it. */
 interface Row {
   d: string
   p: 's' | 'k'
-  m?: 1
-  b?: [string, string]
+  /** Why the fast is on this day, when it is not plain Ekādaśī. */
+  k?: FastKind
+  /** Pāraṇa: from, and to when the window has an end. */
+  b?: [string] | [string, string]
 }
 
 interface CalendarFile {
@@ -22,9 +25,12 @@ interface CalendarFile {
 export interface EkadasiDay {
   date: string
   paksha: 'sukla' | 'krsna'
+  kind: FastKind
   mahadvadasi: boolean
-  /** Local date-times, 'YYYY-MM-DDTHH:MM'. */
-  parana: { from: string; to: string } | null
+  /** The mahādvādaśī's published name, e.g. 'Vyañjulī', or null. */
+  name: string | null
+  /** Local date-times, 'YYYY-MM-DDTHH:MM'. `to` is null for "after `from`". */
+  parana: { from: string; to: string | null } | null
 }
 
 /**
@@ -57,8 +63,10 @@ export class VaisnavaCalendar {
       this.byDate.set(r.d, {
         date: r.d,
         paksha: r.p === 's' ? 'sukla' : 'krsna',
-        mahadvadasi: r.m === 1,
-        parana: r.b ? { from: r.b[0], to: r.b[1] } : null,
+        kind: r.k ?? 'ekadasi',
+        mahadvadasi: mahadvadasiName(r.k ?? 'ekadasi') !== null,
+        name: mahadvadasiName(r.k ?? 'ekadasi'),
+        parana: r.b ? { from: r.b[0], to: r.b[1] ?? null } : null,
       })
       this.dates.push(r.d)
     }

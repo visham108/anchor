@@ -107,6 +107,25 @@ export function elongation(jd: number): number {
   return norm360(moonLongitude(jd) - sunLongitude(jd))
 }
 
+/**
+ * Lahiri ayanāṁśa, by the formula GCal uses, so that nakṣatras fall where the
+ * ISKCON calendar puts them.
+ */
+export function ayanamsa(jd: number): number {
+  const t = centuries(jd)
+  return 23.85305555555 + ((5028.796195 - 1.1054348 * t) * t) / 3600
+}
+
+/** The Moon's sidereal longitude, 0–360°. A nakṣatra is 13°20′ of it. */
+export function moonSidereal(jd: number): number {
+  return norm360(moonLongitude(jd) - ayanamsa(jd))
+}
+
+/** Nakṣatra index 0–26: 0 is Aśvinī, 3 Rohiṇī, 6 Punarvasu, 7 Puṣya, 21 Śravaṇa. */
+export function naksatraIndex(jd: number): number {
+  return Math.floor((moonSidereal(jd) * 3) / 40)
+}
+
 /** Tithi index 0–29: 0–14 are śukla pakṣa, 15–29 kṛṣṇa pakṣa. */
 export function tithiIndex(jd: number): number {
   return Math.floor(elongation(jd) / 12)
@@ -135,6 +154,15 @@ export const PLACES: Record<string, Place> = {
  * Antarctic circles on days with no sunrise.
  */
 export function sunriseJd(year: number, month: number, dayOfMonth: number, place: Place): number | null {
+  return sunEventJd(year, month, dayOfMonth, place, true)
+}
+
+/** Sunset as a Julian Day, by the same equations and horizon as sunrise. */
+export function sunsetJd(year: number, month: number, dayOfMonth: number, place: Place): number | null {
+  return sunEventJd(year, month, dayOfMonth, place, false)
+}
+
+function sunEventJd(year: number, month: number, dayOfMonth: number, place: Place, rising: boolean): number | null {
   // Julian day of local midnight, as UT.
   const utcMidnight = Date.UTC(year, month - 1, dayOfMonth) - place.utcOffsetMinutes * 60_000
   const jdMidnight = utcMidnight / 86_400_000 + 2440587.5
@@ -168,7 +196,7 @@ export function sunriseJd(year: number, month: number, dayOfMonth: number, place
       4
 
     // Minutes after local midnight, in the place's own clock.
-    const minutes = 720 - 4 * (place.longitude + H) - eqTime * 4 + place.utcOffsetMinutes
+    const minutes = 720 - 4 * (place.longitude + (rising ? H : -H)) - eqTime * 4 + place.utcOffsetMinutes
     jd = jdMidnight + minutes / 1440
   }
   return jd

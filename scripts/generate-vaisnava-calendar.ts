@@ -3,8 +3,8 @@
  *
  *   npm run calendar
  *
- * Dates are computed, not copied, and the result is checked by
- * tests/unit/calendar.test.ts against the Ekādaśīs a real 2026 log observed. Rerun
+ * Dates are computed, not copied, by the rules ISKCON's GCal applies, and the
+ * result is checked by tests/unit/calendar.test.ts against published ISKCON dates. Rerun
  * this when the range needs widening or another place is added.
  */
 import { writeFileSync, mkdirSync } from 'node:fs'
@@ -28,12 +28,13 @@ for (const place of Object.values(PLACES)) {
     from: FROM,
     to: TO,
     generatedAt: new Date().toISOString(),
-    // Compact rows: date, pakṣa, mahādvādaśī, pāraṇa window (local stamps).
+    // Compact rows: date, pakṣa, why the fast is on this day (left out for
+    // plain Ekādaśī), pāraṇa window (local stamps; one stamp means "after").
     ekadasi: events.map((e) => ({
       d: e.date,
       p: e.paksha === 'sukla' ? 's' : 'k',
-      ...(e.mahadvadasi ? { m: 1 as const } : {}),
-      ...(e.parana ? { b: [e.parana.from, e.parana.to] } : {}),
+      ...(e.kind !== 'ekadasi' ? { k: e.kind } : {}),
+      ...(e.parana ? { b: e.parana.to ? [e.parana.from, e.parana.to] : [e.parana.from] } : {}),
     })),
   }
   const path = resolve(outDir, `${place.slug}.json`)
