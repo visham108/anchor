@@ -3,6 +3,7 @@ import { weekday, WEEKDAY_NAMES } from '../date'
 import { isTracked, met, mins, prog, target } from '../day'
 import type { Range } from './range'
 import { rangeDays, settledDays } from './range'
+import { bucketize, type Grain } from './trend'
 
 /** What one cell of the day grid is saying. */
 export type CellState = 'met' | 'partial' | 'empty' | 'resting' | 'untracked'
@@ -171,4 +172,94 @@ export function byWeekday(totals: DayTotal[]): Array<{ weekday: number; name: st
 /** Days in the range that carry anything at all, today excluded. */
 export function trackedCount(totals: DayTotal[]): number {
   return totals.filter((t) => t.tracked && !t.isToday).length
+}
+
+const CATEGORY_KEYS: CategoryKey[] = ['s', 'm', 'f', 'b', 'p']
+
+export interface RoutineDay {
+  date: string
+  isToday: boolean
+  tracked: boolean
+  /** Minutes by category. */
+  byCategory: Record<CategoryKey, number>
+  minutes: number
+  /** Minimums asked for that day, and how many were met. */
+  asked: number
+  met: number
+}
+
+/** Each day's time by category, and how many of its minimums it met. */
+export function routineDays(
+  activities: Activity[],
+  dayFor: DayLookup,
+  config: Config,
+  range: Range,
+  today: string,
+): RoutineDay[] {
+  const live = activities.filter((a) => a.enabled)
+  return rangeDays(range).map((date) => {
+    const day = dayFor(date)
+    const byCategory: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
+    let asked = 0
+    let metCount = 0
+    for (const a of live) {
+      byCategory[a.category] += mins(a, day)
+      if (target(a, day, config) > 0) {
+        asked++
+        if (met(a, day, config)) metCount++
+      }
+    }
+    return {
+      date,
+      isToday: date === today,
+      tracked: isTracked(day),
+      byCategory,
+      minutes: CATEGORY_KEYS.reduce((s, k) => s + byCategory[k], 0),
+      asked,
+      met: metCount,
+    }
+  })
+}
+
+export interface RoutineBucket {
+  key: string
+  /** Recorded days in the bucket, today excluded. */
+  days: number
+  /** Average minutes a recorded day, by category. */
+  byCategory: Record<CategoryKey, number>
+  minutes: number
+  /** Share of the minimums asked for that were met, 0–100; null with nothing recorded. */
+  metShare: number | null
+}
+
+/**
+ * Days rolled up by grain. Averages are over the recorded days only: a day
+ * with nothing in it says nothing about how a day is usually spent, and today
+ * is still being lived.
+ */
+export function routineBuckets(days: RoutineDay[], grain: Grain): RoutineBucket[] {
+  return bucketize(days, grain).map(({ key, rows }) => {
+    const rec = rows.filter((d) => d.tracked && !d.isToday)
+    const n = rec.length
+    const byCategory: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
+    for (const k of CATEGORY_KEYS) byCategory[k] = n ? rec.reduce((s, d) => s + d.byCategory[k], 0) / n : 0
+    const asked = rec.reduce((s, d) => s + d.asked, 0)
+    return {
+      key,
+      days: n,
+      byCategory,
+      minutes: CATEGORY_KEYS.reduce((s, k) => s + byCategory[k], 0),
+      metShare: asked ? (rec.reduce((s, d) => s + d.met, 0) / asked) * 100 : null,
+    }
+  })
+}
+
+/** A recorded day's average by category, for each day of the week, Monday first. */
+export function weekdayByCategory(days: RoutineDay[]): Array<{ weekday: number; name: string; days: number; byCategory: Record<CategoryKey, number> }> {
+  return [1, 2, 3, 4, 5, 6, 0].map((w) => {
+    const on = days.filter((d) => d.tracked && !d.isToday && weekday(d.date) === w)
+    const byCategory: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
+    for (const k of CATEGORY_KEYS) byCategory[k] = on.length ? on.reduce((s, d) => s + d.byCategory[k], 0) / on.length : 0
+    return { weekday: w, name: WEEKDAY_NAMES[w], days: on.length, byCategory }
+  })
 }

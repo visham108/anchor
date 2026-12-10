@@ -39,10 +39,10 @@ test('a note alone is enough of a record to read', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '#start is what you write about most' })).toBeVisible()
 })
 
-test('logged minutes reach the Boxes lens, and its summary agrees with the day', async ({ page }) => {
+test('logged minutes reach the Routine lens, and its summary agrees with the day', async ({ page }) => {
   await logMinutes(page, 'Professional study', 120)
 
-  await openInsights(page, 'Boxes')
+  await openInsights(page, 'Routine')
   await expect(page.getByRole('heading', { name: /2h 00m given across 1 of \d+ days/ })).toBeVisible()
   // The box's own row carries the same total.
   const row = page.locator('.sr', { hasText: 'Professional study' }).first()
@@ -51,7 +51,7 @@ test('logged minutes reach the Boxes lens, and its summary agrees with the day',
 
 test('every chart offers the numbers behind it', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
-  await openInsights(page, 'Boxes')
+  await openInsights(page, 'Routine')
 
   const figure = page.locator('.card2', { hasText: 'Minutes engaged each day' })
   await expect(figure.locator('svg')).toBeVisible()
@@ -67,7 +67,7 @@ test('every chart offers the numbers behind it', async ({ page }) => {
 
 test('no axis prints the same label twice', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
-  await openInsights(page, 'Boxes')
+  await openInsights(page, 'Routine')
 
   const labels = await page.locator('.card2', { hasText: 'Minutes engaged each day' })
     // textContent, not innerText: an SVG <text> has no innerText to read.
@@ -78,7 +78,7 @@ test('no axis prints the same label twice', async ({ page }) => {
 
 test('a grid cell opens the day it stands for', async ({ page }) => {
   await logMinutes(page, 'Reading', 30)
-  await openInsights(page, 'Boxes')
+  await openInsights(page, 'Routine')
 
   await page.getByRole('button', { name: /^Reading, 12 Nov 2026/ }).click()
   await expect(page).toHaveURL(new RegExp(`#/day/${DAY}$`))
@@ -161,4 +161,81 @@ test('a backwards pair is read as the pair the other way round', async ({ page }
   await page.getByLabel('Range end').fill('2026-11-10')
   await page.getByLabel('Range start').fill('2026-11-16')
   await expect(page.getByText('What the record shows over 10–16 November 2026.')).toBeVisible()
+})
+
+test('the Sādhana lens gives total immersion, and sādhana as a part of it', async ({ page }) => {
+  await page.goto(`/#/day/${DAY}`)
+  await page.getByLabel('Japa rounds').fill('16')
+  await page.getByLabel('Professional work minutes').fill('120')
+
+  await openInsights(page, 'Sādhana')
+  // 120 minutes of japa and 120 of work, over the past days of the range.
+  const card = page.locator('.card2', { hasText: 'total immersion' }).first()
+  await expect(card.getByRole('heading')).toContainText(/% of the time was given; .*% was sādhana/)
+  await expect(card.locator('.tile', { hasText: 'Sādhana share of the total' })).toContainText('50%')
+
+  // Hours, days, weeks or years: the same time, in a different unit.
+  await card.getByRole('button', { name: 'Days', exact: true }).click()
+  await expect(card.locator('.tile', { hasText: 'Sādhana immersion' })).toContainText('0.1 days of sādhana')
+})
+
+test('the period summary switches between the average and the median', async ({ page }) => {
+  await page.goto(`/#/day/${DAY}`)
+  await page.getByLabel('Japa rounds').fill('16')
+  await openInsights(page, 'Sādhana')
+
+  const card = page.locator('.card2', { hasText: 'The period at a glance' })
+  await expect(card.getByRole('heading')).toHaveText('The period at a glance, as an average')
+  await expect(card.locator('.tile', { hasText: 'Japa rounds' })).toContainText('16')
+  await card.getByRole('button', { name: 'Median' }).click()
+  await expect(card.getByRole('heading')).toHaveText('The period at a glance, as a median')
+  await expect(card.locator('.tile', { hasText: 'Japa rounds' })).toContainText('16')
+})
+
+test('the indicators can be read by day, week, month or year', async ({ page }) => {
+  await page.goto(`/#/day/${DAY}`)
+  await page.getByLabel('Japa rounds').fill('16')
+  await openInsights(page, 'Sādhana')
+
+  const grain = page.getByRole('group', { name: 'Indicators by' })
+  await expect(grain.getByRole('button', { name: 'Daily' })).toHaveAttribute('aria-pressed', 'true')
+  const score = page.locator('.card2', { has: page.getByRole('heading', { name: 'Score', exact: true }) })
+  await expect(score.locator('svg text', { hasText: /^Highest / })).toHaveCount(1)
+
+  await grain.getByRole('button', { name: 'Monthly' }).click()
+  await score.getByRole('button', { name: 'Table' }).click()
+  await expect(score.getByRole('rowheader', { name: 'November 2026' })).toBeVisible()
+})
+
+test('the daily entries open the day they stand for', async ({ page }) => {
+  await page.goto(`/#/day/${DAY}`)
+  await page.getByLabel('Japa rounds').fill('17')
+  await openInsights(page, 'Sādhana')
+
+  const row = page.locator('.entries tr', { hasText: '12 Nov' })
+  await expect(row).toContainText('17/16')
+  await row.getByRole('link').click()
+  await expect(page).toHaveURL(new RegExp(`#/day/${DAY}$`))
+})
+
+test('the Routine lens breaks the day down by category and by box', async ({ page }) => {
+  await logMinutes(page, 'Professional work', 120)
+  await logMinutes(page, 'Reading', 30)
+  await openInsights(page, 'Routine')
+
+  await expect(page.getByRole('heading', { name: 'Professional and growth took the largest share, 80% of the time given' })).toBeVisible()
+  const box = page.locator('.byBox .bx', { hasText: 'Professional work' })
+  await expect(box).toContainText('2h 00m')
+  await expect(box).toContainText('80%')
+
+  await page.getByRole('group', { name: 'Show by' }).getByRole('button', { name: 'Weekly' }).click()
+  await expect(page.getByRole('heading', { name: 'Minutes engaged, weekly' })).toBeVisible()
+})
+
+test('All time starts where the record starts', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  await openInsights(page, 'Routine')
+  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'All time' }).click()
+  await expect(page.getByText('What the record shows over all time.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /45m given across 1 of \d+ days/ })).toBeVisible()
 })

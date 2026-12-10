@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest'
+import { blankDay, mins } from '../../src/lib/day'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, type Day } from '../../src/lib/types'
+import { resolveRange } from '../../src/lib/insights/range'
+import {
+  contributions, COMPONENTS, periodFigures, sadhanaBuckets, sadhanaSeries, scoreByWeekday,
+} from '../../src/lib/insights/sadhana'
+import { routineBuckets, routineDays, weekdayByCategory } from '../../src/lib/insights/boxes'
+import { bucketize, bucketKey, defaultGrain, extremes } from '../../src/lib/insights/trend'
+import { routineMinutes, sadhanaMinutes, immersionInputs, sadhanaShare } from '../../src/lib/sadhana/immersion'
+
+const TODAY = '2026-12-10'
+const live = DEFAULT_ACTIVITIES
+
+function lookup(entries: Record<string, Partial<Day>>): (date: string) => Day {
+  return (date) => ({ ...blankDay(date), ...(entries[date] ?? {}) })
+}
+const minutesOf = (day: Day) => (id: string) => {
+  const a = live.find((x) => x.id === id)
+  return a ? mins(a, day) : 0
+}
+
+describe('total immersion', () => {
+  it('counts every box once, japa from its rounds', () => {
+    const day: Day = { ...blankDay('2026-12-01'), japaRounds: 16, log: { japa: 16 * 7.5 * 60, read: 1800, work: 7200 } }
+    // 120 japa + 30 reading + 120 work: the japa box and the rounds are one thing.
+    expect(routineMinutes(day, DEFAULT_CONFIG, minutesOf(day), live)).toBe(270)
+  })
+
+  it('falls back to the japa box when no rounds were entered', () => {
+    const day: Day = { ...blankDay('2026-12-01'), log: { japa: 3600 } }
+    expect(routineMinutes(day, DEFAULT_CONFIG, minutesOf(day), live)).toBe(60)
+  })
+
+  it('never puts sādhana above the total it is a part of', () => {
+    const day: Day = { ...blankDay('2026-12-01'), japaRounds: 20, log: { japa: 9000, hear: 2400, gym: 2700 } }
+    const sadhana = sadhanaMinutes(immersionInputs(day, DEFAULT_CONFIG, minutesOf(day), live))
+    const total = routineMinutes(day, DEFAULT_CONFIG, minutesOf(day), live)
+    expect(sadhana).toBe(190)
+    expect(total).toBe(235)
+    expect(sadhanaShare(sadhana, total)).toBeCloseTo(190 / 235)
+    expect(sadhanaShare(0, 0)).toBeNull()
+  })
+
+  it('carries through to the series, as a share of the same base', () => {
+    const rows = sadhanaSeries(live, lookup({
+      '2026-12-09': { japaRounds: 16, log: { japa: 7200, work: 7200 } },
+    }), DEFAULT_CONFIG, resolveRange('7', TODAY), TODAY)
+    const r = rows.find((x) => x.date === '2026-12-09')!
+    expect(r.totalMinutes).toBe(240)
+    expect(r.totalImmersion).toBeCloseTo((240 / 1440) * 100)
+    expect(r.immersion).toBeCloseTo((120 / 1440) * 100)
+  })
+})
+
+describe('trend buckets', () => {
+  it('starts weeks on Monday and names the first by its first day in range', () => {
+    expect(bucketKey('2026-01-01', 'week')).toBe('2025-12-29')
+    const b = bucketize([{ date: '2026-01-01' }, { date: '2026-01-04' }, { date: '2026-01-05' }], 'week')
+    expect(b.map((x) => x.key)).toEqual(['2026-01-01', '2026-01-05'])
+    expect(b[0].rows).toHaveLength(2)
+  })
+
+  it('cuts months and years at their first day', () => {
+    expect(bucketKey('2026-03-17', 'month')).toBe('2026-03-01')
+    expect(bucketKey('2026-03-17', 'year')).toBe('2026-01-01')
+  })
+
+  it('picks a grain that keeps a chart readable', () => {
+    expect(defaultGrain(30)).toBe('day')
+    expect(defaultGrain(343)).toBe('week')
+    expect(defaultGrain(1200)).toBe('month')
+  })
+
+  it('finds the highest, the lowest and the mean, skipping gaps', () => {
+    const e = extremes([3, null, 9, 1, 9])
+    expect(e.high).toEqual({ index: 4, value: 9 })
+    expect(e.low).toEqual({ index: 3, value: 1 })
+    expect(e.mean).toBe(5.5)
+    expect(extremes([null]).mean).toBeNull()
+  })
+})
+
+describe('the sādhana lens figures', () => {
+  const entries: Record<string, Partial<Day>> = {
+    '2026-12-07': { japaRounds: 16, wakeAt: '04:00', sleepAt: '21:30', log: { hear: 3600, read: 3600, seva: 3600 }, morningProgram: { ...EMPTY_PROGRAM, mangala: true, japaSession: true, guruPuja: true, bhagavatam: true } },
+    '2026-12-08': { japaRounds: 8, wakeAt: '06:00', sleepAt: '23:30', blooped: true, log: { hear: 900 } },
+    '2026-12-09': { japaRounds: 16, wakeAt: '05:00', sleepAt: '22:00', log: { read: 1800 } },
+  }
+  const rows = sadhanaSeries(live, lookup(entries), DEFAULT_CONFIG, resolveRange('7', TODAY), TODAY)
+
+  it('splits each day into parts that add up to its score exactly', () => {
+    for (const r of rows.filter((x) => x.logged)) {
+      const parts = contributions(r)
+      const sum = COMPONENTS.reduce((s, k) => s + parts[k], 0)
+      expect(sum).toBeCloseTo(r.score.overall ?? 0, 9)
+    }
+  })
+
+  it('rolls days into buckets by the summary’s rules', () => {
+    const [week] = sadhanaBuckets(rows.filter((r) => r.date >= '2026-12-07'), 'week')
+    // Mon 7 to Thu 10; today is empty, so it is not counted.
+    expect(week.days).toBe(3)
+    expect(week.loggedDays).toBe(3)
+    expect(week.bloops).toBe(1)
+    expect(week.rounds).toBeCloseTo(40 / 3)
+    const stacked = COMPONENTS.reduce((s, k) => s + week.contribution[k], 0)
+    expect(stacked).toBeCloseTo(week.score, 9)
+  })
+
+  it('gives an average and a median of the period', () => {
+    const avg = periodFigures(rows, 'average')
+    const med = periodFigures(rows, 'median')
+    expect(avg.wake).toBe(300)
+    expect(med.wake).toBe(300)
+    expect(med.rounds).toBe(16)
+    expect(avg.bloops).toBe(1)
+    expect(avg.bloopFree).toBe(2)
+    expect(avg.bloopRate).toBeCloseTo(100 / 3)
+    // Six past days in range, three of them unlogged: the average counts those
+    // as zero, the median reads only the logged three.
+    expect(avg.hearing).toBeCloseTo((60 + 15) / 6)
+    expect(med.hearing).toBe(15)
+  })
+
+  it('scores the days of the week Monday first', () => {
+    const w = scoreByWeekday(rows)
+    expect(w.map((x) => x.weekday)).toEqual([1, 2, 3, 4, 5, 6, 0])
+    expect(w[0].days).toBe(1)
+  })
+})
+
+describe('the routine lens figures', () => {
+  const dayFor = lookup({
+    '2026-12-08': { log: { japa: 7200, work: 10800, gym: 2700, teach: 1800 } },
+    '2026-12-09': { log: { read: 1800, proj: 3600 } },
+  })
+  const days = routineDays(live, dayFor, DEFAULT_CONFIG, resolveRange('7', TODAY), TODAY)
+
+  it('splits each day by category', () => {
+    const d = days.find((x) => x.date === '2026-12-08')!
+    expect(d.byCategory).toEqual({ s: 120, m: 180, f: 30, b: 45, p: 0 })
+    expect(d.minutes).toBe(375)
+    expect(d.met).toBeGreaterThan(0)
+    expect(d.asked).toBeGreaterThanOrEqual(d.met)
+  })
+
+  it('averages over the recorded days only', () => {
+    const [all] = routineBuckets(days, 'year')
+    expect(all.days).toBe(2)
+    expect(all.minutes).toBeCloseTo((375 + 90) / 2)
+  })
+
+  it('reads the week Monday first, by category', () => {
+    const w = weekdayByCategory(days)
+    expect(w[1].name).toBe('Tue')
+    expect(w[1].byCategory.m).toBe(180)
+  })
+})
+
+describe('all time', () => {
+  it('runs from the first day recorded to today', () => {
+    const r = resolveRange('all', TODAY, undefined, '2026-01-01')
+    expect(r).toMatchObject({ from: '2026-01-01', to: TODAY, label: 'all time' })
+    expect(resolveRange('all', TODAY).from).toBe(TODAY)
+  })
+})

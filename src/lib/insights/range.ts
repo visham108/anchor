@@ -1,6 +1,6 @@
 import { addDays, formatDay, isDayKey, keysBetween, monthStart } from '../date'
 
-export type RangePreset = '7' | '30' | '90' | 'month' | 'year' | 'custom'
+export type RangePreset = '7' | '30' | '90' | 'month' | 'year' | 'all' | 'custom'
 
 export interface Range {
   preset: RangePreset
@@ -17,6 +17,7 @@ export const PRESETS: Array<{ value: RangePreset; label: string }> = [
   { value: '90', label: '90 days' },
   { value: 'month', label: 'This month' },
   { value: 'year', label: 'This year' },
+  { value: 'all', label: 'All time' },
   { value: 'custom', label: 'Custom' },
 ]
 
@@ -44,7 +45,13 @@ export function resolveRange(
   preset: RangePreset,
   today: string,
   custom?: { from?: string; to?: string },
+  /** The first day anything was recorded, for "All time". */
+  earliest?: string,
 ): Range {
+  if (preset === 'all') {
+    const from = earliest && isDayKey(earliest) && earliest < today ? earliest : today
+    return { preset, from, to: today, label: 'all time' }
+  }
   if (preset === 'custom') {
     // A date input reports every keystroke, so while someone types a year the
     // value arrives as 0002, 0020, 0202 and only then 2026. Those are real

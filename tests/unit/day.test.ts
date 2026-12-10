@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   blankDay, target, mins, met, prog, budget, extra, logged, toward,
   openMinutes, isTracked, allMet, isOffDay, ekadasiJapaMinutes, withMinutes, withProgram, byCategory,
+  withJapaRounds, withJapaMinutes, roundsForMinutes, exactMinutes,
 } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, type Config, type Day } from '../../src/lib/types'
 import { hm, addDays, daysBetween, weekStart, keysBetween } from '../../src/lib/date'
@@ -197,5 +198,37 @@ describe('ārati fills itself from the morning program', () => {
   it('does nothing at all when the length is set to zero', () => {
     const none: Config = { ...cfg, aratiMinutes: 0 }
     expect(withProgram(day(), on, none).log.arati).toBeUndefined()
+  })
+})
+
+describe('japa: the box and the rounds are one answer', () => {
+  const cfg = { ...DEFAULT_CONFIG, minutesPerRound: 7.5 }
+  const d0 = blankDay('2026-11-12')
+
+  it('rounds set the box to their time, to the second', () => {
+    const d = withJapaRounds(d0, 17, cfg)
+    expect(d.japaRounds).toBe(17)
+    expect(d.log.japa).toBe(17 * 450)
+    expect(exactMinutes('japa', d)).toBe(127.5)
+  })
+
+  it('minutes in the box become the nearest whole round', () => {
+    expect(withJapaMinutes(d0, 100, cfg).japaRounds).toBe(13)
+    expect(exactMinutes('japa', withJapaMinutes(d0, 100, cfg))).toBe(97.5)
+    expect(withJapaMinutes(d0, 120, cfg).japaRounds).toBe(16)
+    expect(withJapaMinutes(d0, 3, cfg).japaRounds).toBe(0)
+    expect(roundsForMinutes(187.5, cfg)).toBe(25)
+  })
+
+  it('never writes more than a box may hold', () => {
+    const d = withJapaRounds(d0, 200, cfg)
+    expect(d.japaRounds).toBe(200)
+    expect(d.log.japa).toBe(900 * 60)
+  })
+
+  it('clearing the count leaves the box alone', () => {
+    const d = withJapaRounds(withJapaRounds(d0, 16, cfg), null, cfg)
+    expect(d.japaRounds).toBeNull()
+    expect(d.log.japa).toBe(16 * 450)
   })
 })

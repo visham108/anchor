@@ -58,8 +58,9 @@ test('an Ekādaśī is recognised, and japa asks for 25 rounds', async ({ page }
   await expect(japa).toContainText('3h 08m to go')
   await expect(japa).toContainText('of 188 min')
 
+  // The box holds the rounds' time to the half minute: 25 × 7.5 = 187.5.
   await page.getByLabel('Japa rounds').fill('25')
-  await expect(japa.getByLabel('Japa minutes')).toHaveValue('188')
+  await expect(japa.getByLabel('Japa minutes')).toHaveValue('187.5')
   await expect(japa).toContainText('Minimum met')
 })
 
@@ -218,11 +219,9 @@ test('the morning program counts towards the score, not immersion', async ({ pag
   await expect.poll(read).toBeCloseTo((120 / 1440) * 100, 1)
 
   // A morning at the program, the japa session among it. Attending is scored,
-  // and the time is kept, but the rounds already are that japa: counting the
-  // program's two and a half hours as well would count the same time twice.
+  // but the rounds already are that japa, so immersion does not move.
   await page.getByRole('button', { name: /^Japa Session/ }).click()
   await page.getByRole('button', { name: /^Guru Pūjā/ }).click()
-  await page.getByLabel('Morning program minutes').fill('150')
   await expect(program.locator('b')).toHaveText('35')
   expect(await read()).toBeCloseTo((120 / 1440) * 100, 1)
 
@@ -252,16 +251,52 @@ test('touching a thread at its knot meets the minimum', async ({ page }) => {
   await expect(row).toContainText('Minimum met, 15m beyond')
 })
 
-test('the morning program keeps a total in minutes, and nothing else about time', async ({ page }) => {
+test('the morning program asks only which parts were attended', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
-  const field = page.getByLabel('Morning program minutes')
+  // The time at the program is set aside for now: no field asks for it.
+  await expect(page.getByLabel('Morning program minutes')).toHaveCount(0)
+  await expect(page.getByText('Time at the program')).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Five minutes more' }).click()
-  await expect(field).toHaveValue('5')
-  await field.fill('95')
-  await expect(field).toHaveValue('95')
+  await page.getByRole('button', { name: /^Guru Pūjā/ }).click()
+  await expect(page.locator('.program .den')).toHaveText('20/100')
+})
 
-  await page.waitForTimeout(900)
-  await page.reload()
-  await expect(page.getByLabel('Morning program minutes')).toHaveValue('95')
+test('japa time in the box sets the rounds, a round at a time', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const row = page.getByRole('listitem').filter({ hasText: 'Japa' }).first()
+  const minutes = row.getByLabel('Japa minutes')
+  const rounds = page.getByLabel('Japa rounds')
+
+  // A hundred minutes is not a whole number of rounds: it settles on 13.
+  await minutes.fill('100')
+  await expect(minutes).toHaveValue('97.5')
+  await expect(rounds).toHaveValue('13')
+
+  // The arrows move one round, 7.5 minutes, either way.
+  await minutes.press('ArrowUp')
+  await expect(minutes).toHaveValue('105')
+  await expect(rounds).toHaveValue('14')
+  await minutes.press('ArrowDown')
+  await minutes.press('ArrowDown')
+  await expect(minutes).toHaveValue('90')
+  await expect(rounds).toHaveValue('12')
+
+  // Full is the vow, in rounds as well as minutes.
+  await row.getByRole('button', { name: 'Full' }).click()
+  await expect(rounds).toHaveValue('16')
+  await expect(minutes).toHaveValue('120')
+  await expect(row).toContainText('16 rounds chanted')
+})
+
+test('time given leads the day, as toward the minimums and beyond them', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Reading minutes').fill('45')
+
+  // Reading asks 30, so 45 given is 30 toward and 15 beyond.
+  await expect(page.locator('.statement b')).toHaveText('45m')
+  await expect(page.locator('.statement')).toContainText('given that day, the time beyond the minimums included')
+  const stats = page.locator('.hero .stats')
+  await expect(stats.locator('div', { hasText: 'Toward minimums' }).locator('dd')).toHaveText('30m')
+  await expect(stats.locator('div', { hasText: 'Beyond minimums' }).locator('dd')).toHaveText('15m')
+  await expect(page.getByRole('img', { name: /45m given: 30m toward the minimums and 15m beyond them/ })).toBeVisible()
 })

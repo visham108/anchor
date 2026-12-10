@@ -1,12 +1,11 @@
 import type { Config, Day, MorningProgram } from '../lib/types'
-import { PROGRAM_MINUTES_MAX } from '../lib/types'
 import { hm, isTime } from '../lib/date'
-import { japaRoundTarget } from '../lib/day'
+import { japaRoundTarget, withJapaRounds } from '../lib/day'
 import {
   PROGRAM_SECTIONS, barometerTier, programBreakdown,
   scoreSleep, scoreWake, type DayScore, type ScoreComponent,
 } from '../lib/sadhana/scoring'
-import { immersionBase, immersionPct, sadhanaMinutes, type ImmersionInputs } from '../lib/sadhana/immersion'
+import { immersionBase, immersionPct, sadhanaMinutes, sadhanaShare, type ImmersionInputs } from '../lib/sadhana/immersion'
 import { Stepper } from './ui'
 
 const COMPONENT_LABELS: Record<ScoreComponent, string> = {
@@ -138,16 +137,10 @@ export function JapaStrand({ day, config, onChange }: {
   const rounds = day.japaRounds ?? 0
   const beyond = Math.max(0, rounds - goal)
 
+  // Rounds set the japa box to the same time at the configured pace, and the
+  // box, given minutes, sets the rounds: the two never disagree.
   function set(r: number | null) {
-    if (r == null) {
-      onChange((d) => ({ ...d, japaRounds: null }))
-      return
-    }
-    const n = Math.max(0, Math.min(200, Math.round(r)))
-    // Rounds set the japa box's minutes too, at the configured rate. Minutes
-    // can then be adjusted on their own for a slower day.
-    const minutes = Math.round(n * config.minutesPerRound)
-    onChange((d) => ({ ...d, japaRounds: n, log: { ...d.log, japa: minutes * 60 } }))
+    onChange((d) => withJapaRounds(d, r, config))
   }
 
   const status = day.japaRounds == null
@@ -193,10 +186,9 @@ export function JapaStrand({ day, config, onChange }: {
 /* ────────────────────────── morning program ───────────────────────── */
 
 /**
- * Four lamps, one for each part of the morning program, and the time spent
- * there in all. Attending a part scores it in full. The minutes are a record
- * and nothing more: they are not scored, and immersion leaves them out because
- * the japa chanted at the program is already counted by the round.
+ * Four lamps, one for each part of the morning program. Attending a part
+ * scores it in full. The time spent there is not asked for for now: a figure
+ * already stored is kept, and shows again if the field comes back.
  */
 export function MorningProgramLamps({
   program, onChange, blooped, bloopNote, onBloop,
@@ -239,21 +231,6 @@ export function MorningProgramLamps({
       </div>
 
       <div className="progFoot">
-        <div className="progTime">
-          <label htmlFor="program-minutes">Time at the program</label>
-          <Stepper
-            id="program-minutes"
-            label="Morning program minutes"
-            lessLabel="Five minutes fewer"
-            moreLabel="Five minutes more"
-            step={5}
-            max={PROGRAM_MINUTES_MAX}
-            unit="min"
-            value={program.minutes}
-            onChange={(n) => onChange({ ...program, minutes: n && n > 0 ? n : null })}
-          />
-          <span className="hint">Recorded, not scored. Immersion counts japa from your rounds.</span>
-        </div>
         <div className="bloop">
           <button
             type="button"
@@ -319,44 +296,57 @@ export function ScoreCard({ score }: { score: DayScore }) {
   )
 }
 
-/** The share of the day given to sādhana, as an arc. */
-export function Immersion({ day, config, spiritual }: {
+/**
+ * Two immersions, one inside the other. Sādhana immersion stands on its own —
+ * japa from its rounds and the other spiritual boxes — and total immersion is
+ * every box in the routine, of which sādhana is a part. The inner arc is the
+ * sādhana, the outer one the whole; the inner can never run past the outer.
+ */
+export function Immersion({ day, config, spiritual, total }: {
   day: Day
   config: Config
   /** Minutes in every spiritual box but japa, which is counted from rounds. */
   spiritual: number
+  /** Every box's minutes, japa from its rounds — see routineMinutes. */
+  total: number
 }) {
   const input: ImmersionInputs = {
     japaRounds: day.japaRounds,
     spiritualMinutes: spiritual,
     minutesPerRound: config.minutesPerRound,
   }
-  const pct = immersionPct(input, immersionBase(day, config))
+  const base = immersionBase(day, config)
+  const pct = immersionPct(input, base)
   const given = sadhanaMinutes(input)
-  const circ = 2 * Math.PI * 26
-  const base = config.immersionBasis === 'waking' ? 'the hours you were awake' : 'the whole day'
+  const totalPct = base > 0 ? (total / base) * 100 : 0
+  const share = sadhanaShare(given, total)
+  const basis = config.immersionBasis === 'waking' ? 'the hours you were awake' : 'the whole day'
+  const arc = (r: number, v: number) => {
+    const circ = 2 * Math.PI * r
+    return `${Math.max(1.5, (Math.min(100, v) / 100) * circ).toFixed(2)} ${circ.toFixed(2)}`
+  }
 
   return (
     <div
       className="immersion"
-      title={`Japa from its rounds and the minutes in every other spiritual box, as a share of ${base}. The morning program counts towards the score instead.`}
+      title={`Sādhana immersion is japa from its rounds and the minutes in every other spiritual box; total immersion is every box. Both are a share of ${basis}. The morning program counts towards the score instead.`}
     >
       <span className="immArc" aria-hidden="true">
         <svg viewBox="0 0 60 60">
-          <circle cx="30" cy="30" r="26" className="track" />
-          {pct > 0 && (
-            <circle
-              cx="30" cy="30" r="26" className="fill"
-              strokeDasharray={`${Math.max(1.5, (Math.min(100, pct) / 100) * circ).toFixed(2)} ${circ.toFixed(2)}`}
-              transform="rotate(-90 30 30)"
-            />
-          )}
+          <circle cx="30" cy="30" r="27" className="track" />
+          {totalPct > 0 && <circle cx="30" cy="30" r="27" className="fill all" strokeDasharray={arc(27, totalPct)} transform="rotate(-90 30 30)" />}
+          <circle cx="30" cy="30" r="20" className="track" />
+          {pct > 0 && <circle cx="30" cy="30" r="20" className="fill" strokeDasharray={arc(20, pct)} transform="rotate(-90 30 30)" />}
         </svg>
       </span>
       <div>
-        <span className="lab">Immersion</span>
+        <span className="lab">Sādhana immersion</span>
         <span className="v">{pct.toFixed(1)}%</span>
-        <span className="hint">{hm(given)} of the day given to sādhana</span>
+        <span className="hint">{hm(given)} of sādhana</span>
+        <span className="tot">
+          <b>{totalPct.toFixed(1)}%</b> total immersion, {hm(total)} in all
+          {share != null && given > 0 ? <>; sādhana is {Math.round(share * 100)}% of it</> : null}
+        </span>
       </div>
     </div>
   )

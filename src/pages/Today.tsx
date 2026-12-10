@@ -10,16 +10,16 @@ import { DictateButton, DictationHint, useDictation } from '../components/Dictat
 import { Thread } from '../components/Thread'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
 import {
-  extra, isOffDay, logged, met, mins, openMinutes, target, withMinutes, withProgram,
+  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, openMinutes, roundsForMinutes,
+  target, toward, withJapaMinutes, withMinutes, withProgram,
 } from '../lib/day'
-import { spiritualMinutes } from '../lib/sadhana/immersion'
+import { routineMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
 import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
 import type { Activity, CategoryKey, Config, Day } from '../lib/types'
 
-const MAX_MINUTES = 900
 
 function paranaLabel(parana: { from: string; to: string }): string {
   const [d0, t0] = parana.from.split('T')
@@ -53,7 +53,10 @@ export function Today() {
   const score = useMemo(() => scoreDay(day, config, minutesOf), [day, config, minutesOf])
   const open = openMinutes(boxes, day, config)
   const engaged = logged(boxes, day)
-  const beyond = extra(boxes, day, config)
+  // What was given splits exactly in two: the part that went toward a
+  // minimum, and the rest, which is beyond — boxes resting today included.
+  const towardMin = toward(boxes, day, config)
+  const beyond = Math.max(0, engaged - towardMin)
   const asked = boxes.filter((a) => target(a, day, config) > 0)
   const metCount = asked.filter((a) => met(a, day, config)).length
   const ek = calendar?.get(date) ?? null
@@ -157,32 +160,35 @@ export function Today() {
         <Mala activities={boxes} day={day} config={config} onPick={focusCategory} />
 
         <div className="state">
-          {open > 0 ? (
-            <p className="statement">
-              <b>{hm(open)}</b>
-              <span>{isToday ? 'still open today' : 'left short of the minimums'}</span>
-            </p>
-          ) : (
-            <p className="statement done">
-              <b>{asked.length ? 'Complete' : 'A day of rest'}</b>
-              <span>{asked.length ? 'Every minimum met. The round is whole.' : 'Nothing is asked of this day.'}</span>
-            </p>
-          )}
+          <p className="statement">
+            <b>{hm(engaged)}</b>
+            <span>{isToday ? 'given today' : 'given that day'}, the time beyond the minimums included</span>
+          </p>
+
+          <Given toward={towardMin} beyond={beyond} open={open} />
 
           <dl className="stats">
             <div>
-              <dt>Minimums met</dt>
-              <dd>{metCount}<span> of {asked.length}</span></dd>
-            </div>
-            <div>
-              <dt>Time given</dt>
-              <dd>{hm(engaged)}</dd>
+              <dt>Toward minimums</dt>
+              <dd>{hm(towardMin)}</dd>
             </div>
             <div className={beyond > 0 ? 'gold' : undefined}>
-              <dt>Beyond</dt>
+              <dt>Beyond minimums</dt>
               <dd>{hm(beyond)}</dd>
             </div>
+            <div className={open === 0 && asked.length ? 'done' : undefined}>
+              <dt>{isToday ? 'Still open' : 'Left open'}</dt>
+              <dd>{asked.length ? (open > 0 ? hm(open) : 'None') : '—'}</dd>
+            </div>
           </dl>
+
+          <p className="verdict">
+            {!asked.length
+              ? 'A day of rest: nothing is asked of it.'
+              : open === 0
+                ? `Complete. All ${asked.length} minimums met.`
+                : `${metCount} of ${asked.length} minimums met.`}
+          </p>
 
           <div className="modes" role="group" aria-label="This day">
             <Toggle
@@ -253,6 +259,7 @@ export function Today() {
               day={day}
               config={config}
               spiritual={spiritualMinutes(boxes, minutesOf)}
+              total={routineMinutes(day, config, minutesOf, boxes)}
             />
           </div>
         </div>
@@ -313,6 +320,32 @@ export function Today() {
 }
 
 /**
+ * Time given, drawn as what it is made of: the minutes that went toward a
+ * minimum, then the minutes beyond them in gold. What is still open follows
+ * as an empty stretch, so the bar reads as the day asked and the day given.
+ */
+function Given({ toward: t, beyond, open }: { toward: number; beyond: number; open: number }) {
+  const whole = t + beyond + open
+  const pct = (n: number) => `${whole ? (n / whole) * 100 : 0}%`
+  const label = `${hm(t + beyond)} given: ${hm(t)} toward the minimums and ${hm(beyond)} beyond them`
+    + (open > 0 ? `, with ${hm(open)} still open.` : '.')
+  return (
+    <div className="given" role="img" aria-label={label}>
+      <span className="gBar" aria-hidden="true">
+        {t > 0 && <i className="gT" style={{ width: pct(t) }} />}
+        {beyond > 0 && <i className="gB" style={{ width: pct(beyond) }} />}
+        {open > 0 && <i className="gO" style={{ width: pct(open) }} />}
+      </span>
+      <span className="gKey" aria-hidden="true">
+        <span><i className="gT" />Toward</span>
+        <span><i className="gB" />Beyond</span>
+        {open > 0 && <span><i className="gO" />Open</span>}
+      </span>
+    </div>
+  )
+}
+
+/**
  * One box, as a line in a ledger: its name, its thread, the number and where
  * it stands. The number is the way in for a keyboard; the thread is the way in
  * for a hand. A met box stays in its place rather than disappearing: the day
@@ -333,9 +366,13 @@ function Entry({
   const over = Math.max(0, m - t)
   const resting = t === 0
   const complete = !resting && m >= t
-  const set = (n: number) => onChange((d) => withMinutes(d, a.id, n))
+  // Japa is given in whole rounds: its minutes move a round at a time and
+  // write the round count as they go.
+  const japa = a.id === JAPA_ID && config.minutesPerRound > 0
+  const perRound = config.minutesPerRound
+  const set = (n: number) => onChange((d) => (japa ? withJapaMinutes(d, n, config) : withMinutes(d, a.id, n)))
 
-  const cls = ['entry', resting ? 'off' : '', complete ? 'done' : ''].filter(Boolean).join(' ')
+  const cls = ['entry', resting ? 'off' : '', complete ? 'done' : '', japa ? 'japa' : ''].filter(Boolean).join(' ')
   const note = a.id === 'japa' && day.japaRounds != null
     ? `${day.japaRounds} ${day.japaRounds === 1 ? 'round' : 'rounds'} chanted`
     : a.description
@@ -354,8 +391,10 @@ function Entry({
           id={`box-${a.id}`}
           className="eIn"
           label={`${a.name} minutes`}
-          value={m}
-          max={MAX_MINUTES}
+          value={japa ? Number(exactMinutes(a.id, day).toFixed(2)) : m}
+          max={BOX_MAX_MINUTES}
+          step={japa ? perRound : 5}
+          snap={japa ? (n) => roundsForMinutes(n, config) * perRound : undefined}
           onChange={(n) => set(n ?? 0)}
           onEnter={onEnter}
         />

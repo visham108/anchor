@@ -120,8 +120,48 @@ export function orderActivities(activities: Activity[]): Activity[] {
 
 /** Writes minutes to a day's log, clamped to the input's own limits. */
 export function withMinutes(day: Day, activityId: string, minutes: number): Day {
-  const v = Math.max(0, Math.min(900, Math.round(minutes)))
+  const v = Math.max(0, Math.min(BOX_MAX_MINUTES, Math.round(minutes)))
   return { ...day, log: { ...day.log, [activityId]: v * 60 } }
+}
+
+/** The japa box: its minutes and the round count are one answer, kept in step. */
+export const JAPA_ID = 'japa'
+
+/** The most a single box holds, in minutes: fifteen hours, as the database allows. */
+export const BOX_MAX_MINUTES = 900
+
+/** Whole rounds for a span of japa minutes, at the configured pace. */
+export function roundsForMinutes(minutes: number, config: Config): number {
+  if (!(config.minutesPerRound > 0)) return 0
+  return Math.max(0, Math.round(Math.max(0, minutes) / config.minutesPerRound))
+}
+
+/**
+ * Sets the rounds, and the japa box to exactly that many rounds' time.
+ *
+ * The box is stored in seconds, so 17 rounds at 7.5 minutes is 127.5 minutes
+ * to the second rather than a figure rounded on the way in. Null clears the
+ * count and leaves the box as it was.
+ */
+export function withJapaRounds(day: Day, rounds: number | null, config: Config): Day {
+  if (rounds == null) return { ...day, japaRounds: null }
+  const n = Math.max(0, Math.min(200, Math.round(rounds)))
+  const seconds = Math.min(BOX_MAX_MINUTES * 60, Math.round(n * Math.max(0, config.minutesPerRound) * 60))
+  return { ...day, japaRounds: n, log: { ...day.log, [JAPA_ID]: seconds } }
+}
+
+/**
+ * Japa time, as given in the time boxes, becomes rounds: the minutes are
+ * brought to the nearest whole round, and the round count follows them.
+ */
+export function withJapaMinutes(day: Day, minutes: number, config: Config): Day {
+  if (!(config.minutesPerRound > 0)) return withMinutes(day, JAPA_ID, minutes)
+  return withJapaRounds(day, roundsForMinutes(minutes, config), config)
+}
+
+/** Minutes held in a box, unrounded: the japa box keeps half minutes. */
+export function exactMinutes(activityId: string, day: Day): number {
+  return (day.log[activityId] ?? 0) / 60
 }
 
 /** The box the morning program's ārati fills. */

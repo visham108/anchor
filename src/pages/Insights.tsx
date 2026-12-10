@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { Seg } from '../components/ui'
 import { PRESETS, resolveRange, type RangePreset } from '../lib/insights/range'
 import { useStore } from '../state/store'
-import { BoxesLens } from './insights/BoxesLens'
+import { RoutineLens } from './insights/RoutineLens'
 import { SadhanaLens } from './insights/SadhanaLens'
 import { JournalLens } from './insights/JournalLens'
 import { TogetherLens } from './insights/TogetherLens'
 
+// 'boxes' is kept as the stored value so a remembered choice still opens the
+// same lens; only its name changed, to what it is: the daily routine.
 type Lens = 'boxes' | 'sadhana' | 'journal' | 'together'
 
 const LENSES: Array<{ value: Lens; label: string }> = [
-  { value: 'boxes', label: 'Boxes' },
+  { value: 'boxes', label: 'Routine' },
   { value: 'sadhana', label: 'Sādhana' },
   { value: 'journal', label: 'Journal' },
   { value: 'together', label: 'Together' },
@@ -47,9 +49,17 @@ export function Insights() {
     }
   }, [state])
 
+  // The first day anything was kept, so "All time" starts where the record does.
+  const earliest = useMemo(() => {
+    let first: string | undefined
+    for (const k of Object.keys(stored)) if (!first || k < first) first = k
+    for (const e of journal) if (!first || e.date < first) first = e.date
+    return first
+  }, [stored, journal])
+
   const range = useMemo(
-    () => resolveRange(state.preset, today, { from: state.from, to: state.to }),
-    [state.preset, state.from, state.to, today],
+    () => resolveRange(state.preset, today, { from: state.from, to: state.to }, earliest),
+    [state.preset, state.from, state.to, today, earliest],
   )
 
   // Put the dates the custom fields are showing into state, so that what is
@@ -128,7 +138,7 @@ export function Insights() {
             )}
           </div>
           <p className="lensNote">
-            {state.lens === 'boxes' && 'Time given, no scores. Today is shown but never counted.'}
+            {state.lens === 'boxes' && 'The whole daily routine, in time given — no scores. Today is shown but never counted.'}
             {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
             {state.lens === 'journal' && 'What was written, and what it was about.'}
             {state.lens === 'together' && 'Associations across the three, never causes.'}
@@ -142,7 +152,7 @@ export function Insights() {
         </p>
       ) : (
         <div className="ins">
-          {state.lens === 'boxes' && <BoxesLens range={range} />}
+          {state.lens === 'boxes' && <RoutineLens range={range} />}
           {state.lens === 'sadhana' && <SadhanaLens range={range} />}
           {state.lens === 'journal' && <JournalLens range={range} />}
           {state.lens === 'together' && <TogetherLens range={range} />}

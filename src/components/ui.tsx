@@ -98,7 +98,7 @@ export function Toggle({
  * every valid value as it changes so the page moves with you.
  */
 export function NumberField({
-  value, onChange, max, step = 5, label, id, onEnter, className, placeholder,
+  value, onChange, max, step = 5, label, id, onEnter, className, placeholder, snap,
 }: {
   value: number | null
   onChange: (n: number | null) => void
@@ -109,7 +109,10 @@ export function NumberField({
   onEnter?: () => void
   className?: string
   placeholder?: string
+  /** Brings a typed number to an allowed value. Whole numbers unless given. */
+  snap?: (n: number) => number
 }) {
+  const fit = snap ?? Math.round
   return (
     <input
       id={id}
@@ -129,7 +132,7 @@ export function NumberField({
           return
         }
         const n = Number(raw)
-        if (Number.isFinite(n)) onChange(Math.max(0, Math.min(max, Math.round(n))))
+        if (Number.isFinite(n)) onChange(Math.max(0, Math.min(max, fit(n))))
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {

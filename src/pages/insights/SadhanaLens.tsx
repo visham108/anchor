@@ -1,10 +1,17 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Columns, DataTable, Figure, TimeLine } from '../../components/charts'
-import { formatDay, fromMinutes, hm } from '../../lib/date'
+import { Donut, Gauge, NightBars, Radar, StackedColumns, Tiles, type Night, type Slice } from '../../components/figures'
+import { Seg } from '../../components/ui'
+import { formatDay, fromMinutes, hm, WEEKDAY_NAMES } from '../../lib/date'
 import { isTracked, mins } from '../../lib/day'
 import { evaluateBadges, type BadgeDay } from '../../lib/sadhana/badges'
 import { PROGRAM_SECTIONS, barometerTier, scoreDay, type ScoreComponent } from '../../lib/sadhana/scoring'
-import { sadhanaSeries, sadhanaSummary } from '../../lib/insights/sadhana'
+import {
+  COMPONENTS, counted, periodFigures, sadhanaBuckets, sadhanaSeries, sadhanaSummary, scoreByWeekday,
+  type Measure, type SadhanaRow,
+} from '../../lib/insights/sadhana'
+import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Grain } from '../../lib/insights/trend'
 import type { Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
 
@@ -18,14 +25,55 @@ const LABELS: Record<ScoreComponent, string> = {
   morningProgram: 'Morning program',
 }
 
+/**
+ * One colour per component, in the order they stack. Checked as a set for
+ * separation in light and dark, adjacent pairs included, and never asked to
+ * carry meaning alone: every figure that uses them has a key and a table.
+ */
+const COLOUR: Record<ScoreComponent, string> = {
+  japa: 'var(--k-japa)',
+  hearing: 'var(--k-hear)',
+  morningProgram: 'var(--k-prog)',
+  reading: 'var(--k-read)',
+  seva: 'var(--k-seva)',
+  wake: 'var(--k-wake)',
+  sleep: 'var(--k-sleep)',
+}
+const STACK_ORDER: ScoreComponent[] = ['japa', 'hearing', 'morningProgram', 'reading', 'seva', 'wake', 'sleep']
+const BHAKTI: ScoreComponent[] = ['japa', 'hearing', 'morningProgram', 'reading', 'seva']
+
+type Unit = 'hours' | 'days' | 'weeks' | 'years'
+const UNITS: Array<{ value: Unit; label: string }> = [
+  { value: 'hours', label: 'Hours' },
+  { value: 'days', label: 'Days' },
+  { value: 'weeks', label: 'Weeks' },
+  { value: 'years', label: 'Years' },
+]
+const PER: Record<Unit, number> = { hours: 60, days: 1440, weeks: 10080, years: 525600 }
+
+function inUnit(minutes: number, unit: Unit): string {
+  const v = minutes / PER[unit]
+  const digits = unit === 'hours' ? (v >= 100 ? 0 : 1) : unit === 'days' ? 1 : unit === 'weeks' ? 2 : 3
+  const word = unit === 'hours' ? 'h' : unit === 'days' ? (v === 1 ? 'day' : 'days') : unit === 'weeks' ? 'wk' : 'yr'
+  return `${v.toLocaleString('en-IN', { maximumFractionDigits: digits, minimumFractionDigits: digits })} ${word}`
+}
+
+const pct = (v: number | null | undefined, digits = 1) => (v == null ? '—' : `${v.toFixed(digits)}%`)
+
 export function SadhanaLens({ range }: { range: Range }) {
   const { activities, config, dayFor, days: stored, today } = useStore()
+  const [unit, setUnit] = useState<Unit>('hours')
+  const [measure, setMeasure] = useState<Measure>('average')
+  const span = useMemo(() => sadhanaSeries(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
+  const [grainChoice, setGrain] = useState<Grain | null>(null)
+  const grain = grainChoice ?? defaultGrain(span.length)
 
-  const rows = useMemo(
-    () => sadhanaSeries(activities, dayFor, config, range, today),
-    [activities, dayFor, config, range, today],
-  )
+  const rows = span
+  const nights = useMemo(() => nightsBy(rows, grain), [rows, grain])
   const summary = useMemo(() => sadhanaSummary(rows), [rows])
+  const figures = useMemo(() => periodFigures(rows, measure), [rows, measure])
+  const buckets = useMemo(() => sadhanaBuckets(rows, grain), [rows, grain])
+  const weekdays = useMemo(() => scoreByWeekday(rows), [rows])
 
   // Badges read the whole history, not the range — a lifetime is a lifetime.
   const badges = useMemo(() => {
@@ -62,13 +110,26 @@ export function SadhanaLens({ range }: { range: Range }) {
     return <p className="empty wide">Nothing was recorded in {range.label}. Try a wider range.</p>
   }
 
+  // The period's time, added up: what it held, what was given, and how much of that was sādhana.
+  const inPeriod = counted(rows)
+  const baseMinutes = inPeriod.reduce((s, r) => s + r.base, 0)
+  const givenMinutes = inPeriod.reduce((s, r) => s + (r.logged ? r.totalMinutes : 0), 0)
+  const sadhanaMins = inPeriod.reduce((s, r) => s + (r.logged ? r.immersionMinutes : 0), 0)
+  const totalImm = baseMinutes ? (givenMinutes / baseMinutes) * 100 : 0
+  const sadhanaImm = baseMinutes ? (sadhanaMins / baseMinutes) * 100 : 0
+  const share = givenMinutes ? (sadhanaMins / givenMinutes) * 100 : null
+
   const programRows = PROGRAM_SECTIONS.map((spec) => {
-    const attended = logged.filter((r) => {
-      const day = dayFor(r.date)
-      return Boolean(day.morningProgram[spec.key])
-    }).length
+    const attended = logged.filter((r) => Boolean(dayFor(r.date).morningProgram[spec.key])).length
     return { spec, attended, share: attended / logged.length }
   })
+
+  const bhaktiTotal = BHAKTI.reduce((s, k) => s + summary.component[k], 0)
+  const bloopFree = figures.bloopFree
+  const grainWord = GRAINS.find((g) => g.value === grain)?.label.toLowerCase() ?? 'daily'
+  const axis = (k: string) => bucketLabel(k, grain)
+  const tip = (k: string) => bucketName(k, grain)
+  const newestFirst = rows.filter((r) => !r.isToday || r.logged).slice().reverse()
 
   return (
     <>
@@ -76,14 +137,20 @@ export function SadhanaLens({ range }: { range: Range }) {
         wide
         title={`${summary.meanScore == null ? '—' : summary.meanScore.toFixed(1)} on average over ${range.label}`}
         note={`${summary.loggedDays} of ${summary.days} past days carry an entry. An unlogged day counts as zero, which is how the old app counted it and why the series stays comparable.`}
+        table={
+          <DataTable
+            columns={[{ key: 'c', label: 'Component', lead: true }, { key: 'v', label: 'Average' }]}
+            rows={[
+              { c: 'Overall', v: summary.meanScore == null ? '—' : summary.meanScore.toFixed(1) },
+              ...COMPONENTS.map((k) => ({ c: LABELS[k], v: summary.component[k].toFixed(1) })),
+            ]}
+          />
+        }
       >
         <div className="barometer">
-          <div>
-            <span className="bigscore">{summary.meanScore == null ? '—' : summary.meanScore.toFixed(1)}</span>
-            <span className="lab">{tier ?? 'Nothing recorded'}</span>
-          </div>
+          <Gauge value={summary.meanScore} tier={tier} />
           <div className="bars">
-            {(Object.keys(LABELS) as ScoreComponent[]).map((k) => (
+            {COMPONENTS.map((k) => (
               <div className="r" key={k}>
                 <span>{LABELS[k]}</span>
                 <div className="t2"><i style={{ width: `${summary.component[k]}%` }} /></div>
@@ -92,100 +159,178 @@ export function SadhanaLens({ range }: { range: Range }) {
             ))}
           </div>
         </div>
-        <div className="streaks" style={{ marginTop: 18 }}>
-          <Stat value={summary.medianWake ?? '—'} label="Median wake-up" />
-          <Stat value={summary.medianSleep ?? '—'} label="Median bedtime" />
-          <Stat value={summary.medianRounds == null ? '—' : String(summary.medianRounds)} label="Median rounds" />
-          <Stat value={`${summary.meanImmersion.toFixed(1)}%`} label="Mean immersion" />
-          <Stat value={String(summary.bloopDays)} label="Blooped days" lit={summary.bloopDays === 0} />
-          <Stat value={String(summary.bloopFreeRun)} label="Bloop-free run" lit={summary.bloopFreeRun > 0} />
+      </Figure>
+
+      <Figure
+        wide
+        title={`${pct(totalImm)} of the ${waking ? 'waking hours' : 'time'} was given; ${pct(sadhanaImm)} was sādhana`}
+        note={`Total immersion counts every box, japa from its rounds. Sādhana immersion counts japa and the other spiritual boxes, and is a part of the total${share != null ? ` — ${Math.round(share)}% of the time given` : ''}. Measured against ${waking ? 'the hours awake' : 'the full 24 hours'} of every past day in range.`}
+        aside={<Seg label="Show time in" value={unit} options={UNITS} onChange={setUnit} />}
+        table={
+          <DataTable
+            columns={[{ key: 'k', label: 'Measure', lead: true }, { key: 'v', label: 'Time' }, { key: 's', label: 'Share' }]}
+            rows={[
+              { k: waking ? 'Hours awake' : 'Hours in the period', v: inUnit(baseMinutes, unit), s: '100%' },
+              { k: 'Given to the routine', v: inUnit(givenMinutes, unit), s: pct(totalImm) },
+              { k: 'Of which sādhana', v: inUnit(sadhanaMins, unit), s: pct(sadhanaImm) },
+              { k: 'Sādhana share of the time given', v: '', s: pct(share, 0) },
+            ]}
+          />
+        }
+      >
+        <div className="immer">
+          <Donut
+            label="The period's time"
+            format={(v) => inUnit(v, unit)}
+            centre={<><b>{pct(totalImm)}</b><span>total immersion</span></>}
+            slices={[
+              { key: 'sadhana', name: 'Sādhana', value: sadhanaMins, colour: 'var(--s)' },
+              { key: 'rest', name: 'Rest of the routine', value: Math.max(0, givenMinutes - sadhanaMins), colour: 'var(--m)' },
+              { key: 'open', name: waking ? 'Awake, not in a box' : 'Not in a box', value: Math.max(0, baseMinutes - givenMinutes), colour: 'var(--track)', hollow: true },
+            ] satisfies Slice[]}
+          />
+          <Tiles
+            items={[
+              { key: 'total', value: pct(totalImm), label: 'Total immersion', note: `${inUnit(givenMinutes, unit)} given` },
+              { key: 'sadhana', value: pct(sadhanaImm), label: 'Sādhana immersion', note: `${inUnit(sadhanaMins, unit)} of sādhana`, lit: true },
+              { key: 'share', value: pct(share, 0), label: 'Sādhana share of the total', note: 'of the time given' },
+              { key: 'base', value: inUnit(baseMinutes, unit), label: waking ? 'Hours awake' : 'Time in the period', note: `${inPeriod.length} ${inPeriod.length === 1 ? 'day' : 'days'}` },
+            ]}
+          />
         </div>
       </Figure>
 
       <Figure
-        title="The score, day by day"
-        note="A day with nothing recorded sits on zero, because that is how it counts."
+        wide
+        title={`The period at a glance, as ${measure === 'average' ? 'an average' : 'a median'}`}
+        note={measure === 'average'
+          ? 'Minutes and the morning program are averaged over every past day, an unlogged one as zero; clock times and rounds over the days that hold them.'
+          : 'The middle value of the logged days, which a few missing or unusual days do not move.'}
+        aside={<Seg label="Measure" value={measure} options={[{ value: 'average', label: 'Average' }, { value: 'median', label: 'Median' }]} onChange={setMeasure} />}
+      >
+        <Tiles
+          items={[
+            { key: 'wake', value: figures.wake == null ? '—' : fromMinutes(Math.round(figures.wake)), label: 'Wake-up' },
+            { key: 'sleep', value: figures.sleep == null ? '—' : nightClock(Math.round(figures.sleep)), label: 'In bed' },
+            { key: 'rounds', value: figures.rounds == null ? '—' : figures.rounds.toFixed(1).replace(/\.0$/, ''), label: 'Japa rounds' },
+            { key: 'program', value: pct(figures.program, 0), label: 'Morning program' },
+            { key: 'hear', value: figures.hearing == null ? '—' : hm(figures.hearing), label: 'Hearing' },
+            { key: 'read', value: figures.reading == null ? '—' : hm(figures.reading), label: 'Reading' },
+            { key: 'seva', value: figures.seva == null ? '—' : hm(figures.seva), label: 'Sevā' },
+            { key: 'bloops', value: String(figures.bloops), label: 'Bloops', note: `in ${summary.loggedDays} logged days` },
+            { key: 'free', value: String(bloopFree), label: 'Bloop-free days', note: `${summary.bloopFreeRun} in a row now`, lit: figures.bloops === 0 },
+            { key: 'rate', value: pct(figures.bloopRate), label: 'Bloop rate' },
+          ]}
+        />
+      </Figure>
+
+      <div className="insBar wide">
+        <h2>Indicators</h2>
+        <Seg label="Indicators by" value={grain} options={GRAINS} onChange={setGrain} />
+      </div>
+
+      <Figure
+        title="Immersion"
+        note={`Total and sādhana immersion, ${grainWord}. The marks name the highest and lowest sādhana immersion; the dotted line is its average.`}
         table={
           <DataTable
-            columns={[{ key: 'd', label: 'Day', lead: true }, { key: 's', label: 'Score' }, { key: 'i', label: 'Immersion' }]}
-            rows={rows.map((r) => ({
-              d: formatDay(r.date),
-              s: r.logged ? (r.score.overall?.toFixed(1) ?? '—') : '0.0',
-              i: r.logged ? `${r.immersion.toFixed(1)}%` : '0%',
-            }))}
+            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 't', label: 'Total' }, { key: 's', label: 'Sādhana' }]}
+            rows={buckets.map((b) => ({ d: tip(b.key), t: pct(b.totalImmersion), s: pct(b.immersion) }))}
+          />
+        }
+      >
+        <TimeLine
+          format={(v) => (Number.isInteger(v) ? `${v}%` : `${v.toFixed(1)}%`)}
+          xLabel={axis}
+          tipLabel={tip}
+          marks="sadhana"
+          series={[
+            { id: 'total', name: 'Total immersion', colour: 'var(--m)', points: buckets.map((b) => ({ x: b.key, y: b.totalImmersion })) },
+            { id: 'sadhana', name: 'Sādhana immersion', colour: 'var(--s)', area: true, points: buckets.map((b) => ({ x: b.key, y: b.immersion })) },
+          ]}
+        />
+      </Figure>
+
+      <Figure
+        title="Score"
+        note={`The sādhana score, ${grainWord}, with its highest, lowest and average marked. A day with nothing recorded counts as zero.`}
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 's', label: 'Score' }, { key: 'n', label: 'Days logged' }]}
+            rows={buckets.map((b) => ({ d: tip(b.key), s: b.score.toFixed(1), n: `${b.loggedDays} of ${b.days}` }))}
           />
         }
       >
         <TimeLine
           format={(v) => v.toFixed(0)}
           max={100}
-          markLast
-          series={[{
-            id: 'score',
-            name: 'Sādhana score',
-            colour: 'var(--s)',
-            area: true,
-            points: rows.map((r) => ({ x: r.date, y: r.isToday && !r.logged ? null : r.logged ? r.score.overall : 0 })),
-          }]}
-        />
-      </Figure>
-
-      <Figure
-        title={`Immersion averaged ${summary.meanImmersion.toFixed(1)}% of the ${waking ? 'waking ' : ''}day`}
-        note={`Japa from its rounds and every other spiritual box, over ${waking ? 'the hours awake' : 'the full 24 hours'}. The morning program is scored, not counted here.`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Day', lead: true }, { key: 'i', label: 'Immersion' }, { key: 'm', label: 'Minutes' }]}
-            rows={rows.map((r) => ({
-              d: formatDay(r.date),
-              i: `${r.immersion.toFixed(1)}%`,
-              m: hm(r.immersionMinutes),
-            }))}
-          />
-        }
-      >
-        <TimeLine
-          format={(v) => `${v.toFixed(0)}%`}
-          markLast
-          series={[{
-            id: 'immersion',
-            name: 'Immersion',
-            colour: 'var(--m)',
-            area: true,
-            points: rows.map((r) => ({ x: r.date, y: r.isToday && !r.logged ? null : r.logged ? r.immersion : 0 })),
-          }]}
+          xLabel={axis}
+          tipLabel={tip}
+          marks="score"
+          series={[{ id: 'score', name: 'Sādhana score', colour: 'var(--s)', area: true, points: buckets.map((b) => ({ x: b.key, y: b.score })) }]}
         />
       </Figure>
 
       <Figure
         title={roundsTitle(logged)}
-        note="The line is the rounds chanted; the dashed line is the target that day, which rises on Ekādaśī."
+        note={`Rounds chanted, ${grainWord}${grain === 'day' ? '' : ' on average'}; the dashed line is the target, which rises on Ekādaśī.`}
         table={
           <DataTable
-            columns={[{ key: 'd', label: 'Day', lead: true }, { key: 'r', label: 'Rounds' }, { key: 't', label: 'Target' }]}
-            rows={rows.map((r) => ({ d: formatDay(r.date), r: r.rounds ?? '—', t: r.roundTarget }))}
+            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 'r', label: 'Rounds' }, { key: 't', label: 'Target' }]}
+            rows={buckets.map((b) => ({ d: tip(b.key), r: b.rounds == null ? '—' : b.rounds.toFixed(1).replace(/\.0$/, ''), t: b.roundTarget.toFixed(1).replace(/\.0$/, '') }))}
           />
         }
       >
         <TimeLine
-          format={(v) => v.toFixed(0)}
-          markLast
+          format={(v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))}
+          xLabel={axis}
+          tipLabel={tip}
+          marks="rounds"
           integer
           series={[
-            {
-              id: 'target',
-              name: 'Target',
-              colour: 'var(--mute)',
-              dashed: true,
-              points: rows.map((r) => ({ x: r.date, y: r.roundTarget })),
-            },
-            {
-              id: 'rounds',
-              name: 'Rounds',
-              colour: 'var(--s)',
-              points: rows.map((r) => ({ x: r.date, y: r.rounds })),
-            },
+            { id: 'target', name: 'Target', colour: 'var(--mute)', dashed: true, points: buckets.map((b) => ({ x: b.key, y: b.roundTarget })) },
+            { id: 'rounds', name: 'Rounds', colour: 'var(--k-japa)', points: buckets.map((b) => ({ x: b.key, y: b.rounds })) },
           ]}
+        />
+      </Figure>
+
+      <Figure
+        title={bhaktiTitle(summary.component, bhaktiTotal)}
+        note="Each part's share of the bhakti points scored in range: japa, hearing, the morning program, reading and sevā."
+        table={
+          <DataTable
+            columns={[{ key: 'c', label: 'Part', lead: true }, { key: 'v', label: 'Average score' }, { key: 's', label: 'Share' }]}
+            rows={BHAKTI.map((k) => ({ c: LABELS[k], v: summary.component[k].toFixed(1), s: bhaktiTotal ? `${Math.round((summary.component[k] / bhaktiTotal) * 100)}%` : '—' }))}
+          />
+        }
+      >
+        <Donut
+          label="Bhakti contribution"
+          format={(v) => v.toFixed(1)}
+          size={176}
+          centre={<><b>{(bhaktiTotal / BHAKTI.length).toFixed(0)}</b><span>bhakti average</span></>}
+          slices={BHAKTI.map((k) => ({ key: k, name: LABELS[k], value: summary.component[k], colour: COLOUR[k] }))}
+        />
+      </Figure>
+
+      <Figure
+        title={weekdayTitle(weekdays)}
+        note="The average score on each day of the week, over the past days in range."
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: 'Day', lead: true }, { key: 's', label: 'Average score' }, { key: 'n', label: 'Days' }]}
+            rows={weekdays.map((w) => ({ d: WEEKDAY_NAMES[w.weekday], s: w.score.toFixed(1), n: w.days }))}
+          />
+        }
+      >
+        <Radar
+          format={(v) => v.toFixed(0)}
+          points={weekdays.map((w) => ({
+            key: String(w.weekday),
+            label: WEEKDAY_NAMES[w.weekday],
+            value: w.score,
+            title: `${WEEKDAY_NAMES[w.weekday]}: ${w.score.toFixed(1)} over ${w.days} ${w.days === 1 ? 'day' : 'days'}`,
+          }))}
         />
       </Figure>
 
@@ -195,22 +340,18 @@ export function SadhanaLens({ range }: { range: Range }) {
         table={
           <DataTable
             columns={[{ key: 'p', label: 'Part', lead: true }, { key: 'n', label: 'Days' }, { key: 's', label: 'Share' }]}
-            rows={programRows.map((p) => ({
-              p: p.spec.label,
-              n: p.attended,
-              s: `${Math.round(p.share * 100)}%`,
-            }))}
+            rows={programRows.map((p) => ({ p: p.spec.label, n: p.attended, s: `${Math.round(p.share * 100)}%` }))}
           />
         }
       >
         <Columns
           format={(v) => `${Math.round(v)}%`}
-          colour="var(--s)"
+          colour="var(--k-prog)"
           max={100}
           empty="No part of the morning program was recorded as attended in this range."
           bars={programRows.map((p) => ({
             key: p.spec.key,
-            label: p.spec.label.split(' ')[0],
+            label: SHORT[p.spec.key],
             value: p.share * 100,
             title: `${p.spec.label}: ${p.attended} of ${logged.length} days`,
           }))}
@@ -218,41 +359,95 @@ export function SadhanaLens({ range }: { range: Range }) {
       </Figure>
 
       <Figure
-        title="When the day began and ended"
-        note="Bedtimes after midnight are drawn past 24:00, so a late night reads as late rather than early."
+        wide
+        title="What the score was made of"
+        note={`Each component's part of the score, ${grainWord}. The score is the mean of its components, so the parts stack to the score itself.`}
         table={
           <DataTable
-            columns={[{ key: 'd', label: 'Day', lead: true }, { key: 'w', label: 'Woke' }, { key: 's', label: 'In bed' }]}
-            rows={rows.map((r) => ({
-              d: formatDay(r.date),
-              w: r.wakeMinutes == null ? '—' : fromMinutes(r.wakeMinutes),
-              s: r.sleepMinutes == null ? '—' : nightClock(r.sleepMinutes),
+            columns={[{ key: 'd', label: 'Period', lead: true }, ...STACK_ORDER.map((k) => ({ key: k, label: LABELS[k] })), { key: 't', label: 'Score' }]}
+            rows={buckets.map((b) => ({
+              d: tip(b.key),
+              ...Object.fromEntries(STACK_ORDER.map((k) => [k, b.contribution[k].toFixed(1)])),
+              t: b.score.toFixed(1),
             }))}
           />
         }
       >
-        <TimeLine
-          format={nightClock}
-          min={0}
-          max={30 * 60}
-          // Six-hour marks, so the axis reads as a clock rather than as
-          // whatever fractions of the range happened to divide evenly.
-          axis={[0, 6, 12, 18, 24, 30].map((h) => h * 60)}
-          series={[
-            {
-              id: 'wake',
-              name: 'Woke',
-              colour: 'var(--m)',
-              points: rows.map((r) => ({ x: r.date, y: r.wakeMinutes })),
-            },
-            {
-              id: 'sleep',
-              name: 'In bed',
-              colour: 'var(--b)',
-              points: rows.map((r) => ({ x: r.date, y: r.sleepMinutes })),
-            },
+        <StackedColumns
+          format={(v) => v.toFixed(0)}
+          max={100}
+          tipTitle={tip}
+          stacks={STACK_ORDER.map((k) => ({ key: k, name: LABELS[k], colour: COLOUR[k] }))}
+          columns={buckets.map((b) => ({ key: b.key, label: axis(b.key), parts: b.contribution }))}
+        />
+      </Figure>
+
+      <Figure
+        title={figures.bloops === 0 ? 'No bloops in range' : `${pct(100 - (figures.bloopRate ?? 0), 0)} of the logged days were bloop-free`}
+        note={`Over the ${summary.loggedDays} logged days. The bloop-free run stands at ${summary.bloopFreeRun}.`}
+        table={
+          <DataTable
+            columns={[{ key: 'k', label: 'Days', lead: true }, { key: 'n', label: 'Count' }]}
+            rows={[{ k: 'Bloop-free', n: bloopFree }, { k: 'With a bloop', n: figures.bloops }]}
+          />
+        }
+      >
+        <Donut
+          label="Bloop proportion"
+          format={(v) => `${v} ${v === 1 ? 'day' : 'days'}`}
+          size={176}
+          centre={<><b>{bloopFree}</b><span>bloop-free</span></>}
+          slices={[
+            { key: 'free', name: 'Bloop-free days', value: bloopFree, colour: 'var(--b)' },
+            { key: 'bloop', name: 'Days with a bloop', value: figures.bloops, colour: 'var(--f)' },
           ]}
         />
+      </Figure>
+
+      <Figure
+        title="How often bloops came"
+        note={`Bloops counted ${grainWord}.`}
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 'n', label: 'Bloops' }, { key: 'l', label: 'Days logged' }]}
+            rows={buckets.map((b) => ({ d: tip(b.key), n: b.bloops, l: b.loggedDays }))}
+          />
+        }
+      >
+        <Columns
+          format={(v) => String(Math.round(v))}
+          integer
+          colour="var(--f)"
+          empty="No bloop was recorded in this range."
+          bars={buckets.map((b) => ({ key: b.key, label: axis(b.key), value: b.bloops, title: `${tip(b.key)}: ${b.bloops} ${b.bloops === 1 ? 'bloop' : 'bloops'}` }))}
+        />
+      </Figure>
+
+      <Figure
+        wide
+        title={nightTitle(nights)}
+        note={`Each bar hangs from bedtime down to the next morning's waking, ${grainWord}${grain === 'day' ? '' : ' on average'}; its length is the night's sleep.`}
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Asleep' }]}
+            rows={nights.map((n) => ({
+              d: tip(n.key),
+              b: n.bed == null ? '—' : clockOf(n.bed),
+              w: n.wake == null ? '—' : clockOf(n.wake),
+              l: n.bed != null && n.wake != null && n.wake > n.bed ? hm(n.wake - n.bed) : '—',
+            }))}
+          />
+        }
+      >
+        <NightBars clock={clockOf} nights={nights.map((n) => ({ ...n, label: axis(n.key) }))} />
+      </Figure>
+
+      <Figure
+        wide
+        title="Daily entries"
+        note="Newest first. A date opens that day."
+      >
+        <EntriesTable rows={newestFirst} />
       </Figure>
 
       <Figure
@@ -301,18 +496,100 @@ export function SadhanaLens({ range }: { range: Range }) {
   )
 }
 
+const SHORT: Record<string, string> = {
+  mangala: 'Maṅgala',
+  japaSession: 'Japa',
+  guruPuja: 'Guru Pūjā',
+  bhagavatam: 'Bhāgavatam',
+}
+
+/** The old app's entries table: one row a day, every figure that went into the score. */
+function EntriesTable({ rows }: { rows: SadhanaRow[] }) {
+  return (
+    <div className="tableWrap entries">
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col" style={{ textAlign: 'left' }}>Date</th>
+            <th scope="col">Bloop</th>
+            <th scope="col">Score</th>
+            <th scope="col">Wake</th>
+            <th scope="col">In bed</th>
+            <th scope="col">Japa</th>
+            <th scope="col">Morning p.</th>
+            <th scope="col">Hearing</th>
+            <th scope="col">Reading</th>
+            <th scope="col">Sevā</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.date} className={r.logged ? undefined : 'none'}>
+              <th scope="row" style={{ textAlign: 'left', fontWeight: 500 }}>
+                <Link to={`/day/${r.date}`}>{formatDay(r.date, { weekday: 'short' })}</Link>
+              </th>
+              <td>{!r.logged ? '—' : r.blooped ? <span className="bl">Yes</span> : 'No'}</td>
+              <td><b>{r.logged ? (r.score.overall?.toFixed(1) ?? '—') : '0.0'}</b></td>
+              <td>{r.wakeMinutes == null ? '—' : fromMinutes(r.wakeMinutes)}</td>
+              <td>{r.sleepMinutes == null ? '—' : nightClock(r.sleepMinutes)}</td>
+              <td>{r.rounds == null ? '—' : `${r.rounds}/${r.roundTarget}`}</td>
+              <td>{!r.logged || r.score.components.morningProgram == null ? '—' : r.score.components.morningProgram}</td>
+              <td>{r.logged ? hm(r.hearing) : '—'}</td>
+              <td>{r.logged ? hm(r.reading) : '—'}</td>
+              <td>{r.logged ? hm(r.seva) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** A clock reading for minutes that may run past midnight. */
+function clockOf(m: number): string {
+  return fromMinutes(((Math.round(m) % 1440) + 1440) % 1440)
+}
+
+/**
+ * The nights in range, from each day's bedtime to the next day's waking,
+ * rolled up by grain. A night is filed under the day it began.
+ */
+function nightsBy(rows: SadhanaRow[], grain: Grain): Night[] {
+  const nights = rows.map((r, i) => {
+    const next = rows[i + 1]
+    return {
+      date: r.date,
+      bed: r.logged ? r.sleepMinutes : null,
+      wake: next && next.logged && next.wakeMinutes != null ? next.wakeMinutes + 1440 : null,
+    }
+  })
+  return bucketize(nights, grain).map(({ key, rows: ns }) => {
+    const bed = mean(ns.map((n) => n.bed).filter((v): v is number => v != null))
+    const wake = mean(ns.map((n) => n.wake).filter((v): v is number => v != null))
+    const name = bucketName(key, grain)
+    return {
+      key,
+      label: key,
+      bed,
+      wake,
+      title: bed != null && wake != null && wake > bed
+        ? `${name}: in bed ${clockOf(bed)}, up ${clockOf(wake)} · ${hm(wake - bed)}`
+        : `${name}: not enough recorded`,
+    }
+  })
+}
+
+function nightTitle(nights: Night[]): string {
+  const full = nights.filter((n) => n.bed != null && n.wake != null && n.wake > n.bed)
+  if (!full.length) return 'The nights'
+  const bed = mean(full.map((n) => n.bed!))!
+  const wake = mean(full.map((n) => n.wake!))!
+  return `Nights averaged ${hm(wake - bed)}, from ${clockOf(bed)} to ${clockOf(wake)}`
+}
+
 /** A clock that keeps going past midnight, so a 02:15 bedtime reads as late. */
 function nightClock(minutes: number): string {
   return minutes >= 24 * 60 ? `${fromMinutes(minutes)} +1` : fromMinutes(minutes)
-}
-
-function Stat({ value, label, lit }: { value: string; label: string; lit?: boolean }) {
-  return (
-    <div className={lit ? 'stk lit' : 'stk'}>
-      <b>{value}</b>
-      <span>{label}</span>
-    </div>
-  )
 }
 
 function roundsTitle(logged: Array<{ rounds: number | null; roundTarget: number }>): string {
@@ -321,4 +598,19 @@ function roundsTitle(logged: Array<{ rounds: number | null; roundTarget: number 
   const hit = withRounds.filter((r) => (r.rounds ?? 0) >= r.roundTarget).length
   const beyond = withRounds.reduce((s, r) => s + Math.max(0, (r.rounds ?? 0) - r.roundTarget), 0)
   return `The round target was reached on ${hit} of ${withRounds.length} days${beyond ? `, with ${beyond} rounds beyond it` : ''}`
+}
+
+function bhaktiTitle(component: Record<ScoreComponent, number>, total: number): string {
+  if (!total) return 'Bhakti contribution'
+  const top = BHAKTI.reduce((a, b) => (component[b] > component[a] ? b : a))
+  return `${LABELS[top]} brings the most, ${Math.round((component[top] / total) * 100)}% of the bhakti points`
+}
+
+function weekdayTitle(weekdays: Array<{ weekday: number; score: number; days: number }>): string {
+  const live = weekdays.filter((w) => w.days > 0)
+  if (live.length < 2) return 'By day of the week'
+  const best = live.reduce((a, b) => (b.score > a.score ? b : a))
+  const worst = live.reduce((a, b) => (b.score < a.score ? b : a))
+  if (best.score === worst.score) return 'Every day of the week scores alike'
+  return `${WEEKDAY_NAMES[best.weekday]} scores highest, ${WEEKDAY_NAMES[worst.weekday]} lowest`
 }

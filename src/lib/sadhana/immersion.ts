@@ -92,3 +92,33 @@ export function immersionForDay(
 ): number {
   return immersionPct(immersionInputs(day, config, minutesOf, activities), immersionBase(day, config))
 }
+
+/**
+ * Every minute given to the routine: each enabled box, with japa read from its
+ * rounds when they are known, so a day's japa is counted once whichever way it
+ * was entered. The morning program has no minutes and adds nothing.
+ *
+ * Sādhana minutes are a part of this, never more than it: the boxes they come
+ * from are boxes counted here too.
+ */
+export function routineMinutes(
+  day: Day,
+  config: Config,
+  minutesOf: (id: string) => number,
+  activities: Activity[],
+): number {
+  const others = activities
+    .filter((a) => a.enabled && a.id !== JAPA_ID)
+    .reduce((sum, a) => sum + minutesOf(a.id), 0)
+  const japaOn = activities.some((a) => a.enabled && a.id === JAPA_ID)
+  const japa = day.japaRounds != null
+    ? day.japaRounds * config.minutesPerRound
+    : japaOn ? minutesOf(JAPA_ID) : 0
+  return others + japa
+}
+
+/** What share of the time given was sādhana, 0–1, or null when nothing was given. */
+export function sadhanaShare(sadhana: number, total: number): number | null {
+  if (!(total > 0)) return null
+  return Math.min(1, Math.max(0, sadhana / total))
+}

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatDay } from '../lib/date'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
+import { extremes } from '../lib/insights/trend'
 
 /** Measures a box so charts can be drawn at real pixels, not stretched. */
 export function useSize<T extends HTMLElement>() {
@@ -119,7 +120,7 @@ function gutter(labels: string[]): number {
  * A line over dates. Gaps in the data stay gaps — a missing day is not joined
  * across, because a joined line would claim something that was never recorded.
  */
-export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes }: {
+export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes, xLabel, tipLabel, marks }: {
   series: Series[]
   format: (v: number) => string
   max?: number
@@ -132,9 +133,17 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   axis?: number[]
   /** Ticks on a duration ladder: whole hours and halves, never thirds. */
   minutes?: boolean
+  /** How an x value reads under the axis; a date by default. */
+  xLabel?: (x: string) => string
+  /** How an x value reads in the tooltip. */
+  tipLabel?: (x: string) => string
+  /** The id of a series whose highest and lowest points, and mean, are marked. */
+  marks?: string
 }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
+  const axisLabel = xLabel ?? ((x: string) => formatDay(x, { year: undefined, month: 'short' }))
+  const tipName = tipLabel ?? ((x: string) => formatDay(x, { year: undefined }))
 
   const xs = series[0]?.points.map((p) => p.x) ?? []
   const values = series.flatMap((s) => s.points.map((p) => p.y).filter((v): v is number => v != null))
@@ -148,7 +157,9 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   const plotH = Math.max(1, h - PAD.top - PAD.bottom)
   const xAt = (i: number) => left + (xs.length > 1 ? (i / (xs.length - 1)) * plotW : plotW / 2)
   const yAt = (v: number) => PAD.top + plotH - ((v - min) / (top - min)) * plotH
-  const labelEvery = Math.max(1, Math.ceil(xs.length / 6))
+  const labelEvery = Math.max(1, Math.ceil(xs.length / Math.max(2, Math.min(6, Math.floor(plotW / 70)))))
+  const marked = marks ? series.find((s) => s.id === marks) : undefined
+  const ex = marked ? extremes(marked.points.map((p) => p.y)) : null
 
   return (
     <>
@@ -177,11 +188,18 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
             ))}
 
             {xs.map((x, i) =>
-              i % labelEvery === 0 || i === xs.length - 1 ? (
-                <text key={x} x={xAt(i)} y={h - 8} textAnchor={i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'} fontSize="11" fill="var(--mute)">
-                  {formatDay(x, { year: undefined, month: 'short' })}
+              (i % labelEvery === 0 && xs.length - 1 - i >= labelEvery / 2) || i === xs.length - 1 ? (
+                <text key={x} x={xAt(i)} y={h - 8} textAnchor={xs.length === 1 ? 'middle' : i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'} fontSize="11" fill="var(--mute)">
+                  {axisLabel(x)}
                 </text>
               ) : null,
+            )}
+
+            {ex?.mean != null && (
+              <line
+                x1={left} x2={w - PAD.right} y1={yAt(ex.mean)} y2={yAt(ex.mean)}
+                stroke="var(--ink)" strokeOpacity="0.55" strokeWidth="1.25" strokeDasharray="2 4"
+              />
             )}
 
             {series.map((s) => {
@@ -227,6 +245,25 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
               )
             })}
 
+            {marked && ex && [ex.high, ex.low].map((m, k) => {
+              if (!m || (k === 1 && ex.high && m.index === ex.high.index)) return null
+              const x = xAt(m.index)
+              const y = yAt(m.value)
+              const above = k === 0
+              const anchor = x < left + 50 ? 'start' : x > w - PAD.right - 50 ? 'end' : 'middle'
+              return (
+                <g key={k === 0 ? 'hi' : 'lo'}>
+                  <circle cx={x} cy={y} r="5.5" fill="var(--panel)" stroke={marked.colour} strokeWidth="2" />
+                  <text
+                    x={x} y={above ? Math.max(11, y - 10) : Math.min(PAD.top + plotH + 14, y + 19)}
+                    textAnchor={anchor} fontSize="11" fontWeight="600" fill="var(--ink)"
+                  >
+                    {above ? 'Highest' : 'Lowest'} {format(m.value)}
+                  </text>
+                </g>
+              )
+            })}
+
             {hover != null && (
               <line
                 x1={xAt(hover)} x2={xAt(hover)} y1={PAD.top} y2={PAD.top + plotH}
@@ -254,7 +291,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
               transform: 'translate(-50%, -4px)',
             }}
           >
-            {formatDay(xs[hover], { year: undefined })}
+            {tipName(xs[hover])}
             {series.map((s) => {
               const v = s.points[hover]?.y
               return ` · ${s.name} ${v == null ? '—' : format(v)}`
@@ -263,14 +300,20 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
         )}
       </div>
 
-      {series.length > 1 && (
+      {(series.length > 1 || ex?.mean != null) && (
         <ul className="legend">
-          {series.map((s) => (
+          {series.length > 1 && series.map((s) => (
             <li key={s.id}>
               <span className="dot" style={{ background: s.colour }} />
               {s.name}
             </li>
           ))}
+          {ex?.mean != null && (
+            <li>
+              <span className="avgline" aria-hidden="true" />
+              {series.length > 1 && marked ? `${marked.name} average` : 'Average'} {format(ex.mean)}
+            </li>
+          )}
         </ul>
       )}
     </>
@@ -305,7 +348,8 @@ export function Columns({ bars, format, height = 240, colour = 'var(--s)', max, 
   const plotW = Math.max(1, w - left - PAD.right)
   const plotH = Math.max(1, h - PAD.top - PAD.bottom)
   const slot = bars.length ? plotW / bars.length : plotW
-  const thickness = Math.min(24, Math.max(4, slot - 10))
+  const thickness = Math.max(1, Math.min(24, slot > 14 ? slot - 10 : slot * 0.7))
+  const every = Math.max(1, Math.ceil(bars.length / Math.max(1, Math.floor(plotW / 56))))
   const best = bars.reduce((a, b) => (b.value > a.value ? b : a), bars[0])
 
   if (!anything) return <p className="empty">{empty ?? 'Nothing to show for this range.'}</p>
@@ -340,9 +384,11 @@ export function Columns({ bars, format, height = 240, colour = 'var(--s)', max, 
                     opacity={b.dim ? 0.4 : 1}
                   />
                 )}
-                <text x={x + thickness / 2} y={h - 8} textAnchor="middle" fontSize="11" fill="var(--mute)">
-                  {b.label}
-                </text>
+                {(i % every === 0 && (bars.length - 1 - i >= every || i === bars.length - 1)) || i === bars.length - 1 ? (
+                  <text x={x + thickness / 2} y={h - 8} textAnchor={bars.length > 8 && i === bars.length - 1 ? 'end' : 'middle'} fontSize="11" fill="var(--mute)">
+                    {b.label}
+                  </text>
+                ) : null}
                 {b === best && b.value > 0 && (
                   <text x={x + thickness / 2} y={y - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">
                     {format(b.value)}
