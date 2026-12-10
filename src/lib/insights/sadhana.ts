@@ -189,6 +189,8 @@ export interface SadhanaBucket {
   key: string
   days: number
   loggedDays: number
+  /** Holds today, which is still being written. */
+  hasToday: boolean
   /** Mean of the day scores, an unlogged day counting as zero. */
   score: number
   immersion: number
@@ -213,6 +215,7 @@ export function sadhanaBuckets(rows: SadhanaRow[], grain: Grain): SadhanaBucket[
       key,
       days: rs.length,
       loggedDays: rs.filter((r) => r.logged).length,
+      hasToday: rs.some((r) => r.isToday),
       score: meanOf((r) => (r.logged ? r.score.overall ?? 0 : 0)),
       immersion: meanOf((r) => (r.logged ? r.immersion : 0)),
       totalImmersion: meanOf((r) => (r.logged ? r.totalImmersion : 0)),

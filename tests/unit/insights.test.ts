@@ -296,3 +296,42 @@ describe('comparing two halves of the record', () => {
     expect(early.title).toContain('0%')
   })
 })
+
+describe('what the review found in Insights', () => {
+  const range = resolveRange('7', TODAY)
+
+  it('leaves today out of a box’s totals as well as its counts', () => {
+    const lookup = days({ '2026-12-02': { log: { read: 40 * 60 } }, [TODAY]: { log: { read: 90 * 60 } } })
+    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
+    expect(reading.totalMinutes).toBe(40)
+    expect(reading.beyondMinutes).toBe(10)
+  })
+
+  it('measures a box against the minimum each day asked for', () => {
+    // Two non-work days at 60, four work days at 30.
+    const lookup = days({ '2026-12-02': { off: true }, '2026-12-03': { off: true } })
+    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
+    expect(reading.askedMinimum).toBe(40)
+  })
+
+  it('pairs each night with the morning after it, not the one before', () => {
+    const range30 = resolveRange('30', TODAY)
+    const entries: Record<string, Partial<Day>> = {}
+    // Early nights are followed by early mornings; the same date's own
+    // morning says the opposite, so the old pairing reads it backwards.
+    for (let i = 0; i < 24; i++) {
+      const d = `2026-11-${String(i + 6).padStart(2, '0')}`
+      const earlyNight = i % 2 === 0
+      entries[d] = {
+        sleepAt: earlyNight ? '21:30' : '23:30',
+        wakeAt: earlyNight ? '06:30' : '04:00',
+        japaRounds: 16,
+      }
+    }
+    const lookup = days(entries)
+    const sadhana = sadhanaSeries(DEFAULT_ACTIVITIES, lookup, DEFAULT_CONFIG, range30, TODAY)
+    const totals = engagedPerDay(DEFAULT_ACTIVITIES, lookup, DEFAULT_CONFIG, range30, TODAY)
+    const found = buildFindings({ sadhana, totals, wroteOn: new Set() }).shown.find((f) => f.id === 'bed-wake')
+    expect(found?.title).toContain('04:00 on average after a night that began by 22:00')
+  })
+})

@@ -242,6 +242,7 @@ export function RoutineLens({ range }: { range: Range }) {
       >
         <DayGrid
           dates={dates}
+          today={today}
           colourOf={(id) => `var(--${stats.find((s) => s.activity.id === id)?.activity.category ?? 's'})`}
           onPick={(date) => navigate(`/day/${date}`)}
           rows={stats.map((b) => ({
@@ -335,14 +336,14 @@ export function RoutineLens({ range }: { range: Range }) {
 
       <Figure
         title="Each box against its minimum"
-        note="The bar is a recorded day's average; the hairline is the work-day minimum it is measured against."
+        note="The bar is a recorded day's average; the hairline is the minimum it was asked for, averaged over the days it was asked: off days, Ekādaśī and rest days each count at their own figure."
         table={
           <DataTable
             columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }]}
             rows={stats.map((b) => ({
               b: b.activity.name,
               a: hm(aDay(b)),
-              t: hm(b.activity.minWork),
+              t: hm(b.askedMinimum),
             }))}
           />
         }
@@ -353,9 +354,9 @@ export function RoutineLens({ range }: { range: Range }) {
             key: b.activity.id,
             label: b.activity.name,
             value: aDay(b),
-            target: b.activity.minWork,
+            target: b.askedMinimum,
             colour: `var(--${b.activity.category})`,
-            note: `${hm(aDay(b))} of ${hm(b.activity.minWork)}`,
+            note: `${hm(aDay(b))} of ${hm(b.askedMinimum)}`,
           }))}
         />
       </Figure>

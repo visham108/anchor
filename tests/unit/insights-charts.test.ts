@@ -165,3 +165,23 @@ describe('all time', () => {
     expect(resolveRange('all', TODAY).from).toBe(TODAY)
   })
 })
+
+describe('axis labels never touch', () => {
+  it('spaces labels by their width and always keeps the last', async () => {
+    const { pickLabels } = await import('../../src/components/charts')
+    const at = Array.from({ length: 30 }, (_, i) => i * 12)
+    const labels = at.map((_, i) => `${i + 1} Nov`)
+    const anchor = (i: number): 'start' | 'middle' | 'end' => (i === 0 ? 'start' : i === at.length - 1 ? 'end' : 'middle')
+    const shown = [...pickLabels(at, labels, anchor)].sort((a, b) => a - b)
+    expect(shown[shown.length - 1]).toBe(29)
+    const width = (i: number) => labels[i]!.length * 6.4 + 10
+    const span = (i: number) => {
+      const a = anchor(i)
+      const x = at[i]!
+      return a === 'start' ? [x, x + width(i)] : a === 'end' ? [x - width(i), x] : [x - width(i) / 2, x + width(i) / 2]
+    }
+    for (let k = 1; k < shown.length; k++) {
+      expect(span(shown[k]!)[0]).toBeGreaterThanOrEqual(span(shown[k - 1]!)[1])
+    }
+  })
+})

@@ -1,15 +1,20 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { formatDay } from '../lib/date'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
 import { extremes } from '../lib/insights/trend'
 import { shares } from '../lib/percent'
 
-/** Measures a box so charts can be drawn at real pixels, not stretched. */
+/**
+ * Measures a box so charts can be drawn at real pixels, not stretched.
+ *
+ * The ref is a callback that keeps the element in state, so the box is
+ * measured whenever it appears — including a chart that first rendered its
+ * empty message and only later had something to draw.
+ */
 export function useSize<T extends HTMLElement>() {
-  const ref = useRef<T>(null)
+  const [el, ref] = useState<T | null>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useEffect(() => {
-    const el = ref.current
     if (!el) return
     const ro = new ResizeObserver((entries) => {
       const r = entries[0]?.contentRect
@@ -17,8 +22,42 @@ export function useSize<T extends HTMLElement>() {
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [el])
   return [ref, size] as const
+}
+
+type Anchor = 'start' | 'middle' | 'end'
+
+/**
+ * Which axis labels to print so that none touches another. Labels are spaced
+ * by their width, not their count; the last is always shown, and the one
+ * before it gives way when the two would meet.
+ */
+export function pickLabels(at: number[], labels: string[], anchor: (i: number) => Anchor): Set<number> {
+  const n = at.length
+  if (!n) return new Set()
+  // 11 px system text runs a little over 6 px a character; a gap follows.
+  const width = (i: number) => (labels[i] ?? '').length * 6.4 + 10
+  const span = (i: number): [number, number] => {
+    const x = at[i] ?? 0
+    const w = width(i)
+    const a = anchor(i)
+    return a === 'start' ? [x, x + w] : a === 'end' ? [x - w, x] : [x - w / 2, x + w / 2]
+  }
+  const step = n > 1 ? Math.abs((at[1] ?? 0) - (at[0] ?? 0)) || 1 : Infinity
+  const widest = Math.max(...labels.map((_, i) => width(i)))
+  const every = Math.max(1, Math.ceil(widest / step))
+  const out: number[] = []
+  for (let i = 0; i < n; i += every) {
+    const prev = out[out.length - 1]
+    if (prev == null || span(i)[0] >= span(prev)[1]) out.push(i)
+  }
+  const last = n - 1
+  if (out[out.length - 1] !== last) {
+    while (out.length && span(out[out.length - 1]!)[1] > span(last)[0]) out.pop()
+    out.push(last)
+  }
+  return new Set(out)
 }
 
 export interface Column {
@@ -104,6 +143,18 @@ export interface Series {
   /** Draws the wash under the line. Only for a single series. */
   area?: boolean
   dashed?: boolean
+  /**
+   * Points left out of the line though their value still counts in the
+   * average: a day with nothing recorded is a gap, not a dip to zero.
+   */
+  gaps?: Set<string>
+  /** A point still being written — today — drawn hollow, apart from the line. */
+  pending?: string
+}
+
+/** Whether a point is part of its series' line. */
+function drawn(s: Series, p: { x: string; y: number | null }): p is { x: string; y: number } {
+  return p.y != null && !s.gaps?.has(p.x) && s.pending !== p.x
 }
 
 const PAD = { top: 14, right: 16, bottom: 26, left: 42 }
@@ -158,9 +209,18 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   const plotH = Math.max(1, h - PAD.top - PAD.bottom)
   const xAt = (i: number) => left + (xs.length > 1 ? (i / (xs.length - 1)) * plotW : plotW / 2)
   const yAt = (v: number) => PAD.top + plotH - ((v - min) / (top - min)) * plotH
-  const labelEvery = Math.max(1, Math.ceil(xs.length / Math.max(2, Math.min(6, Math.floor(plotW / 70)))))
+  const lineAnchor = (i: number): Anchor =>
+    xs.length === 1 ? 'middle' : i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'
+  const shownX = pickLabels(xs.map((_, i) => xAt(i)), xs.map(axisLabel), lineAnchor)
   const marked = marks ? series.find((s) => s.id === marks) : undefined
-  const ex = marked ? extremes(marked.points.map((p) => p.y)) : null
+  // Highest and lowest among the points drawn; the average over every
+  // settled value, gaps included, as the figures above the chart count them.
+  const ex = marked
+    ? {
+        ...extremes(marked.points.map((p) => (drawn(marked, p) ? p.y : null))),
+        mean: extremes(marked.points.map((p) => (p.x === marked.pending ? null : p.y))).mean,
+      }
+    : null
 
   return (
     <>
@@ -189,8 +249,8 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
             ))}
 
             {xs.map((x, i) =>
-              (i % labelEvery === 0 && xs.length - 1 - i >= labelEvery / 2) || i === xs.length - 1 ? (
-                <text key={x} x={xAt(i)} y={h - 8} textAnchor={xs.length === 1 ? 'middle' : i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'} fontSize="11" fill="var(--mute)">
+              shownX.has(i) ? (
+                <text key={x} x={xAt(i)} y={h - 8} textAnchor={lineAnchor(i)} fontSize="11" fill="var(--mute)">
                   {axisLabel(x)}
                 </text>
               ) : null,
@@ -207,12 +267,14 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
               const runs: Array<Array<[number, number]>> = []
               let run: Array<[number, number]> = []
               s.points.forEach((p, i) => {
-                if (p.y == null) {
+                if (!drawn(s, p)) {
                   if (run.length) runs.push(run)
                   run = []
                 } else run.push([xAt(i), yAt(p.y)])
               })
               if (run.length) runs.push(run)
+              const pendingAt = s.pending == null ? -1 : s.points.findIndex((p) => p.x === s.pending)
+              const pendingY = pendingAt >= 0 ? s.points[pendingAt]?.y : null
 
               return (
                 <g key={s.id}>
@@ -236,6 +298,18 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
                       strokeDasharray={s.dashed ? '4 5' : undefined}
                     />
                   ))}
+                  {/* A point with no neighbour still has to be seen. */}
+                  {runs.filter((r) => r.length === 1).map((r, i) => (
+                    <circle key={`d${i}`} cx={r[0]![0]} cy={r[0]![1]} r="2.5" fill={s.colour} />
+                  ))}
+                  {pendingY != null && (
+                    <circle
+                      cx={xAt(pendingAt)} cy={yAt(pendingY)} r="4"
+                      fill="var(--panel)" stroke={s.colour} strokeWidth="2"
+                    >
+                      <title>So far today</title>
+                    </circle>
+                  )}
                   {r_last(runs) && markLast && (
                     <>
                       <circle cx={r_last(runs)![0]} cy={r_last(runs)![1]} r="6" fill="var(--panel)" />
@@ -350,7 +424,12 @@ export function Columns({ bars, format, height = 240, colour = 'var(--s)', max, 
   const plotH = Math.max(1, h - PAD.top - PAD.bottom)
   const slot = bars.length ? plotW / bars.length : plotW
   const thickness = Math.max(1, Math.min(24, slot > 14 ? slot - 10 : slot * 0.7))
-  const every = Math.max(1, Math.ceil(bars.length / Math.max(1, Math.floor(plotW / 56))))
+  const barAnchor = (i: number): Anchor => (bars.length > 8 && i === bars.length - 1 ? 'end' : 'middle')
+  const shownBars = pickLabels(
+    bars.map((_, i) => left + slot * i + slot / 2 + (barAnchor(i) === 'end' ? thickness / 2 : 0)),
+    bars.map((b) => b.label),
+    barAnchor,
+  )
   const best = bars.reduce((a, b) => (b.value > a.value ? b : a), bars[0])
 
   if (!anything) return <p className="empty">{empty ?? 'Nothing to show for this range.'}</p>
@@ -385,8 +464,8 @@ export function Columns({ bars, format, height = 240, colour = 'var(--s)', max, 
                     opacity={b.dim ? 0.4 : 1}
                   />
                 )}
-                {(i % every === 0 && (bars.length - 1 - i >= every || i === bars.length - 1)) || i === bars.length - 1 ? (
-                  <text x={x + thickness / 2} y={h - 8} textAnchor={bars.length > 8 && i === bars.length - 1 ? 'end' : 'middle'} fontSize="11" fill="var(--mute)">
+                {shownBars.has(i) ? (
+                  <text x={x + thickness / 2 + (barAnchor(i) === 'end' ? thickness / 2 : 0)} y={h - 8} textAnchor={barAnchor(i)} fontSize="11" fill="var(--mute)">
                     {b.label}
                   </text>
                 ) : null}
@@ -506,11 +585,13 @@ const STATE_CLASS: Record<GridRow['cells'][number]['state'], string> = {
 }
 
 /** Every box against every day. A cell is a link into that date. */
-export function DayGrid({ rows, dates, colourOf, onPick }: {
+export function DayGrid({ rows, dates, colourOf, onPick, today }: {
   rows: GridRow[]
   dates: string[]
   colourOf: (id: string) => string
   onPick: (date: string) => void
+  /** Marks this date's column, if it is in range; a past range has none. */
+  today: string
 }) {
   const every = dates.length > 40 ? 7 : dates.length > 16 ? 3 : 1
   return (
@@ -521,7 +602,7 @@ export function DayGrid({ rows, dates, colourOf, onPick }: {
       >
         <span />
         {dates.map((d, i) => (
-          <span key={d} className={`h${d === dates[dates.length - 1] ? ' today' : ''}`}>
+          <span key={d} className={`h${d === today ? ' today' : ''}`}>
             {i % every === 0 ? d.slice(8).replace(/^0/, '') : ''}
           </span>
         ))}

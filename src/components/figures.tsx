@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
-import { useSize } from './charts'
+import { pickLabels, useSize } from './charts'
 
 /*
  * The rounder figures: a gauge, a ring, a web and stacked columns. They follow
@@ -287,7 +287,13 @@ export function StackedColumns({ columns, stacks, format, height = 280, minutes,
   const slot = columns.length ? plotW / columns.length : plotW
   const gap = slot > 14 ? Math.min(14, slot * 0.3) : slot > 4 ? 1 : 0
   const thick = Math.max(1, Math.min(40, slot - gap))
-  const every = Math.max(1, Math.ceil(columns.length / Math.max(1, Math.floor(plotW / 64))))
+  const colAnchor = (i: number): 'middle' | 'end' =>
+    columns.length > 1 && i === columns.length - 1 && slot < 40 ? 'end' : 'middle'
+  const shownCols = pickLabels(
+    columns.map((_, i) => left + slot * i + (slot - thick) / 2 + thick / 2),
+    columns.map((c) => c.label),
+    colAnchor,
+  )
   const y = (v: number) => SPAD.top + plotH - (v / top) * plotH
 
   if (!totals.some((t) => t > 0)) return <p className="empty">Nothing to show for this range.</p>
@@ -340,11 +346,11 @@ export function StackedColumns({ columns, stacks, format, height = 280, minutes,
                       />
                     )
                   })}
-                  {(i % every === 0 || i === columns.length - 1) && (columns.length - 1 - i >= every || i === columns.length - 1) && (
+                  {shownCols.has(i) && (
                     <text
                       x={x + thick / 2}
                       y={h - 8}
-                      textAnchor={columns.length > 1 && i === columns.length - 1 && slot < 40 ? 'end' : 'middle'}
+                      textAnchor={colAnchor(i)}
                       fontSize="11"
                       fill="var(--mute)"
                     >

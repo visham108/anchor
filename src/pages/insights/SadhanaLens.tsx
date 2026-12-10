@@ -15,7 +15,7 @@ import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Gr
 import type { Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
 import { plural } from '../../lib/plural'
-import { shares } from '../../lib/percent'
+import { percent, shares } from '../../lib/percent'
 
 const LABELS: Record<ScoreComponent, string> = {
   wake: 'Wake-up',
@@ -81,8 +81,10 @@ export function SadhanaLens({ range }: { range: Range }) {
   const badges = useMemo(() => {
     const live = activities.filter((a) => a.enabled)
     const minutesOf = (day: typeof stored[string]) => minutesReader(live, day)
+    // Today is never counted against a run: a wake time logged this morning
+    // must not end a streak that tonight's bedtime may still complete.
     const history: BadgeDay[] = Object.values(stored)
-      .filter((d) => isTracked(d))
+      .filter((d) => d.date !== today && isTracked(d))
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((d) => {
         const get = minutesOf(d)
@@ -129,6 +131,12 @@ export function SadhanaLens({ range }: { range: Range }) {
   const axis = (k: string) => bucketLabel(k, grain)
   const tip = (k: string) => bucketName(k, grain)
   const newestFirst = rows.filter((r) => !r.isToday || r.logged).slice().reverse()
+  // On the lines, a period with nothing logged is a gap rather than a dip to
+  // zero, and today is a hollow point of its own. The averages still count
+  // an unlogged day as zero.
+  const gaps = new Set(buckets.filter((b) => b.loggedDays === 0).map((b) => b.key))
+  const pending = buckets.find((b) => b.hasToday)?.key
+  const line = { gaps, pending }
 
   return (
     <>
@@ -244,15 +252,15 @@ export function SadhanaLens({ range }: { range: Range }) {
           tipLabel={tip}
           marks="sadhana"
           series={[
-            { id: 'total', name: 'Total immersion', colour: 'var(--m)', points: buckets.map((b) => ({ x: b.key, y: b.totalImmersion })) },
-            { id: 'sadhana', name: 'Sādhana immersion', colour: 'var(--s)', area: true, points: buckets.map((b) => ({ x: b.key, y: b.immersion })) },
+            { id: 'total', name: 'Total immersion', colour: 'var(--m)', ...line, points: buckets.map((b) => ({ x: b.key, y: b.totalImmersion })) },
+            { id: 'sadhana', name: 'Sādhana immersion', colour: 'var(--s)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.immersion })) },
           ]}
         />
       </Figure>
 
       <Figure
         title="Score"
-        note={`The sādhana score, ${grainWord}, with its highest, lowest and average marked. A day with nothing recorded counts as zero.`}
+        note={`The sādhana score, ${grainWord}, with its highest, lowest and average marked. A day with nothing recorded counts as zero in the average and is a gap in the line; the hollow point is today, still being written.`}
         table={
           <DataTable
             columns={[{ key: 'd', label: 'Period', lead: true }, { key: 's', label: 'Score' }, { key: 'n', label: 'Days logged' }]}
@@ -266,7 +274,7 @@ export function SadhanaLens({ range }: { range: Range }) {
           xLabel={axis}
           tipLabel={tip}
           marks="score"
-          series={[{ id: 'score', name: 'Sādhana score', colour: 'var(--s)', area: true, points: buckets.map((b) => ({ x: b.key, y: b.score })) }]}
+          series={[{ id: 'score', name: 'Sādhana score', colour: 'var(--s)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.score })) }]}
         />
       </Figure>
 
@@ -288,7 +296,7 @@ export function SadhanaLens({ range }: { range: Range }) {
           integer
           series={[
             { id: 'target', name: 'Target', colour: 'var(--mute)', dashed: true, points: buckets.map((b) => ({ x: b.key, y: b.roundTarget })) },
-            { id: 'rounds', name: 'Rounds', colour: 'var(--k-japa)', points: buckets.map((b) => ({ x: b.key, y: b.rounds })) },
+            { id: 'rounds', name: 'Rounds', colour: 'var(--k-japa)', pending, points: buckets.map((b) => ({ x: b.key, y: b.rounds })) },
           ]}
         />
       </Figure>
@@ -339,7 +347,7 @@ export function SadhanaLens({ range }: { range: Range }) {
         table={
           <DataTable
             columns={[{ key: 'p', label: 'Part', lead: true }, { key: 'n', label: 'Days' }, { key: 's', label: 'Share' }]}
-            rows={programRows.map((p) => ({ p: p.spec.label, n: p.attended, s: `${Math.round(p.share * 100)}%` }))}
+            rows={programRows.map((p) => ({ p: p.spec.label, n: p.attended, s: `${percent(p.attended, logged.length)}%` }))}
           />
         }
       >

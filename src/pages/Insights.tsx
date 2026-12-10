@@ -152,6 +152,8 @@ export function Insights() {
         </p>
       ) : (
         <div className="ins">
+          {/* The lens names its section, so chart titles sit under an h2, not straight under the h1. */}
+          <h2 className="sr">{LENSES.find((l) => l.value === state.lens)?.label}</h2>
           {state.lens === 'boxes' && <RoutineLens range={range} />}
           {state.lens === 'sadhana' && <SadhanaLens range={range} />}
           {state.lens === 'journal' && <JournalLens range={range} />}

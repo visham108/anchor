@@ -28,6 +28,12 @@ export interface BoxStat {
   beyondMinutes: number
   /** Mean over the days the box was asked for, today excluded. */
   averageMinutes: number
+  /**
+   * The mean of the minimums the box was judged by on the days it was asked
+   * for — the off-day figure, the Ekādaśī japa, each day's own — or the
+   * work-day minimum when it was asked for on none.
+   */
+  askedMinimum: number
   cells: Cell[]
   currentRun: number
   longestRun: number
@@ -72,6 +78,7 @@ export function boxStats(
       let run = 0
       let longest = 0
       let current = 0
+      let minimums = 0
 
       for (const date of all) {
         const day = dayFor(date)
@@ -79,12 +86,15 @@ export function boxStats(
         const cell = cellFor(a, day, config, tracked, date === today)
         cells.push(cell)
 
+        // Today is still being written: it is drawn, and counted nowhere.
+        if (!settled.has(date)) continue
+        // Time given on a resting day is still time given.
         total += cell.minutes
         beyond += cell.beyond
-        if (!settled.has(date)) continue
         if (cell.state === 'resting') continue
 
         asked++
+        minimums += cell.target
         if (cell.state === 'met') {
           metDays++
           run++
@@ -103,6 +113,7 @@ export function boxStats(
         totalMinutes: total,
         beyondMinutes: beyond,
         averageMinutes: asked ? total / asked : 0,
+        askedMinimum: asked ? minimums / asked : a.minWork,
         cells,
         currentRun: current,
         longestRun: longest,

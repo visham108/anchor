@@ -1,4 +1,4 @@
-import { fromMinutes } from '../date'
+import { addDays, fromMinutes } from '../date'
 import type { DayTotal } from './boxes'
 import type { SadhanaRow } from './sadhana'
 
@@ -136,6 +136,11 @@ export function buildFindings({ sadhana, totals, wroteOn, earlyWake = 5 * 60 + 1
   const rows = sadhana.filter((r) => !r.isToday && r.logged)
   const byDate = new Map(totals.map((t) => [t.date, t]))
   const early = fromMinutes(earlyWake)
+  // A date holds that morning's waking and that night's bedtime, so a night
+  // is followed by the next date's morning. Today's waking counts: it has
+  // happened, even if the rest of today has not.
+  const wakeOn = new Map(sadhana.map((r) => [r.date, r.wakeMinutes]))
+  const nextWake = (date: string) => wakeOn.get(addDays(date, 1)) ?? null
 
   const comparisons: Comparison[] = [
     {
@@ -157,7 +162,7 @@ export function buildFindings({ sadhana, totals, wroteOn, earlyWake = 5 * 60 + 1
       lacking: ['began by 22:00', 'began later'],
       unit: 'clock',
       condition: (r) => (r.sleepMinutes == null ? null : r.sleepMinutes <= 22 * 60),
-      metric: (r) => r.wakeMinutes,
+      metric: (r) => nextWake(r.date),
       phrase: (a, b) => `You woke at ${a} on average after a night that began by 22:00, and ${b} after a later one.`,
     },
     {
