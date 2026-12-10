@@ -36,17 +36,40 @@ export function japaRoundTarget(day: Day, config: Config): number {
   return day.type === 'ek' ? config.japaEkadasiRounds : config.japaRoundsTarget
 }
 
-/** Daily minimum in minutes for an activity on a given day. 0 means "off". */
+/** The japa box's minimum on this day: the day's rounds at the configured pace. */
+export function japaMinutes(day: Day, config: Config): number {
+  return Math.round(japaRoundTarget(day, config) * config.minutesPerRound)
+}
+
+/**
+ * Daily minimum in minutes for an activity on a given day. 0 means "off".
+ *
+ * The japa box asks for the rounds that score full marks, at the configured
+ * pace, on every day: filling the box and meeting the round target are the
+ * same act, whatever the settings.
+ */
 export function target(activity: Activity, day: Day, config: Config): number {
   if (!activity.enabled) return 0
   if (activity.id === 'gym' && day.gymOff) return 0
-  if (activity.id === 'japa' && day.type === 'ek') return ekadasiJapaMinutes(config)
+  if (activity.id === 'japa') return japaMinutes(day, config)
   return isOffDay(day, config) ? activity.minOff : activity.minWork
 }
 
 /** Minutes logged against an activity, rounded as the app displays them. */
 export function mins(activity: Activity, day: Day): number {
   return Math.round((day.log[activity.id] ?? 0) / 60)
+}
+
+/**
+ * Minutes in a box by its id, for scoring. A box that is switched off counts
+ * for nothing, whatever it holds, so Today, Insights and the seals all read a
+ * day the same way.
+ */
+export function minutesReader(activities: Activity[], day: Day): (id: string) => number {
+  return (id) => {
+    const a = activities.find((x) => x.id === id)
+    return a && a.enabled ? mins(a, day) : 0
+  }
 }
 
 /** Progress toward the minimum, capped at 1. */
@@ -94,7 +117,11 @@ export function isTracked(day: Day | undefined): boolean {
   if (Object.values(day.log).some((v) => v > 0)) return true
   // Sādhana-only entries count too: a day may carry a wake time and rounds
   // without a single time box filled in.
-  return day.japaRounds != null || day.wakeAt != null || day.sleepAt != null || anyProgram(day.morningProgram)
+  // So does a bloop on its own: owning up to a slip is a record of the day.
+  return (
+    day.japaRounds != null || day.wakeAt != null || day.sleepAt != null || anyProgram(day.morningProgram) ||
+    day.blooped || day.bloopNote !== ''
+  )
 }
 
 export function anyProgram(p: MorningProgram): boolean {

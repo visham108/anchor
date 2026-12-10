@@ -11,6 +11,7 @@ import {
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, type Grain } from '../../lib/insights/trend'
 import { rangeDays, settledDays, type Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
+import { shares } from '../../lib/percent'
 
 const ORDER: CategoryKey[] = ['s', 'm', 'f', 'b', 'p']
 const STACKS = ORDER.map((k) => ({ key: k, name: CATEGORIES[k], colour: `var(--${k})` }))
@@ -81,6 +82,9 @@ export function RoutineLens({ range }: { range: Range }) {
   const byBox = stats
     .slice()
     .sort((a, b) => ORDER.indexOf(a.activity.category) - ORDER.indexOf(b.activity.category) || b.totalMinutes - a.totalMinutes)
+  // Each box's share of the time given, adding up to exactly 100.
+  const boxPcs = shares(byBox.map((b) => b.totalMinutes))
+  const boxShare = new Map(byBox.map((b, i) => [b.activity.id, boxPcs[i] ?? 0]))
 
   if (tracked === 0) {
     return (
@@ -178,7 +182,7 @@ export function RoutineLens({ range }: { range: Range }) {
               c: CATEGORIES[b.activity.category],
               m: hm(b.totalMinutes),
               d: hm(aDay(b)),
-              s: splitTotal ? `${Math.round((b.totalMinutes / splitTotal) * 100)}%` : '—',
+              s: splitTotal ? `${boxShare.get(b.activity.id) ?? 0}%` : '—',
             }))}
           />
         }
@@ -203,7 +207,7 @@ export function RoutineLens({ range }: { range: Range }) {
                       <span className="nm">{b.activity.name}</span>
                       <span className="bt"><i style={{ width: `${(b.totalMinutes / top) * 100}%`, background: `var(--${k})` }} /></span>
                       <span className="v">{hm(aDay(b))}</span>
-                      <span className="pc">{splitTotal ? `${Math.round((b.totalMinutes / splitTotal) * 100)}%` : ''}</span>
+                      <span className="pc">{splitTotal ? `${boxShare.get(b.activity.id) ?? 0}%` : ''}</span>
                     </div>
                   ))}
                 </div>

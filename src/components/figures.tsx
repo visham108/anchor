@@ -126,7 +126,7 @@ export function Donut({ slices, format, centre, label, size = 196, thickness = 2
 
 /** The barometer's bands. Each starts where the one before it ends. */
 export const BANDS = [
-  { from: 0, to: 50, name: 'Needs Improvement' },
+  { from: 0, to: 50, name: 'Rebuilding' },
   { from: 50, to: 70, name: 'Consistent' },
   { from: 70, to: 90, name: 'Good Standing' },
   { from: 90, to: 100, name: 'Excellent' },

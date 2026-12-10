@@ -55,6 +55,7 @@ test('moving a box down moves it down on Today too', async ({ page }) => {
 test('the Ekādaśī round count drives the japa minimum', async ({ page }) => {
   await open(page)
   await page.getByLabel('Rounds that score 100 on Ekādaśī').fill('20')
+  await page.getByLabel('Rounds that score 100 on Ekādaśī').press('Enter')
   await expect(page.getByText('At 7.5 minutes a round, the box asks for 2h 30m.')).toBeVisible()
 
   await page.goto('/#/day/2026-12-04')
@@ -207,7 +208,39 @@ test('an account is offered, never imposed', async ({ page }) => {
 
   // And nothing about the offer stops the app working.
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
+  await page.getByLabel('Hearing work-day minimum in minutes').blur()
   await expect(page.getByText('A work day asks for 11h 05m across 13 boxes.')).toBeVisible()
+})
+
+test('a number field can be cleared and retyped without the old digits creeping in', async ({ page }) => {
+  await open(page)
+  const rounds = page.getByLabel('Rounds that score 100 on a regular day')
+  // Clearing used to put a 1 back at once, so typing 25 saved 125.
+  await rounds.fill('')
+  await rounds.pressSequentially('25')
+  await expect(rounds).toHaveValue('25')
+  await rounds.blur()
+  await expect(rounds).toHaveValue('25')
+  await expect(page.getByText('The japa box asks for the same: 3h 08m on a regular day.')).toBeVisible()
+
+  const pace = page.getByLabel('Minutes a round')
+  await pace.fill('')
+  await pace.pressSequentially('8')
+  await pace.press('Enter')
+  await expect(pace).toHaveValue('8')
+
+  // An empty field left behind keeps what was there.
+  await rounds.fill('')
+  await rounds.blur()
+  await expect(rounds).toHaveValue('25')
+})
+
+test('the japa box has no minimum of its own to contradict the rounds', async ({ page }) => {
+  await open(page)
+  await expect(page.getByLabel('Japa work-day minimum in minutes')).toHaveCount(0)
+  // Names are typed into fields, so the row is found by its own controls.
+  const row = page.locator('.boxes li').filter({ has: page.getByLabel('Japa name') })
+  await expect(row).toContainText('From your rounds')
 })
 
 test('signing in asks Supabase for Google, with PKCE and a way back here', async ({ page }) => {

@@ -12,6 +12,10 @@ interface Command {
   run: () => void
 }
 
+
+/** The names Settings uses, so one setting is not called two things. */
+const THEME_NAMES: Record<ThemeChoice, string> = { system: 'Match the device', light: 'Light', dark: 'Dark' }
+
 export function Palette() {
   const navigate = useNavigate()
   const { config, setConfig, today } = useStore()
@@ -53,7 +57,7 @@ export function Palette() {
     }
     const theme = (choice: ThemeChoice): Command => ({
       id: `theme-${choice}`,
-      label: `Theme: ${choice}`,
+      label: `Theme: ${THEME_NAMES[choice]}`,
       hint: config.theme === choice ? 'in use' : 'Settings',
       run: () => {
         setConfig((c) => ({ ...c, theme: choice }))

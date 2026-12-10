@@ -1,5 +1,5 @@
 import type { Day, MorningProgram } from '../types'
-import { blankDay } from '../day'
+import { blankDay, isTracked } from '../day'
 
 /**
  * Merges imported days into what is already held.
@@ -44,8 +44,23 @@ function pickSection(mine: boolean, theirs: boolean): boolean {
   return mine || theirs
 }
 
+/** How the day type is settled when the two sides differ. */
+export interface MergeRules {
+  /**
+   * 'ekadasi-wins' (imports): a file that marks Ekādaśī is believed over one
+   * that cannot record a day type at all.
+   * 'keep-mine' (carrying device days into an account): the account's type
+   * stands on any day it has recorded; a difference is reported, not applied.
+   */
+  dayType: 'ekadasi-wins' | 'keep-mine'
+}
+
 /** Merges one day. Conflicts are collected rather than resolved. */
-export function mergeDay(mine: Day, theirs: Day): { day: Day; conflicts: FieldConflict[] } {
+export function mergeDay(
+  mine: Day,
+  theirs: Day,
+  rules: MergeRules = { dayType: 'ekadasi-wins' },
+): { day: Day; conflicts: FieldConflict[] } {
   const conflicts: FieldConflict[] = []
   const out: Day = { ...mine, log: { ...mine.log } }
 
@@ -100,7 +115,19 @@ export function mergeDay(mine: Day, theirs: Day): { day: Day; conflicts: FieldCo
 
   out.blooped = mine.blooped || theirs.blooped
   out.bloopNote = mine.bloopNote || theirs.bloopNote
-  if (theirs.type === 'ek') out.type = 'ek'
+  if (rules.dayType === 'ekadasi-wins') {
+    if (theirs.type === 'ek') out.type = 'ek'
+  } else if (!isTracked(mine)) {
+    out.type = theirs.type
+  } else if (theirs.type !== mine.type) {
+    // A day marked regular on purpose stays regular, and the other way round.
+    conflicts.push({
+      date: mine.date,
+      field: 'day type',
+      mine: mine.type === 'ek' ? 'Ekādaśī' : 'regular',
+      theirs: theirs.type === 'ek' ? 'Ekādaśī' : 'regular',
+    })
+  }
   if (mine.off == null && theirs.off != null) out.off = theirs.off
   out.gymOff = mine.gymOff || theirs.gymOff
   if (theirs.legacyScores) out.legacyScores = { ...(mine.legacyScores ?? {}), ...theirs.legacyScores }
@@ -113,7 +140,7 @@ function sameDay(a: Day, b: Day): boolean {
 }
 
 /** Builds the plan shown for approval before anything is written. */
-export function planMerge(existing: Record<string, Day>, incoming: Day[]): MergePlan {
+export function planMerge(existing: Record<string, Day>, incoming: Day[], rules?: MergeRules): MergePlan {
   const added: Day[] = []
   const updated: Day[] = []
   const unchanged: string[] = []
@@ -128,7 +155,7 @@ export function planMerge(existing: Record<string, Day>, incoming: Day[]): Merge
       staged.set(inc.date, inc)
       continue
     }
-    const { day, conflicts: c } = mergeDay(base, inc)
+    const { day, conflicts: c } = mergeDay(base, inc, rules)
     conflicts.push(...c)
     staged.set(inc.date, day)
   }

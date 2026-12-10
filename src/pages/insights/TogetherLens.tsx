@@ -5,6 +5,7 @@ import { sadhanaSeries } from '../../lib/insights/sadhana'
 import { buildFindings, formatArm, MIN_DAYS, type Finding } from '../../lib/insights/together'
 import type { Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
+import { plural } from '../../lib/plural'
 
 export function TogetherLens({ range }: { range: Range }) {
   const { activities, config, dayFor, journal, today } = useStore()
@@ -80,13 +81,13 @@ function FindingCard({ finding }: { finding: Finding }) {
           <span className="lab">{finding.when}</span>
           <div className="bt"><i style={{ width: `${widthA}%`, background: 'var(--s)' }} /></div>
           <b>{a}</b>
-          <small>{finding.a.n} days</small>
+          <small>{plural(finding.a.n, 'day')}</small>
         </div>
         <div className="arm">
           <span className="lab">{finding.otherwise}</span>
           <div className="bt"><i style={{ width: `${100 - widthA}%`, background: 'var(--b)' }} /></div>
           <b>{b}</b>
-          <small>{finding.b.n} days</small>
+          <small>{plural(finding.b.n, 'day')}</small>
         </div>
       </div>
     </article>

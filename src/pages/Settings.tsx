@@ -13,9 +13,11 @@ import { SupabaseBackend } from '../lib/backends/supabaseBackend'
 import { carryIsEmpty, describeCarry, planCarry, type CarryPlan } from '../lib/carry'
 import type { Snapshot } from '../lib/backends/types'
 import type { Refused } from '../lib/backends/outbox'
+import { JAPA_ID } from '../lib/day'
 import {
   CATEGORIES, DEFAULT_ACTIVITIES, type Activity, type CategoryKey, type Config,
 } from '../lib/types'
+import { plural } from '../lib/plural'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -45,7 +47,7 @@ export function SettingsPage() {
             find is not an offer.
           */}
           <Account />
-          <Boxes activities={activities} onChange={setActivities} />
+          <Boxes activities={activities} config={config} onChange={setActivities} />
           <Sadhana config={config} setConfig={setConfig} />
           <Week config={config} setConfig={setConfig} />
           <Reminders config={config} setConfig={setConfig} />
@@ -138,7 +140,11 @@ function Block({ title, note, children }: { title: string; note?: string; childr
 
 /* ─────────────────────────────── boxes ─────────────────────────────── */
 
-function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (next: Activity[]) => void }) {
+function Boxes({ activities, config, onChange }: {
+  activities: Activity[]
+  config: Config
+  onChange: (next: Activity[]) => void
+}) {
   const toast = useToast()
 
   function edit(id: string, change: (a: Activity) => Activity) {
@@ -158,7 +164,7 @@ function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (ne
 
   const total = activities
     .filter((a) => a.enabled)
-    .reduce((sum, a) => sum + a.minWork, 0)
+    .reduce((sum, a) => sum + (a.id === JAPA_ID ? Math.round(config.japaRoundsTarget * config.minutesPerRound) : a.minWork), 0)
 
   return (
     <Block
@@ -212,20 +218,25 @@ function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (ne
                 <option key={k} value={k}>{CATEGORIES[k]}</option>
               ))}
             </select>
-            <span className="mins">
-              <input
-                type="number" min={0} max={900} step={5}
-                aria-label={`${a.name} work-day minimum in minutes`}
-                value={a.minWork}
-                onChange={(e) => edit(a.id, (x) => ({ ...x, minWork: clamp(e.target.value, 900) }))}
-              />
-              <input
-                type="number" min={0} max={900} step={5}
-                aria-label={`${a.name} non-work-day minimum in minutes`}
-                value={a.minOff}
-                onChange={(e) => edit(a.id, (x) => ({ ...x, minOff: clamp(e.target.value, 900) }))}
-              />
-            </span>
+            {a.id === JAPA_ID ? (
+              // Its minimum is the round target at the pace set under Sādhana.
+              <span className="mins fromRounds cap">From your rounds</span>
+            ) : (
+              <span className="mins">
+                <NumberInput
+                  min={0} max={900} step={5}
+                  label={`${a.name} work-day minimum in minutes`}
+                  value={a.minWork}
+                  onCommit={(minWork) => edit(a.id, (x) => ({ ...x, minWork }))}
+                />
+                <NumberInput
+                  min={0} max={900} step={5}
+                  label={`${a.name} non-work-day minimum in minutes`}
+                  value={a.minOff}
+                  onCommit={(minOff) => edit(a.id, (x) => ({ ...x, minOff }))}
+                />
+              </span>
+            )}
             <span className="ord">
               <button type="button" className="ghost" aria-label={`Move ${a.name} up`} disabled={i === 0} onClick={() => move(a.id, -1)}>↑</button>
               <button type="button" className="ghost" aria-label={`Move ${a.name} down`} disabled={i === all.length - 1} onClick={() => move(a.id, 1)}>↓</button>
@@ -252,10 +263,46 @@ function Boxes({ activities, onChange }: { activities: Activity[]; onChange: (ne
   )
 }
 
-function clamp(raw: string, max: number): number {
-  const n = Number(raw)
-  if (!Number.isFinite(n)) return 0
-  return Math.max(0, Math.min(max, Math.round(n)))
+/**
+ * A number field that is saved when you leave it or press Enter, not on every
+ * keystroke. While it has focus it holds exactly what was typed, empty
+ * included, so clearing it and typing 25 gives 25 rather than 125.
+ */
+function NumberInput({ value, onCommit, min, max, step, label, decimals = 0 }: {
+  value: number
+  onCommit: (n: number) => void
+  min: number
+  max: number
+  step: number
+  label: string
+  /** Places kept after the point; 0 for whole numbers. */
+  decimals?: number
+}) {
+  const [text, setText] = useState<string | null>(null)
+  function commit() {
+    if (text == null) return
+    const n = Number(text)
+    setText(null)
+    if (text.trim() === '' || !Number.isFinite(n)) return
+    const f = 10 ** decimals
+    const v = Math.min(max, Math.max(min, Math.round(n * f) / f))
+    if (v !== value) onCommit(v)
+  }
+  return (
+    <input
+      type="number" inputMode={decimals ? 'decimal' : 'numeric'}
+      min={min} max={max} step={step}
+      aria-label={label}
+      value={text ?? String(value)}
+      onFocus={(e) => setText(e.target.value)}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit()
+        if (e.key === 'Escape') setText(null)
+      }}
+    />
+  )
 }
 
 /* ───────────────────────────── preferences ──────────────────────────── */
@@ -286,41 +333,38 @@ function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSette
         </Field>
 
         <Field label="Rounds that score 100" note={`The japa box asks for the same: ${hm(Math.round(config.japaRoundsTarget * config.minutesPerRound))} on a regular day.`}>
-          <input
-            type="number" min={1} max={200} step={1}
-            aria-label="Rounds that score 100 on a regular day"
+          <NumberInput
+            min={1} max={200} step={1}
+            label="Rounds that score 100 on a regular day"
             value={config.japaRoundsTarget}
-            onChange={(e) => setConfig((c) => ({ ...c, japaRoundsTarget: clamp(e.target.value, 200) || 1 }))}
+            onCommit={(japaRoundsTarget) => setConfig((c) => ({ ...c, japaRoundsTarget }))}
           />
         </Field>
 
         <Field label="Rounds on Ekādaśī" note={`At ${config.minutesPerRound} minutes a round, the box asks for ${hm(Math.round(config.japaEkadasiRounds * config.minutesPerRound))}.`}>
-          <input
-            type="number" min={1} max={200} step={1}
-            aria-label="Rounds that score 100 on Ekādaśī"
+          <NumberInput
+            min={1} max={200} step={1}
+            label="Rounds that score 100 on Ekādaśī"
             value={config.japaEkadasiRounds}
-            onChange={(e) => setConfig((c) => ({ ...c, japaEkadasiRounds: clamp(e.target.value, 200) || 1 }))}
+            onCommit={(japaEkadasiRounds) => setConfig((c) => ({ ...c, japaEkadasiRounds }))}
           />
         </Field>
 
         <Field label="Minutes a round" note="The link between a round count and the japa box.">
-          <input
-            type="number" min={1} max={60} step={0.5}
-            aria-label="Minutes a round"
+          <NumberInput
+            min={1} max={60} step={0.5} decimals={2}
+            label="Minutes a round"
             value={config.minutesPerRound}
-            onChange={(e) => {
-              const n = Number(e.target.value)
-              if (Number.isFinite(n) && n > 0 && n <= 60) setConfig((c) => ({ ...c, minutesPerRound: n }))
-            }}
+            onCommit={(minutesPerRound) => setConfig((c) => ({ ...c, minutesPerRound }))}
           />
         </Field>
 
         <Field label="How long your ārati runs" note="Ticking Maṅgala Ārati puts this in the Ārati box. Type over it any time; the toggle only takes back what it put there.">
-          <input
-            type="number" min={0} max={900} step={5}
-            aria-label="Minutes an ārati runs"
+          <NumberInput
+            min={0} max={900} step={5}
+            label="Minutes an ārati runs"
             value={config.aratiMinutes}
-            onChange={(e) => setConfig((c) => ({ ...c, aratiMinutes: clamp(e.target.value, 900) }))}
+            onCommit={(aratiMinutes) => setConfig((c) => ({ ...c, aratiMinutes }))}
           />
         </Field>
 
@@ -385,11 +429,11 @@ function Reminders({ config, setConfig }: { config: Config; setConfig: ConfigSet
     <Block title="Check-ins" note="A quiet nudge while Anchor is open, and never between these hours.">
       <div className="grid2">
         <Field label="Every">
-          <input
-            type="number" min={1} max={24} step={1}
-            aria-label="Hours between check-ins"
+          <NumberInput
+            min={1} max={24} step={1}
+            label="Hours between check-ins"
             value={config.checkInHours}
-            onChange={(e) => setConfig((c) => ({ ...c, checkInHours: clamp(e.target.value, 24) || 1 }))}
+            onCommit={(checkInHours) => setConfig((c) => ({ ...c, checkInHours }))}
           />
         </Field>
         <Field label="Quiet from">
@@ -732,7 +776,7 @@ function refusedLabel(r: Refused): string {
     case 'deleteEntry': return 'Deleting a note'
     case 'config': return 'Settings'
     case 'activities': return 'Your boxes'
-    case 'many': return `${p.days.length} days and ${p.entries.length} notes`
+    case 'many': return `${plural(p.days.length, 'day')} and ${plural(p.entries.length, 'note')}`
     case 'replaceAll': return 'A restore or import'
   }
 }
@@ -809,9 +853,9 @@ function Danger({ snapshot, applySnapshot }: {
   const dayCount = Object.keys(snapshot.days).length
   const noteCount = snapshot.journal.length
   const labels = {
-    days: `Delete all ${dayCount} days`,
-    journal: `Delete all ${noteCount} notes`,
-    all: 'Delete everything',
+    days: dayCount === 0 ? 'No days to delete' : dayCount === 1 ? 'Delete the 1 day' : `Delete all ${dayCount} days`,
+    journal: noteCount === 0 ? 'No notes to delete' : noteCount === 1 ? 'Delete the 1 note' : `Delete all ${noteCount} notes`,
+    all: dayCount + noteCount === 0 ? 'Nothing to delete' : 'Delete everything',
   } as const
   const empty = { days: dayCount === 0, journal: noteCount === 0, all: dayCount + noteCount === 0 }
 

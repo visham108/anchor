@@ -203,7 +203,7 @@ export function scoreDay(day: Day, config: Config, minutesOf: (id: string) => nu
   })
 }
 
-export type BarometerTier = 'Extraordinary' | 'Excellent' | 'Good Standing' | 'Consistent' | 'Needs Improvement'
+export type BarometerTier = 'Extraordinary' | 'Excellent' | 'Good Standing' | 'Consistent' | 'Rebuilding'
 
 /** Rating bands, restated for a ceiling of 100. */
 export function barometerTier(score: number | null): BarometerTier | null {
@@ -212,5 +212,5 @@ export function barometerTier(score: number | null): BarometerTier | null {
   if (score >= 90) return 'Excellent'
   if (score >= 70) return 'Good Standing'
   if (score >= 50) return 'Consistent'
-  return 'Needs Improvement'
+  return 'Rebuilding'
 }

@@ -307,3 +307,72 @@ test('time given leads the day, as toward the minimums and beyond them', async (
   await expect(stats.locator('div', { hasText: 'Beyond minimums' }).locator('dd')).toHaveText('15m')
   await expect(page.getByRole('img', { name: /45m given: 30m toward the minimums and 15m beyond them/ })).toBeVisible()
 })
+
+test('before noon, the bedtime on today is last night’s, and is filed on the day that ended', async ({ page }) => {
+  // 02:40 on 10 December 2026, in the test's own time zone.
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 2, 40))
+  await open(page)
+  const bed = page.getByLabel('Last night, in bed at')
+  await bed.fill('02:30')
+  await page.waitForTimeout(700)
+
+  // 9 December holds it, as its own late night…
+  await page.goto('/#/day/2026-12-09')
+  await expect(page.getByLabel('In bed at')).toHaveValue('02:30')
+  // Today still shows it, as last night's.
+  await page.goto('/#/')
+  await expect(page.getByLabel('Last night, in bed at')).toHaveValue('02:30')
+})
+
+test('after noon, the bedtime is tonight’s, as before', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 21, 0))
+  await open(page)
+  await expect(page.getByLabel('In bed at')).toBeVisible()
+  await expect(page.getByLabel('Last night, in bed at')).toHaveCount(0)
+})
+
+test('a half-written note survives leaving the page, and stays with its own day', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Today’s note').fill('Half a thought about the class')
+
+  await page.goto('/#/insights')
+  await page.goto(`/#/day/${REGULAR}`)
+  await expect(page.getByLabel('Today’s note')).toHaveValue('Half a thought about the class')
+
+  // The day before has its own, empty field: nothing typed here goes there.
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByLabel('Today’s note')).toHaveValue('')
+})
+
+test('Enter in a note is a new line; Ctrl or ⌘ with Enter saves', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const box = page.getByLabel('Today’s note')
+  await box.fill('First line')
+  await box.press('Enter')
+  await box.pressSequentially('second line')
+  await expect(box).toHaveValue('First line\nsecond line')
+  await box.press('ControlOrMeta+Enter')
+  await expect(page.locator('.dayNotes .jcard')).toContainText('second line')
+  await expect(box).toHaveValue('')
+})
+
+test('the Ekādaśī heading follows the day’s own type', async ({ page }) => {
+  await open(page, `day/${EKADASI}`)
+  await expect(page.locator('.tithi')).toBeVisible()
+  const toggle = page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' })
+  await toggle.click()
+  await expect(page.locator('.tithi')).toHaveCount(0)
+
+  // Marked by hand on an ordinary day, it gets a heading too.
+  await open(page, `day/${REGULAR}`)
+  await expect(page.locator('.tithi')).toHaveCount(0)
+  await toggle.click()
+  await expect(page.locator('.tithi')).toContainText('Ekādaśī')
+})
+
+test('one round fewer from one round records nought, not nothing', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByRole('button', { name: 'One round more' }).click()
+  await page.getByRole('button', { name: 'One round fewer' }).click()
+  await expect(page.getByLabel('Japa rounds', { exact: true })).toHaveValue('0')
+})

@@ -289,7 +289,7 @@ test.describe('in the journal', () => {
   })
 })
 
-test('a note for the day can be spoken, and Enter saves it', async ({ page }) => {
+test('a note for the day can be spoken, and Ctrl or ⌘ with Enter saves it', async ({ page }) => {
   await page.goto('/#/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   const box = page.getByLabel('Today’s note')
@@ -298,7 +298,7 @@ test('a note for the day can be spoken, and Enter saves it', async ({ page }) =>
   await band.getByRole('button', { name: 'Speak' }).click()
   await hear(page, [['kirtan in the evening full stop', true]])
   await expect(box).toHaveValue('Kirtan in the evening.')
-  await box.press('Enter')
+  await box.press('ControlOrMeta+Enter')
 
   await expect(band.locator('.dayNotes .jcard')).toContainText('Kirtan in the evening.')
   await expect(box).toHaveValue('')

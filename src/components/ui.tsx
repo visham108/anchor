@@ -168,7 +168,7 @@ export function Stepper({
         type="button"
         aria-label={lessLabel}
         disabled={n <= 0}
-        onClick={() => onChange(Math.max(0, n - step) || null)}
+        onClick={() => onChange(Math.max(0, n - step))}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
       </button>

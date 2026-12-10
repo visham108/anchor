@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
@@ -10,12 +10,13 @@ import { DictateButton, DictationHint, useDictation } from '../components/Dictat
 import { Thread } from '../components/Thread'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
 import {
-  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, openMinutes, roundsForMinutes,
+  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
   target, toward, withJapaMinutes, withMinutes, withProgram,
 } from '../lib/day'
 import { routineMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
+import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
 import type { Activity, CategoryKey, Config, Day } from '../lib/types'
@@ -41,14 +42,27 @@ export function Today() {
   const day = dayFor(date)
 
   const boxes = useMemo(() => activities.filter((a) => a.enabled), [activities])
-  const minutesOf = useCallback(
-    (id: string) => Math.round((day.log[id] ?? 0) / 60),
-    [day.log],
-  )
+  const minutesOf = useMemo(() => minutesReader(activities, day), [activities, day])
 
   const change = useCallback(
     (fn: (d: Day) => Day) => updateDay(date, fn),
     [updateDay, date],
+  )
+
+  // Before noon, the bedtime on today's page is last night's. Going to bed
+  // at 02:30 and logging it then must file it on the day that ended, not on
+  // the new date, where it would read as a night a day late.
+  const beforeNoon = new Date().getHours() < 12
+  const lastNightDate = addDays(date, -1)
+  const lastNight = useMemo(
+    () => isToday && beforeNoon
+      ? {
+          label: 'Last night, in bed at',
+          day: dayFor(lastNightDate),
+          onChange: (fn: (d: Day) => Day) => updateDay(lastNightDate, fn),
+        }
+      : undefined,
+    [isToday, beforeNoon, dayFor, lastNightDate, updateDay],
   )
 
   const score = useMemo(() => scoreDay(day, config, minutesOf), [day, config, minutesOf])
@@ -60,7 +74,11 @@ export function Today() {
   const beyond = Math.max(0, engaged - towardMin)
   const asked = boxes.filter((a) => target(a, day, config) > 0)
   const metCount = asked.filter((a) => met(a, day, config)).length
-  const ek = calendar?.get(date) ?? null
+  // The heading follows the day's own type: a calendar Ekādaśī switched to a
+  // regular day has none, and one marked by hand has one, with the
+  // calendar's name and pāraṇa when it knows them.
+  const listed = calendar?.get(date) ?? null
+  const ek = day.type === 'ek' ? { name: listed?.name ?? null, parana: listed?.parana ?? null } : null
   const off = isOffDay(day, config)
 
   const when = fromKey(date)
@@ -153,7 +171,8 @@ export function Today() {
           </button>
           {!isToday && (
             <button type="button" className="quiet" onClick={() => navigate('/')}>
-              Back to today
+              <span className="full">Back to today</span>
+              <span className="short">Today</span>
             </button>
           )}
         </nav>
@@ -246,7 +265,7 @@ export function Today() {
         </div>
         <div className="sadGrid">
           <div className="panel instruments">
-            <WakeAndBed day={day} onChange={change} />
+            <WakeAndBed day={day} onChange={change} bed={lastNight} />
             <JapaStrand day={day} config={config} onChange={change} />
             <MorningProgramLamps
               program={day.morningProgram}
@@ -317,7 +336,7 @@ export function Today() {
         </div>
       </section>
 
-      <NoteBand date={date} isToday={isToday} />
+      <NoteBand key={date} date={date} isToday={isToday} />
     </div>
   )
 }
@@ -444,11 +463,14 @@ function Entry({
   )
 }
 
-/** Quick capture: one field, inline #tags, Enter saves. */
+/**
+ * Quick capture: one field, inline #tags. Keyed on the date where it is used,
+ * so a note typed on one day can never be saved under another.
+ */
 function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
   const { journal, addEntry, removeEntry } = useStore()
   const toast = useToast()
-  const [text, setText] = useState('')
+  const [text, setText, clearText] = useDraft(`note:${date}`)
   const box = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(box, text, setText)
 
@@ -461,7 +483,7 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
     if (!body) return
     const entry = newEntry(new Date(), body, { date })
     addEntry(entry)
-    setText('')
+    clearText()
     toast.show('Note saved', () => removeEntry(entry.id))
   }
 
@@ -481,7 +503,7 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
           placeholder="What happened, what you heard, what you want to remember."
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (isSaveKey(e)) {
               e.preventDefault()
               save()
             }
@@ -490,7 +512,7 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
         />
         <div className="foot">
           <DictationHint dictation={dictation}>
-            Enter saves. Shift and Enter for a new line. A #tag files it.
+            {['A #tag files it.', saveHint()].filter(Boolean).join(' ')}
           </DictationHint>
           <div className="row">
             <DictateButton dictation={dictation} />

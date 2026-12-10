@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatDay } from '../lib/date'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
 import { extremes } from '../lib/insights/trend'
+import { shares } from '../lib/percent'
 
 /** Measures a box so charts can be drawn at real pixels, not stretched. */
 export function useSize<T extends HTMLElement>() {
@@ -432,6 +433,8 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
   const [focus, setFocus] = useState<string | null>(null)
   const total = parts.reduce((s, p) => s + p.value, 0)
   const live = parts.filter((p) => p.value > 0)
+  // Shares that add up to 100, keyed by part.
+  const pc = new Map(parts.map((p, i) => [p.key, shares(parts.map((x) => x.value))[i] ?? 0]))
 
   if (!total) return <p className="empty">Nothing logged in this range.</p>
 
@@ -440,7 +443,7 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
       <div
         className="split"
         role="img"
-        aria-label={live.map((p) => `${p.name} ${format(p.value)}, ${Math.round((p.value / total) * 100)} per cent`).join('; ')}
+        aria-label={live.map((p) => `${p.name} ${format(p.value)}, ${pc.get(p.key)} per cent`).join('; ')}
       >
         {live.map((p) => {
           const share = p.value / total
@@ -450,7 +453,7 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
               type="button"
               className={`sg${focus && focus !== p.key ? ' dim' : ''}${focus === p.key ? ' on' : ''}`}
               style={{ width: `${share * 100}%`, background: p.colour }}
-              aria-label={`${p.name}: ${format(p.value)}, ${Math.round(share * 100)} per cent`}
+              aria-label={`${p.name}: ${format(p.value)}, ${pc.get(p.key)} per cent`}
               onPointerEnter={() => setFocus(p.key)}
               onPointerLeave={() => setFocus((f) => (f === p.key ? null : f))}
               onFocus={() => setFocus(p.key)}
@@ -468,7 +471,7 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
             onPointerEnter={() => setFocus(p.key)}
             onPointerLeave={() => setFocus((f) => (f === p.key ? null : f))}
           >
-            <b>{total ? Math.round((p.value / total) * 100) : 0}%</b>
+            <b>{pc.get(p.key) ?? 0}%</b>
             <span>
               <span className="dot" style={{ background: p.colour }} />
               {p.name}

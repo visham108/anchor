@@ -142,7 +142,7 @@ describe('barometer tiers', () => {
   it.each([
     [100, 'Extraordinary'], [99.9, 'Excellent'], [90, 'Excellent'],
     [89.9, 'Good Standing'], [70, 'Good Standing'], [69.9, 'Consistent'],
-    [50, 'Consistent'], [49.9, 'Needs Improvement'], [0, 'Needs Improvement'],
+    [50, 'Consistent'], [49.9, 'Rebuilding'], [0, 'Rebuilding'],
   ])('%s is %s', (score, want) => expect(barometerTier(score as number)).toBe(want))
   it('is null without a score', () => expect(barometerTier(null)).toBeNull())
 })

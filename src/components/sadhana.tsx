@@ -7,6 +7,7 @@ import {
 } from '../lib/sadhana/scoring'
 import { immersionBase, immersionPct, sadhanaMinutes, sadhanaShare, type ImmersionInputs } from '../lib/sadhana/immersion'
 import { Stepper } from './ui'
+import { plural } from '../lib/plural'
 
 const COMPONENT_LABELS: Record<ScoreComponent, string> = {
   wake: 'Wake-up',
@@ -97,7 +98,18 @@ function TimeDial({
   )
 }
 
-export function WakeAndBed({ day, onChange }: { day: Day; onChange: (change: (d: Day) => Day) => void }) {
+/**
+ * Waking and bedtime. The bedtime shown can belong to another date: before
+ * noon on today's page it is last night's, which is filed on the day that
+ * night ended, not on the morning after it.
+ */
+export function WakeAndBed({ day, onChange, bed }: {
+  day: Day
+  onChange: (change: (d: Day) => Day) => void
+  bed?: { label: string; day: Day; onChange: (change: (d: Day) => Day) => void }
+}) {
+  const bedDay = bed?.day ?? day
+  const bedChange = bed?.onChange ?? onChange
   return (
     <div className="dials">
       <TimeDial
@@ -110,11 +122,11 @@ export function WakeAndBed({ day, onChange }: { day: Day; onChange: (change: (d:
       />
       <TimeDial
         id="sleep"
-        label="In bed at"
+        label={bed?.label ?? 'In bed at'}
         icon="moon"
-        value={day.sleepAt}
-        score={scoreSleep(day.sleepAt)}
-        onChange={(v) => onChange((d) => ({ ...d, sleepAt: v }))}
+        value={bedDay.sleepAt}
+        score={scoreSleep(bedDay.sleepAt)}
+        onChange={(v) => bedChange((d) => ({ ...d, sleepAt: v }))}
       />
     </div>
   )
@@ -287,7 +299,7 @@ export function ScoreCard({ score }: { score: DayScore }) {
         ))}
       </div>
       {score.beyondRounds > 0 && (
-        <p className="gold">{score.beyondRounds} rounds beyond the minimum</p>
+        <p className="gold">{plural(score.beyondRounds, 'round')} beyond the minimum</p>
       )}
       {score.missing.length > 0 && (
         <p className="hint">Left out of the mean: {score.missing.map((k) => COMPONENT_LABELS[k]).join(', ')}</p>

@@ -3,6 +3,7 @@ import type { Activity, CategoryKey, Config, Day } from '../lib/types'
 import { CATEGORIES } from '../lib/types'
 import { hm } from '../lib/date'
 import { budget, extra, met, mins, target, toward } from '../lib/day'
+import { percent } from '../lib/percent'
 
 /**
  * The day as a mālā.
@@ -110,7 +111,7 @@ export function Mala({
   const beyond = extra(activities, day, config)
   const asked = live.reduce((n, t) => n + t.asked, 0)
   const metCount = live.reduce((n, t) => n + t.done, 0)
-  const pct = whole ? Math.round((done / whole) * 100) : 0
+  const pct = percent(done, whole)
   const complete = whole > 0 && done >= whole
 
   const runs: Run[] = useMemo(() => {

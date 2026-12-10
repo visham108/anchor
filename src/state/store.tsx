@@ -35,9 +35,29 @@ interface StoreValue {
   mergeIn: (days: Day[], notes: JournalEntry[]) => Promise<void>
   /** Reads the save line again, after something outside a write changed it. */
   refreshNote: () => void
+  /** Default boxes added to this record on opening it, by name; shown once. */
+  addedBoxes: string[]
 }
 
 const Ctx = createContext<StoreValue | null>(null)
+
+/**
+ * Adds, once, any default box a record made by an older Anchor has never
+ * been given — Project work, for records from before it existed. A default
+ * already offered and since removed is not brought back.
+ */
+function withNewDefaults(snap: Snapshot): { snap: Snapshot; added: string[] } {
+  const known = new Set(snap.config.knownBoxes ?? [])
+  const held = new Set(snap.activities.map((a) => a.id))
+  const missing = DEFAULT_ACTIVITIES.filter((d) => !held.has(d.id) && !known.has(d.id))
+  const allIds = DEFAULT_ACTIVITIES.map((d) => d.id)
+  const upToDate = allIds.every((id) => known.has(id))
+  if (!missing.length && upToDate) return { snap, added: [] }
+  let next = snap.activities.length ? Math.max(...snap.activities.map((a) => a.position)) : 0
+  const activities = [...snap.activities, ...missing.map((d) => ({ ...d, position: (next += 1) }))]
+  const config = { ...snap.config, knownBoxes: [...new Set([...known, ...allIds])] }
+  return { snap: { ...snap, activities, config }, added: missing.map((d) => d.name) }
+}
 
 export function useStore(): StoreValue {
   const s = useContext(Ctx)
@@ -58,6 +78,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   const [calendar, setCalendar] = useState<VaisnavaCalendar | null>(null)
   const [today, setToday] = useState(() => todayKey())
   const [saveNote, setSaveNote] = useState('Opening…')
+  const [addedBoxes, setAddedBoxes] = useState<string[]>([])
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   /** Read by setConfig, which must not write defaults over a record still loading. */
@@ -66,8 +87,13 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   useEffect(() => {
     let live = true
     be.load().then(
-      (snap) => {
+      (loadedSnap) => {
         if (!live) return
+        const { snap, added } = withNewDefaults(loadedSnap)
+        if (added.length || snap.config !== loadedSnap.config) {
+          void be.saveActivities(snap.activities).then(() => be.saveConfig(snap.config)).catch(() => undefined)
+          setAddedBoxes(added)
+        }
         setConfigState(snap.config)
         setActivitiesState(orderActivities(snap.activities))
         setDays(snap.days)
@@ -287,12 +313,12 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     () => ({
       ready, config, activities, days, journal, calendar, today, backend: be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote, addedBoxes,
     }),
     [
       ready, config, activities, days, journal, calendar, today, be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote, addedBoxes,
     ],
   )
 

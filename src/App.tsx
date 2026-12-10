@@ -8,6 +8,7 @@ import { Journal } from './pages/Journal'
 import { Insights } from './pages/Insights'
 import { SettingsPage } from './pages/Settings'
 import { useStore } from './state/store'
+import { useToast } from './state/toasts'
 import { reloadToNewBuild, watchForUpdates } from './lib/updates'
 
 /** The theme choice reaches the document, so `light-dark()` can resolve it. */
@@ -70,11 +71,24 @@ function MalaIcon() {
   )
 }
 
+/** Says once that a box was added to an older record, so it is not a surprise. */
+function NewBoxes() {
+  const { addedBoxes } = useStore()
+  const toast = useToast()
+  useEffect(() => {
+    if (!addedBoxes.length) return
+    const names = addedBoxes.join(', ')
+    toast.show(`New ${addedBoxes.length === 1 ? 'box' : 'boxes'} added: ${names}. Turn ${addedBoxes.length === 1 ? "it" : "them"} off in Settings if not needed.`)
+  }, [addedBoxes, toast])
+  return null
+}
+
 function Shell() {
   const { ready, saveNote } = useStore()
   return (
     <div className="app">
       <Theme />
+      <NewBoxes />
       <Palette />
       <NewBuild />
       <nav className="rail" aria-label="Anchor">

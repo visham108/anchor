@@ -10,6 +10,8 @@ import { DictateButton, DictationHint, useDictation } from '../components/Dictat
 import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
 import type { JournalEntry } from '../lib/types'
+import { plural } from '../lib/plural'
+import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
 const HEAT_WEEKS = 26
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -138,7 +140,7 @@ export function Journal() {
               </div>
               <div>
                 <dt>Most used tag</dt>
-                <dd>{allTags[0] ? `#${allTags[0].tag}` : '—'}{allTags[0] && <small>{allTags[0].count} notes</small>}</dd>
+                <dd>{allTags[0] ? `#${allTags[0].tag}` : '—'}{allTags[0] && <small>{plural(allTags[0].count, 'note')}</small>}</dd>
               </div>
             </dl>
           </section>
@@ -308,12 +310,13 @@ export function Journal() {
 /** One entry, opened for rewriting. Saving keeps the time it was written. */
 function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => void }) {
   const { updateEntry } = useStore()
-  const [draft, setDraft] = useState(entry.body)
+  const [draft, setDraft, clearDraft] = useDraft(`edit:${entry.id}`, entry.body)
   const box = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(box, draft, setDraft)
 
   function commit() {
     const body = dictation.finish().trim()
+    clearDraft()
     onDone()
     if (!body || body === entry.body) return
     updateEntry(entry.id, (old) => ({
@@ -326,6 +329,7 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
 
   function discard() {
     dictation.cancel()
+    clearDraft()
     onDone()
   }
 
@@ -339,11 +343,14 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
         onChange={(ev) => setDraft(ev.target.value)}
         onKeyDown={(ev) => {
           if (ev.key === 'Escape') discard()
-          if (ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey)) commit()
+          if (isSaveKey(ev)) {
+            ev.preventDefault()
+            commit()
+          }
         }}
       />
       <div className="foot">
-        <DictationHint dictation={dictation}>Esc discards, ⌘⏎ saves</DictationHint>
+        <DictationHint dictation={dictation}>{['Esc discards.', saveHint()].filter(Boolean).join(' ')}</DictationHint>
         <div className="row">
           <DictateButton dictation={dictation} />
           <button type="button" className="ghost" onClick={discard}>Cancel</button>
@@ -356,7 +363,7 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
 
 function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
   const { addEntry } = useStore()
-  const [text, setText] = useState('')
+  const [text, setText, clearText] = useDraft('new')
   const box = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(box, text, setText)
   const tags = extractTags(text)
@@ -366,7 +373,7 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
     if (!body) return
     const entry = newEntry(new Date(), body, { date: todayKey() })
     addEntry(entry)
-    setText('')
+    clearText()
     onSaved(entry)
     box.current?.focus()
   }
@@ -381,7 +388,7 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+          if (isSaveKey(e)) {
             e.preventDefault()
             save()
           }
@@ -390,7 +397,7 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
       />
       <div className="foot">
         <DictationHint dictation={dictation}>
-          {tags.length > 0 ? `Filing under ${tags.map((t) => `#${t}`).join(', ')}` : 'A #tag files it. ⌘⏎ saves.'}
+          {tags.length > 0 ? `Filing under ${tags.map((t) => `#${t}`).join(', ')}` : ['A #tag files it.', saveHint()].filter(Boolean).join(' ')}
         </DictationHint>
         <div className="row">
           <DictateButton dictation={dictation} />

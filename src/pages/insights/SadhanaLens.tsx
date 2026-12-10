@@ -4,7 +4,7 @@ import { Columns, DataTable, Figure, TimeLine } from '../../components/charts'
 import { Donut, Gauge, NightBars, Radar, StackedColumns, Tiles, type Night, type Slice } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, fromMinutes, hm, WEEKDAY_NAMES } from '../../lib/date'
-import { isTracked, mins } from '../../lib/day'
+import { isTracked, minutesReader } from '../../lib/day'
 import { evaluateBadges, type BadgeDay } from '../../lib/sadhana/badges'
 import { PROGRAM_SECTIONS, barometerTier, scoreDay, type ScoreComponent } from '../../lib/sadhana/scoring'
 import {
@@ -14,6 +14,8 @@ import {
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Grain } from '../../lib/insights/trend'
 import type { Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
+import { plural } from '../../lib/plural'
+import { shares } from '../../lib/percent'
 
 const LABELS: Record<ScoreComponent, string> = {
   wake: 'Wake-up',
@@ -78,10 +80,7 @@ export function SadhanaLens({ range }: { range: Range }) {
   // Badges read the whole history, not the range — a lifetime is a lifetime.
   const badges = useMemo(() => {
     const live = activities.filter((a) => a.enabled)
-    const minutesOf = (day: typeof stored[string]) => (id: string) => {
-      const a = live.find((x) => x.id === id)
-      return a ? mins(a, day) : 0
-    }
+    const minutesOf = (day: typeof stored[string]) => minutesReader(live, day)
     const history: BadgeDay[] = Object.values(stored)
       .filter((d) => isTracked(d))
       .sort((a, b) => a.date.localeCompare(b.date))
@@ -300,7 +299,7 @@ export function SadhanaLens({ range }: { range: Range }) {
         table={
           <DataTable
             columns={[{ key: 'c', label: 'Part', lead: true }, { key: 'v', label: 'Average score' }, { key: 's', label: 'Share' }]}
-            rows={BHAKTI.map((k) => ({ c: LABELS[k], v: summary.component[k].toFixed(1), s: bhaktiTotal ? `${Math.round((summary.component[k] / bhaktiTotal) * 100)}%` : '—' }))}
+            rows={BHAKTI.map((k, i) => ({ c: LABELS[k], v: summary.component[k].toFixed(1), s: bhaktiTotal ? `${shares(BHAKTI.map((x) => summary.component[x]))[i]}%` : '—' }))}
           />
         }
       >
@@ -597,7 +596,7 @@ function roundsTitle(logged: Array<{ rounds: number | null; roundTarget: number 
   if (!withRounds.length) return 'Japa rounds'
   const hit = withRounds.filter((r) => (r.rounds ?? 0) >= r.roundTarget).length
   const beyond = withRounds.reduce((s, r) => s + Math.max(0, (r.rounds ?? 0) - r.roundTarget), 0)
-  return `The round target was reached on ${hit} of ${withRounds.length} days${beyond ? `, with ${beyond} rounds beyond it` : ''}`
+  return `The round target was reached on ${hit} of ${plural(withRounds.length, 'day')}${beyond ? `, with ${plural(beyond, 'round')} beyond it` : ''}`
 }
 
 function bhaktiTitle(component: Record<ScoreComponent, number>, total: number): string {

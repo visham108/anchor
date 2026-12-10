@@ -147,6 +147,12 @@ export interface Config {
   quietTo: string
   theme: ThemeChoice
   timezone: string
+  /**
+   * The default boxes this record has already been given, by id. A default
+   * added in a later version is added to a record once, and never again if
+   * it is then taken away. Absent on records older than the field.
+   */
+  knownBoxes?: string[]
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -186,7 +192,7 @@ export const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'study', name: 'Professional study', description: 'Deep study, phone away', category: 'm', minWork: 120, minOff: 120, position: 5, enabled: true },
   { id: 'pod', name: 'Podcasts and webinars', description: 'Professional podcasts, webinars, video lessons, articles', category: 'm', minWork: 30, minOff: 30, position: 6, enabled: true },
   { id: 'work', name: 'Professional work', description: 'Focused work', category: 'm', minWork: 120, minOff: 30, position: 7, enabled: true },
-  { id: 'seva', name: 'Seva', description: 'Serving Guru Mahārāja, Śrīla Prabhupāda and the mission', category: 's', minWork: 30, minOff: 60, position: 8, enabled: true },
+  { id: 'seva', name: 'Sevā', description: 'Serving Guru Mahārāja, Śrīla Prabhupāda and the mission', category: 's', minWork: 30, minOff: 60, position: 8, enabled: true },
   { id: 'idea', name: 'Ideation', description: 'Thought leadership: ideas for the movement, ventures and business', category: 'm', minWork: 30, minOff: 30, position: 9, enabled: true },
   { id: 'teach', name: 'Teaching children', description: 'Lessons, stories, one-to-one time', category: 'f', minWork: 30, minOff: 30, position: 10, enabled: true },
   { id: 'arati', name: 'Ārati and kīrtana', description: 'Preferably with the children', category: 's', minWork: 15, minOff: 15, position: 11, enabled: true },

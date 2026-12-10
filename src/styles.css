@@ -1124,6 +1124,7 @@ button.jbody.asText:active:not([disabled]) { transform: none }
 .boxes .ds { font-size: 13px; color: var(--mute) }
 .boxes .mins { display: flex; gap: 6px }
 .boxes .mins input { width: 4.6em; text-align: right }
+.boxes .mins.fromRounds { width: calc(9.2em + 6px); justify-content: flex-end; align-items: center; margin: 0 }
 .boxes .ord { display: flex; gap: 4px }
 .boxes .ord button { width: 34px; min-height: 34px; padding: 0 }
 label.on { display: inline-flex; align-items: center; gap: 8px; font-size: 14px }
@@ -1333,4 +1334,11 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     animation-duration: .01ms !important; animation-iteration-count: 1 !important;
     transition-duration: .01ms !important; scroll-behavior: auto !important;
   }
+}
+
+/* "Back to today" gives way to the date at the narrowest widths. */
+.daynav .quiet .short { display: none }
+@media (max-width: 400px) {
+  .daynav .quiet .full { display: none }
+  .daynav .quiet .short { display: inline }
 }

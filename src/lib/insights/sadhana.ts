@@ -1,6 +1,6 @@
 import type { Activity, Config, Day } from '../types'
 import { toMinutes, fromMinutes } from '../date'
-import { isTracked, japaRoundTarget, mins } from '../day'
+import { isTracked, japaRoundTarget, minutesReader } from '../day'
 import { immersionBase, immersionInputs, immersionPct, routineMinutes, sadhanaMinutes } from '../sadhana/immersion'
 import { scoreDay, type DayScore, type ScoreComponent } from '../sadhana/scoring'
 import type { Range } from './range'
@@ -55,10 +55,7 @@ export function sadhanaSeries(
   today: string,
 ): SadhanaRow[] {
   const live = activities.filter((a) => a.enabled)
-  const minutesOf = (day: Day) => (id: string) => {
-    const a = live.find((x) => x.id === id)
-    return a ? mins(a, day) : 0
-  }
+  const minutesOf = (day: Day) => minutesReader(live, day)
 
   return rangeDays(range).map((date) => {
     const day = dayFor(date)

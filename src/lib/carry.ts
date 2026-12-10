@@ -32,7 +32,7 @@ export interface CarryPlan {
 export function planCarry(account: Snapshot, device: Snapshot): CarryPlan {
   // A day opened on the device and left blank is not a record of anything.
   const incoming = Object.values(device.days).filter((d) => isTracked(d) || Object.values(d.log).some((s) => s > 0))
-  const plan = planMerge(account.days, incoming)
+  const plan = planMerge(account.days, incoming, { dayType: 'keep-mine' })
   const held = new Set(account.journal.map((e) => e.id))
   const notes = device.journal.filter((e) => !held.has(e.id))
   return {
