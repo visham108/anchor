@@ -213,3 +213,25 @@ describe('bloop runs', () => {
     expect(runs.afterClear).toBeCloseTo((1 / 3) * 100, 6)
   })
 })
+
+describe('each practice', () => {
+  it('keeps every spiritual box’s minutes, Ārati and Śloka among them, japa from its rounds', () => {
+    const entries: Record<string, Partial<Day>> = {
+      '2026-12-08': { japaRounds: 16, log: { arati: 20 * 60, shloka: 10 * 60, hear: 30 * 60, work: 3600 } },
+      '2026-12-09': { japaRounds: 8, log: { arati: 40 * 60 } },
+    }
+    const rows = sadhanaSeries(live, lookup(entries), DEFAULT_CONFIG, resolveRange('7', TODAY), TODAY)
+    const day = rows.find((r) => r.date === '2026-12-08')!
+    expect(day.practice).toMatchObject({ japa: 120, arati: 20, shloka: 10, hear: 30 })
+    // Work is not a practice.
+    expect(day.practice.work).toBeUndefined()
+
+    // Ārati is in the period's figures though the score leaves it out.
+    const med = periodFigures(rows, 'median')
+    expect(med.practice.arati).toBe(30)
+    expect(day.score.components).not.toHaveProperty('arati')
+
+    const [week] = sadhanaBuckets(rows, 'week').filter((b) => b.loggedDays > 0)
+    expect(week!.practice.arati).toBeGreaterThan(0)
+  })
+})

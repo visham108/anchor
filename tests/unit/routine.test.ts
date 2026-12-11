@@ -3,7 +3,7 @@ import { blankDay } from '../../src/lib/day'
 import { keysBetween } from '../../src/lib/date'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
 import {
-  bestDays, dayRows, habits, typicalDay, whatChanged, whatMovesADay, windowBefore,
+  bestDays, dayRows, habits, LOAD_MIN, routineLoad, typicalDay, whatChanged, whatMovesADay, windowBefore,
 } from '../../src/lib/insights/routine'
 
 const TODAY = '2026-12-10'
@@ -146,5 +146,41 @@ describe('habits', () => {
   it('has nothing to say of a box never used in range', () => {
     const h = habits(live, dayRows(live, lookup({}), DEFAULT_CONFIG, dates, TODAY), TODAY).find((x) => x.activity.id === 'teach')!
     expect(h).toMatchObject({ since: null, doneDays: 0, perWeek: null, lastDone: null, daysSince: null })
+  })
+})
+
+describe('sādhana and the rest', () => {
+  it('splits each day by category, japa read from its rounds', () => {
+    const entries: Record<string, Partial<Day>> = {
+      '2026-12-09': { japaRounds: 16, log: log({ japa: 30, read: 20, arati: 15, work: 90 }) },
+    }
+    const [row] = dayRows(live, lookup(entries), DEFAULT_CONFIG, ['2026-12-09'], TODAY)
+    // 16 rounds at 7.5 minutes, not the 30 minutes in the box.
+    expect(row!.spiritual).toBe(120 + 20 + 15)
+    expect(row!.rest).toBe(90)
+    expect(row!.minutes).toBe(row!.spiritual + row!.rest)
+  })
+
+  it('cuts the days since the rest began into thirds by routine, with the sādhana each kept', () => {
+    const entries: Record<string, Partial<Day>> = {
+      // Before any routine was recorded: left out, not read as a light day.
+      '2026-11-28': { log: log({ read: 300 }) },
+      '2026-11-29': { log: log({ read: 300 }) },
+    }
+    const work = [30, 60, 90, 200, 240, 280, 400, 450, 500]
+    const read = [180, 170, 160, 120, 110, 100, 60, 50, 40]
+    work.forEach((w, i) => { entries[`2026-12-0${i + 1}`] = { log: log({ work: w, read: read[i]! }) } })
+    const rows = dayRows(live, lookup(entries), DEFAULT_CONFIG, keysBetween('2026-11-28', TODAY), TODAY)
+    const load = routineLoad(rows)!
+    expect(load.map((g) => g.days)).toEqual([3, 3, 3])
+    expect(load[0]).toMatchObject({ from: 30, to: 90, rest: 60, spiritual: 170 })
+    expect(load[2]).toMatchObject({ from: 400, to: 500, rest: 450, spiritual: 50 })
+  })
+
+  it('says nothing about thirds below LOAD_MIN days', () => {
+    const entries: Record<string, Partial<Day>> = { '2026-12-09': { log: log({ work: 60 }) } }
+    const rows = dayRows(live, lookup(entries), DEFAULT_CONFIG, keysBetween('2026-12-01', TODAY), TODAY)
+    expect(LOAD_MIN).toBeGreaterThan(1)
+    expect(routineLoad(rows)).toBeNull()
   })
 })

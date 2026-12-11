@@ -145,14 +145,14 @@ export function buildFindings({ sadhana, totals, wroteOn, earlyWake = 5 * 60 + 1
   const comparisons: Comparison[] = [
     {
       id: 'early-japa',
-      name: 'Waking early, and the round target',
+      name: 'Waking early, and the japa target',
       when: `up by ${early}`,
       otherwise: 'up later',
       lacking: [`was up by ${early}`, 'was up later'],
       unit: 'percent',
       condition: (r) => (r.wakeMinutes == null ? null : r.wakeMinutes <= earlyWake),
       metric: (r) => (r.rounds == null ? null : r.rounds >= r.roundTarget ? 1 : 0),
-      phrase: (a, b) => `Japa reached its round target on ${a} of the days you were up by ${early}, and ${b} of the days you were not.`,
+      phrase: (a, b) => `The japa target was reached on ${a} of the days you were up by ${early}, and ${b} of the days you were not.`,
     },
     {
       id: 'bed-wake',

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Columns, DataTable, Figure, TimeLine } from '../../components/charts'
-import { Donut, Gauge, NightBars, Radar, StackedColumns, Tiles, type Night, type Slice } from '../../components/figures'
+import { Donut, Gauge, NightBars, Radar, Tiles, type Night, type Slice } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, fromMinutes, hm, WEEKDAY_NAMES } from '../../lib/date'
 import { isTracked, minutesReader } from '../../lib/day'
 import { evaluateBadges, type BadgeDay } from '../../lib/sadhana/badges'
-import { PROGRAM_SECTIONS, barometerTier, scoreDay, type ScoreComponent } from '../../lib/sadhana/scoring'
+import { barometerTier, scoreDay, type ScoreComponent } from '../../lib/sadhana/scoring'
+import { spiritualBoxes } from '../../lib/sadhana/immersion'
+import type { Activity } from '../../lib/types'
 import {
   bloopRuns, COMPONENTS, counted, periodFigures, sadhanaBuckets, sadhanaSeries, sadhanaSummary, scoreByWeekday,
   type Measure, type SadhanaRow,
@@ -15,7 +17,7 @@ import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Gr
 import type { Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
 import { plural } from '../../lib/plural'
-import { percent, shares } from '../../lib/percent'
+import { shares } from '../../lib/percent'
 
 const LABELS: Record<ScoreComponent, string> = {
   wake: 'Wake-up',
@@ -41,9 +43,23 @@ const COLOUR: Record<ScoreComponent, string> = {
   wake: 'var(--k-wake)',
   sleep: 'var(--k-sleep)',
 }
-const STACK_ORDER: ScoreComponent[] = ['japa', 'hearing', 'morningProgram', 'reading', 'seva', 'wake', 'sleep']
 const BHAKTI: ScoreComponent[] = ['japa', 'hearing', 'morningProgram', 'reading', 'seva']
 
+/**
+ * Each practice's colour, by box id. A practice is always drawn in a panel
+ * that carries its name, so the colour only echoes it; a spiritual box added
+ * later takes the ink.
+ */
+const PRACTICE_COLOUR: Record<string, string> = {
+  japa: 'var(--k-japa)',
+  hear: 'var(--k-hear)',
+  read: 'var(--k-read)',
+  seva: 'var(--k-seva)',
+  shloka: 'var(--b)',
+  arati: 'var(--k-prog)',
+}
+/** The practices the score reads; every other spiritual box is immersion only. */
+const SCORED = new Set(['japa', 'hear', 'read', 'seva'])
 type Unit = 'hours' | 'days' | 'weeks' | 'years'
 const UNITS: Array<{ value: Unit; label: string }> = [
   { value: 'hours', label: 'Hours' },
@@ -69,6 +85,12 @@ export function SadhanaLens({ range }: { range: Range }) {
   const span = useMemo(() => sadhanaSeries(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
   const [grainChoice, setGrain] = useState<Grain | null>(null)
   const grain = grainChoice ?? defaultGrain(span.length)
+  // Japa first, then the other spiritual boxes in their Today order.
+  const practices = useMemo<Array<Pick<Activity, 'id' | 'name'>>>(() => {
+    const japa = activities.find((a) => a.id === 'japa')
+    return [{ id: 'japa', name: japa?.name ?? 'Japa' }, ...spiritualBoxes(activities).slice().sort((a, b) => a.position - b.position)]
+  }, [activities])
+  const unscored = practices.filter((p) => !SCORED.has(p.id))
 
   const rows = span
   const nights = useMemo(() => nightsBy(rows, grain), [rows, grain])
@@ -121,11 +143,6 @@ export function SadhanaLens({ range }: { range: Range }) {
   const sadhanaImm = baseMinutes ? (sadhanaMins / baseMinutes) * 100 : 0
   const share = givenMinutes ? (sadhanaMins / givenMinutes) * 100 : null
 
-  const programRows = PROGRAM_SECTIONS.map((spec) => {
-    const attended = logged.filter((r) => Boolean(dayFor(r.date).morningProgram[spec.key])).length
-    return { spec, attended, share: attended / logged.length }
-  })
-
   const bhaktiTotal = BHAKTI.reduce((s, k) => s + summary.component[k], 0)
   const bloopFree = figures.bloopFree
   const grainWord = GRAINS.find((g) => g.value === grain)?.label.toLowerCase() ?? 'daily'
@@ -138,6 +155,10 @@ export function SadhanaLens({ range }: { range: Range }) {
   const gaps = new Set(buckets.filter((b) => b.loggedDays === 0).map((b) => b.key))
   const pending = buckets.find((b) => b.hasToday)?.key
   const line = { gaps, pending }
+  // One top for every practice's panel, on whole half-hours, so a tall line
+  // means more time wherever it is drawn.
+  const practiceMax = Math.max(0, ...buckets.flatMap((b) => practices.map((p) => b.practice[p.id] ?? 0)))
+  const practiceTop = Math.max(30, Math.ceil(practiceMax / 30) * 30)
 
   return (
     <>
@@ -212,19 +233,23 @@ export function SadhanaLens({ range }: { range: Range }) {
         wide
         title={`The period at a glance, as ${measure === 'average' ? 'an average' : 'a median'}`}
         note={measure === 'average'
-          ? 'Minutes and the morning program are averaged over every past day, an unlogged one as zero; clock times and rounds over the days that hold them.'
+          ? 'Minutes and the morning program are averaged over every past day, an unlogged one as zero; clock times and rounds over the days that hold them. A bedtime after midnight is the night of the day before.'
           : 'The middle value of the logged days, which a few missing or unusual days do not move.'}
         aside={<Seg label="Measure" value={measure} options={[{ value: 'average', label: 'Average' }, { value: 'median', label: 'Median' }]} onChange={setMeasure} />}
       >
         <Tiles
           items={[
             { key: 'wake', value: figures.wake == null ? '—' : fromMinutes(Math.round(figures.wake)), label: 'Wake-up' },
-            { key: 'sleep', value: figures.sleep == null ? '—' : nightClock(Math.round(figures.sleep)), label: 'In bed' },
+            { key: 'sleep', value: figures.sleep == null ? '—' : clockOf(figures.sleep), label: 'In bed', note: figures.sleep != null && Math.round(figures.sleep) >= 1440 ? 'after midnight' : undefined },
             { key: 'rounds', value: figures.rounds == null ? '—' : figures.rounds.toFixed(1).replace(/\.0$/, ''), label: 'Japa rounds' },
             { key: 'program', value: pct(figures.program, 0), label: 'Morning program' },
             { key: 'hear', value: figures.hearing == null ? '—' : hm(figures.hearing), label: 'Hearing' },
             { key: 'read', value: figures.reading == null ? '—' : hm(figures.reading), label: 'Reading' },
             { key: 'seva', value: figures.seva == null ? '—' : hm(figures.seva), label: 'Sevā' },
+            ...unscored.map((p) => {
+              const v = figures.practice[p.id]
+              return { key: p.id, value: v == null ? '—' : hm(v), label: p.name, note: 'in immersion, not the score' }
+            }),
             { key: 'bloops', value: String(figures.bloops), label: 'Bloops', note: `in ${summary.loggedDays} logged days` },
             { key: 'free', value: String(bloopFree), label: 'Bloop-free days', note: `${summary.bloopFreeRun} in a row now`, lit: figures.bloops === 0 },
             { key: 'rate', value: pct(figures.bloopRate), label: 'Bloop rate' },
@@ -346,51 +371,40 @@ export function SadhanaLens({ range }: { range: Range }) {
       </Figure>
 
       <Figure
-        title="How often each part of the morning program was kept"
-        note={`Over the ${logged.length} logged days in range.`}
-        table={
-          <DataTable
-            columns={[{ key: 'p', label: 'Part', lead: true }, { key: 'n', label: 'Days' }, { key: 's', label: 'Share' }]}
-            rows={programRows.map((p) => ({ p: p.spec.label, n: p.attended, s: `${percent(p.attended, logged.length)}%` }))}
-          />
-        }
-      >
-        <Columns
-          format={(v) => `${Math.round(v)}%`}
-          colour="var(--k-prog)"
-          max={100}
-          empty="No part of the morning program was recorded as attended in this range."
-          bars={programRows.map((p) => ({
-            key: p.spec.key,
-            label: SHORT[p.spec.key],
-            value: p.share * 100,
-            title: `${p.spec.label}: ${p.attended} of ${logged.length} days`,
-          }))}
-        />
-      </Figure>
-
-      <Figure
         wide
-        title="What the score was made of"
-        note={`Each component's part of the score, ${grainWord}. The score is the mean of its components, so the parts stack to the score itself.`}
+        title={practiceTitle(practices, figures.practice)}
+        note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}, all on one scale so the lines can be set against each other. A day with nothing recorded counts as zero and is a gap in the line. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
         table={
           <DataTable
-            columns={[{ key: 'd', label: 'Period', lead: true }, ...STACK_ORDER.map((k) => ({ key: k, label: LABELS[k] })), { key: 't', label: 'Score' }]}
-            rows={buckets.map((b) => ({
-              d: tip(b.key),
-              ...Object.fromEntries(STACK_ORDER.map((k) => [k, b.contribution[k].toFixed(1)])),
-              t: b.score.toFixed(1),
-            }))}
+            columns={[{ key: 'd', label: 'Period', lead: true }, ...practices.map((p) => ({ key: p.id, label: p.name }))]}
+            rows={buckets.map((b) => ({ d: tip(b.key), ...Object.fromEntries(practices.map((p) => [p.id, hm(b.practice[p.id] ?? 0)])) }))}
           />
         }
       >
-        <StackedColumns
-          format={(v) => v.toFixed(0)}
-          max={100}
-          tipTitle={tip}
-          stacks={STACK_ORDER.map((k) => ({ key: k, name: LABELS[k], colour: COLOUR[k] }))}
-          columns={buckets.map((b) => ({ key: b.key, label: axis(b.key), parts: b.contribution }))}
-        />
+        <div className="practices">
+          {practices.map((p) => {
+            const avg = figures.practice[p.id]
+            return (
+              <div className="pr" key={p.id}>
+                <h4>
+                  <span className="dot" style={{ background: PRACTICE_COLOUR[p.id] ?? 'var(--ink)' }} />
+                  {p.name}
+                  <b>{avg == null ? '—' : hm(avg)}</b>
+                  <small>{measure === 'average' ? 'a day' : 'a day, median'}</small>
+                </h4>
+                <TimeLine
+                  height={150}
+                  format={hm}
+                  axis={[0, practiceTop / 2, practiceTop]}
+                  max={practiceTop}
+                  xLabel={axis}
+                  tipLabel={tip}
+                  series={[{ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.practice[p.id] ?? 0 })) }]}
+                />
+              </div>
+            )
+          })}
+        </div>
       </Figure>
 
       <Figure
@@ -458,7 +472,7 @@ export function SadhanaLens({ range }: { range: Range }) {
         title="Daily entries"
         note="Newest first. A date opens that day."
       >
-        <EntriesTable rows={newestFirst} />
+        <EntriesTable rows={newestFirst} extra={unscored} />
       </Figure>
 
       <Figure
@@ -507,15 +521,8 @@ export function SadhanaLens({ range }: { range: Range }) {
   )
 }
 
-const SHORT: Record<string, string> = {
-  mangala: 'Maṅgala',
-  japaSession: 'Japa',
-  guruPuja: 'Guru Pūjā',
-  bhagavatam: 'Bhāgavatam',
-}
-
 /** The old app's entries table: one row a day, every figure that went into the score. */
-function EntriesTable({ rows }: { rows: SadhanaRow[] }) {
+function EntriesTable({ rows, extra }: { rows: SadhanaRow[]; extra: Array<Pick<Activity, 'id' | 'name'>> }) {
   return (
     <div className="tableWrap entries">
       <table className="table">
@@ -531,6 +538,7 @@ function EntriesTable({ rows }: { rows: SadhanaRow[] }) {
             <th scope="col">Hearing</th>
             <th scope="col">Reading</th>
             <th scope="col">Sevā</th>
+            {extra.map((p) => <th scope="col" key={p.id}>{p.name}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -542,12 +550,16 @@ function EntriesTable({ rows }: { rows: SadhanaRow[] }) {
               <td>{!r.logged ? '—' : r.blooped ? <span className="bl">Yes</span> : 'No'}</td>
               <td><b>{r.logged ? (r.score.overall?.toFixed(1) ?? '—') : '0.0'}</b></td>
               <td>{r.wakeMinutes == null ? '—' : fromMinutes(r.wakeMinutes)}</td>
-              <td>{r.sleepMinutes == null ? '—' : nightClock(r.sleepMinutes)}</td>
+              <td>
+                {r.sleepMinutes == null ? '—' : clockOf(r.sleepMinutes)}
+                {r.sleepMinutes != null && r.sleepMinutes >= 1440 && <small className="nx">after midnight</small>}
+              </td>
               <td>{r.rounds == null ? '—' : `${r.rounds}/${r.roundTarget}`}</td>
               <td>{!r.logged || r.score.components.morningProgram == null ? '—' : r.score.components.morningProgram}</td>
               <td>{r.logged ? hm(r.hearing) : '—'}</td>
               <td>{r.logged ? hm(r.reading) : '—'}</td>
               <td>{r.logged ? hm(r.seva) : '—'}</td>
+              {extra.map((p) => <td key={p.id}>{r.logged ? hm(r.practice[p.id] ?? 0) : '—'}</td>)}
             </tr>
           ))}
         </tbody>
@@ -598,9 +610,12 @@ function nightTitle(nights: Night[]): string {
   return `Nights averaged ${hm(wake - bed)}, from ${clockOf(bed)} to ${clockOf(wake)}`
 }
 
-/** A clock that keeps going past midnight, so a 02:15 bedtime reads as late. */
-function nightClock(minutes: number): string {
-  return minutes >= 24 * 60 ? `${fromMinutes(minutes)} +1` : fromMinutes(minutes)
+/** "Japa took the most time, 2h 01m a day". */
+function practiceTitle(practices: Array<Pick<Activity, 'id' | 'name'>>, figures: Record<string, number | null>): string {
+  const live = practices.filter((p) => (figures[p.id] ?? 0) > 0)
+  if (!live.length) return 'Each practice, over time'
+  const top = live.reduce((a, b) => ((figures[b.id] ?? 0) > (figures[a.id] ?? 0) ? b : a))
+  return `${top.name} took the most time, ${hm(figures[top.id] ?? 0)} a day`
 }
 
 function roundsTitle(logged: Array<{ rounds: number | null; roundTarget: number }>): string {
@@ -608,7 +623,7 @@ function roundsTitle(logged: Array<{ rounds: number | null; roundTarget: number 
   if (!withRounds.length) return 'Japa rounds'
   const hit = withRounds.filter((r) => (r.rounds ?? 0) >= r.roundTarget).length
   const beyond = withRounds.reduce((s, r) => s + Math.max(0, (r.rounds ?? 0) - r.roundTarget), 0)
-  return `The round target was reached on ${hit} of ${plural(withRounds.length, 'day')}${beyond ? `, with ${plural(beyond, 'round')} beyond it` : ''}`
+  return `The japa target was reached on ${hit} of ${plural(withRounds.length, 'day')}${beyond ? `, with ${plural(beyond, 'round')} beyond it` : ''}`
 }
 
 function bhaktiTitle(component: Record<ScoreComponent, number>, total: number): string {

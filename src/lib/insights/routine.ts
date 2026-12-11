@@ -21,6 +21,10 @@ export interface DayRow {
   tracked: boolean
   /** Every box's minutes. */
   minutes: number
+  /** The spiritual boxes' minutes, japa among them: the day's sādhana. */
+  spiritual: number
+  /** Everything else: work, family, body, projects. */
+  rest: number
   byBox: Record<string, number>
   /** Boxes asked for that day: a minimum above zero. */
   asked: Record<string, boolean>
@@ -46,17 +50,23 @@ export function dayRows(
     const byBox: Record<string, number> = {}
     const asked: Record<string, boolean> = {}
     let minutes = 0
+    let spiritual = 0
     for (const a of live) {
-      const m = mins(a, day)
+      // Japa is read from its rounds when they are known, as immersion reads
+      // it, so the two lenses never disagree about a day's japa.
+      const m = a.id === 'japa' && day.japaRounds != null ? day.japaRounds * config.minutesPerRound : mins(a, day)
       byBox[a.id] = m
       asked[a.id] = target(a, day, config) > 0
       minutes += m
+      if (a.category === 's') spiritual += m
     }
     return {
       date,
       isToday: date === today,
       tracked: isTracked(day),
       minutes,
+      spiritual,
+      rest: minutes - spiritual,
       byBox,
       asked,
       wake: toMinutes(day.wakeAt),
@@ -169,6 +179,8 @@ export function whatChanged(activities: Activity[], now: DayRow[], before: DayRo
 export interface Group {
   days: number
   minutes: number
+  spiritual: number
+  rest: number
   wake: number | null
   bedBefore: number | null
   bloops: number
@@ -191,6 +203,8 @@ function group(rows: DayRow[], ids: string[]): Group {
   return {
     days: rows.length,
     minutes: mean(rows.map((r) => r.minutes)) ?? 0,
+    spiritual: mean(rows.map((r) => r.spiritual)) ?? 0,
+    rest: mean(rows.map((r) => r.rest)) ?? 0,
     wake: median(rows.map((r) => r.wake).filter((v): v is number => v != null)),
     bedBefore: median(rows.map((r) => r.bedBefore).filter((v): v is number => v != null)),
     bloops: rows.filter((r) => r.blooped).length,
@@ -226,6 +240,8 @@ export interface Side {
   label: string
   days: number
   minutes: number | null
+  spiritual: number | null
+  rest: number | null
 }
 
 export interface Influence {
@@ -242,7 +258,13 @@ export interface Influence {
 export const SIDE_MIN = 5
 
 function side(label: string, rows: DayRow[]): Side {
-  return { label, days: rows.length, minutes: mean(rows.map((r) => r.minutes)) }
+  return {
+    label,
+    days: rows.length,
+    minutes: mean(rows.map((r) => r.minutes)),
+    spiritual: mean(rows.map((r) => r.spiritual)),
+    rest: mean(rows.map((r) => r.rest)),
+  }
 }
 
 /** Clock time for minutes that may run past midnight. */
@@ -363,4 +385,46 @@ export function habits(activities: Activity[], rows: DayRow[], today: string): H
         daysSince: lastDone ? daysBetween(lastDone, today) : null,
       }
     })
+}
+
+/* ──────────────────── does the routine squeeze sādhana ──────────────────── */
+
+export interface Load {
+  label: string
+  days: number
+  /** The lightest and heaviest routine in the group. */
+  from: number
+  to: number
+  rest: number
+  spiritual: number
+}
+
+/** Fewer recorded days than this, and the thirds are too thin to read. */
+export const LOAD_MIN = 9
+
+/**
+ * The recorded days from the first one with any routine time, cut into
+ * thirds by how much routine they held, with the sādhana each third kept.
+ * Days before any routine box was used are left out: they say nothing about
+ * how a routine presses on sādhana, only that none was being recorded.
+ */
+export function routineLoad(rows: DayRow[]): Load[] | null {
+  const first = rows.find((r) => r.rest > 0 && !r.isToday)?.date
+  if (!first) return null
+  const set = settledRows(rows).filter((r) => r.date >= first)
+  if (set.length < LOAD_MIN) return null
+  const sorted = set.slice().sort((a, b) => a.rest - b.rest)
+  const cut = [0, Math.round(sorted.length / 3), Math.round((2 * sorted.length) / 3), sorted.length]
+  const names = ['The lightest third', 'The middle third', 'The heaviest third']
+  return names.map((label, i) => {
+    const g = sorted.slice(cut[i], cut[i + 1])
+    return {
+      label,
+      days: g.length,
+      from: g[0]!.rest,
+      to: g[g.length - 1]!.rest,
+      rest: mean(g.map((r) => r.rest)) ?? 0,
+      spiritual: mean(g.map((r) => r.spiritual)) ?? 0,
+    }
+  })
 }

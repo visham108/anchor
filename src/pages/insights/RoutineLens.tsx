@@ -1,16 +1,13 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { BarRows, Calendar, DataTable, Figure, TimeLine, type CalDay } from '../../components/charts'
-import { Donut, StackedColumns, Tiles } from '../../components/figures'
+import { BarRows, DataTable, Figure, SplitBar, TimeLine } from '../../components/charts'
+import { StackedColumns, Tiles } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, hm, weekday, WEEKDAY_NAMES } from '../../lib/date'
-import { CATEGORIES, type CategoryKey } from '../../lib/types'
+import { CATEGORIES, type Activity, type CategoryKey } from '../../lib/types'
+import { boxStats, engagedPerDay, trackedCount } from '../../lib/insights/boxes'
 import {
-  boxStats, categorySplit, engagedPerDay, routineDays, trackedCount, weekdayByCategory,
-} from '../../lib/insights/boxes'
-import {
-  BEST_DAYS_MIN, bestDays, clock, dayRows, habits, SIDE_MIN, settledRows, typicalDay, whatChanged,
-  whatMovesADay, windowBefore, type Habit, type Influence,
+  BEST_DAYS_MIN, bestDays, clock, dayRows, habits, LOAD_MIN, routineLoad, SIDE_MIN, settledRows, typicalDay,
+  whatChanged, whatMovesADay, windowBefore, type Habit, type Influence, type Load,
 } from '../../lib/insights/routine'
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, type Grain } from '../../lib/insights/trend'
 import { rangeDays, settledDays, type Range } from '../../lib/insights/range'
@@ -18,7 +15,11 @@ import { useStore } from '../../state/store'
 import { shares } from '../../lib/percent'
 
 const ORDER: CategoryKey[] = ['s', 'm', 'f', 'b', 'p']
+const REST: CategoryKey[] = ['m', 'f', 'b', 'p']
 const STACKS = ORDER.map((k) => ({ key: k, name: CATEGORIES[k], colour: `var(--${k})` }))
+/** The two sides of a day, as this lens names them. */
+const SADHANA = 'Sādhana'
+const THE_REST = 'The rest'
 
 /** "+25m", "−1h 10m": a change in time, with its sign. */
 function signed(m: number): string {
@@ -30,24 +31,14 @@ function daysWord(n: number): string {
   return `${n} ${n === 1 ? 'day' : 'days'}`
 }
 
-/** "Thu 12 Nov 2026". */
-function dayName(date: string): string {
-  return `${WEEKDAY_NAMES[weekday(date)]} ${formatDay(date)}`
-}
-
 function ago(n: number): string {
   return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`
 }
 
-/**
- * The whole routine, read as a person would read their own days: what
- * changed, what a typical day holds, what the full days have in common, what
- * moves a day, and which habits are holding. Time throughout, never a share
- * of a minimum; the sādhana lens is where scores live.
- */
+const pc = (v: number | null) => (v == null ? '—' : `${Math.round(v)}%`)
+
 export function RoutineLens({ range }: { range: Range }) {
   const { activities, config, dayFor, today } = useStore()
-  const navigate = useNavigate()
   const live = useMemo(() => activities.filter((a) => a.enabled), [activities])
 
   const dates = useMemo(() => rangeDays(range), [range])
@@ -58,19 +49,16 @@ export function RoutineLens({ range }: { range: Range }) {
   )
   const stats = useMemo(() => boxStats(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
   const totals = useMemo(() => engagedPerDay(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
-  const daysAll = useMemo(() => routineDays(activities, dayFor, range, today), [activities, dayFor, range, today])
 
   const typical = useMemo(() => typicalDay(rows), [rows])
   const change = useMemo(() => whatChanged(activities, rows, before), [activities, rows, before])
   const best = useMemo(() => bestDays(activities, rows), [activities, rows])
   const moves = useMemo(() => whatMovesADay(rows), [rows])
+  const load = useMemo(() => routineLoad(rows), [rows])
   const kept = useMemo(() => habits(activities, rows, today), [activities, rows, today])
-  const weekdays = useMemo(() => weekdayByCategory(daysAll), [daysAll])
-  const split = useMemo(() => categorySplit(stats), [stats])
 
   const [grainChoice, setGrain] = useState<Grain | null>(null)
-  const grain = grainChoice ?? defaultGrain(daysAll.length)
-  const [calBox, setCalBox] = useState('')
+  const grain = grainChoice ?? defaultGrain(dates.length)
 
   const settledRecorded = settledRows(rows)
   const tracked = trackedCount(totals)
@@ -78,7 +66,8 @@ export function RoutineLens({ range }: { range: Range }) {
   const allMinutes = stats.reduce((s, b) => s + b.totalMinutes, 0)
 
   // A box's day is averaged from the day it began, so a box started last week
-  // is not diluted by the months before it existed.
+  // is not diluted by the months before it existed. The sides and the
+  // categories are those averages added up, for the same reason.
   const sinceOf = new Map(kept.map((h) => [h.activity.id, h.since]))
   const aDay = (id: string) => {
     const since = sinceOf.get(id)
@@ -86,6 +75,33 @@ export function RoutineLens({ range }: { range: Range }) {
     const days = settledRecorded.filter((r) => r.date >= since)
     return days.length ? days.reduce((s, r) => s + (r.byBox[id] ?? 0), 0) / days.length : 0
   }
+  const used = live.filter((a) => sinceOf.get(a.id))
+  const perBox = new Map(used.map((a) => [a.id, aDay(a.id)]))
+  const catDay = (k: CategoryKey) => used.filter((a) => a.category === k).reduce((s, a) => s + (perBox.get(a.id) ?? 0), 0)
+  const sDay = catDay('s')
+  const restDay = REST.reduce((s, k) => s + catDay(k), 0)
+  const dayTotal = sDay + restDay
+  const sShare = dayTotal ? (sDay / dayTotal) * 100 : null
+  // The first day anything outside sādhana was recorded: before it, the rest
+  // was not being kept, so it is left out rather than read as none.
+  const restSince = used.filter((a) => a.category !== 's').map((a) => sinceOf.get(a.id)!).sort()[0] ?? null
+
+  // By weekday: sādhana over every recorded day, the rest from the day it began.
+  const catOf = (r: (typeof rows)[number], k: CategoryKey) => live.filter((a) => a.category === k).reduce((s, a) => s + (r.byBox[a.id] ?? 0), 0)
+  const weekdays = [1, 2, 3, 4, 5, 6, 0].map((w) => {
+    const on = settledRecorded.filter((r) => weekday(r.date) === w)
+    const later = restSince ? on.filter((r) => r.date >= restSince) : []
+    const byCategory = {} as Record<CategoryKey, number>
+    for (const k of ORDER) {
+      const set = k === 's' ? on : later
+      byCategory[k] = set.length ? set.reduce((s, r) => s + catOf(r, k), 0) / set.length : 0
+    }
+    return { weekday: w, name: WEEKDAY_NAMES[w]!, days: on.length, byCategory }
+  })
+
+  const axis = (k: string) => bucketLabel(k, grain)
+  const tip = (k: string) => bucketName(k, grain)
+  const grainWord = GRAINS.find((g) => g.value === grain)?.label.toLowerCase() ?? 'daily'
 
   const engaged = bucketize(totals, grain).map(({ key, rows: rs }) => {
     const rec = rs.filter((t) => t.tracked && !t.isToday)
@@ -96,17 +112,24 @@ export function RoutineLens({ range }: { range: Range }) {
       budget: asked.reduce((sum, t) => sum + t.budget, 0) / Math.max(1, asked.length),
     }
   })
-  const axis = (k: string) => bucketLabel(k, grain)
-  const tip = (k: string) => bucketName(k, grain)
-  const grainWord = GRAINS.find((g) => g.value === grain)?.label.toLowerCase() ?? 'daily'
 
-  const largest = split.slice().sort((a, b) => b.minutes - a.minutes)[0]
-  const splitTotal = split.reduce((s, p) => s + p.minutes, 0)
-  const byBox = stats
-    .slice()
-    .sort((a, b) => ORDER.indexOf(a.activity.category) - ORDER.indexOf(b.activity.category) || b.totalMinutes - a.totalMinutes)
-  const boxPcs = shares(byBox.map((b) => b.totalMinutes))
-  const boxShare = new Map(byBox.map((b, i) => [b.activity.id, boxPcs[i] ?? 0]))
+  const sides = bucketize(rows, grain).map(({ key, rows: rs }) => {
+    const rec = rs.filter((r) => r.tracked && !r.isToday)
+    const kept = restSince ? rec.filter((r) => r.date >= restSince) : []
+    const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
+    const sp = avg(rec.map((r) => r.spiritual))
+    const rest = avg(kept.map((r) => r.rest))
+    const spKept = avg(kept.map((r) => r.spiritual))
+    return {
+      key,
+      spiritual: sp,
+      rest,
+      share: rest != null && spKept != null && spKept + rest > 0 ? (spKept / (spKept + rest)) * 100 : null,
+    }
+  })
+  // The share means nothing before the rest was kept, so its line starts there.
+  const firstShare = sides.findIndex((x) => x.share != null)
+  const shareSides = firstShare < 0 ? [] : sides.slice(firstShare)
 
   if (tracked === 0) {
     return (
@@ -116,63 +139,68 @@ export function RoutineLens({ range }: { range: Range }) {
     )
   }
 
+  const n = dates.length
   const grew = change ? change.boxes.filter((b) => Math.round(b.delta) >= 1).slice(0, 4) : []
   const fell = change ? change.boxes.filter((b) => Math.round(b.delta) <= -1).reverse().slice(0, 4) : []
-  const n = dates.length
+  const sideChange = (spiritual: boolean) =>
+    change ? change.boxes.filter((b) => (b.activity.category === 's') === spiritual).reduce((s, b) => s + b.delta, 0) : null
+  const sChange = sideChange(true)
+  const rChange = sideChange(false)
 
-  /* ── the calendar ── */
-  const picked = live.find((a) => a.id === calBox) ?? null
-  const calDays: CalDay[] = rows.map((r) => {
-    const v = picked ? (r.byBox[picked.id] ?? 0) : r.minutes
-    const resting = picked ? !r.asked[picked.id] && v === 0 : false
-    return {
-      date: r.date,
-      value: r.tracked ? v : null,
-      resting: r.tracked && resting,
-      isToday: r.isToday,
-      title: `${dayName(r.date)}: ${!r.tracked ? 'nothing recorded' : resting ? 'resting' : v ? hm(v) : 'nothing given'}${picked ? ` to ${picked.name}` : ''}`,
-    }
-  })
-  const usedBoxes = live.filter((a) => kept.find((h) => h.activity.id === a.id)?.since)
+  /* ── what each side is made of ── */
+  const sBoxes = used.filter((a) => a.category === 's').sort((a, b) => (perBox.get(b.id) ?? 0) - (perBox.get(a.id) ?? 0))
+  const rBoxes = used.filter((a) => a.category !== 's').sort((a, b) => REST.indexOf(a.category) - REST.indexOf(b.category) || (perBox.get(b.id) ?? 0) - (perBox.get(a.id) ?? 0))
+  const top = Math.max(1, ...used.map((a) => perBox.get(a.id) ?? 0))
+  const shareIn = (list: Activity[]) => new Map(list.map((a, i) => [a.id, shares(list.map((x) => perBox.get(x.id) ?? 0))[i] ?? 0]))
+  const sIn = shareIn(sBoxes)
+  const rIn = shareIn(rBoxes)
+  const lead = (list: Activity[]) => list.reduce<Activity | null>((a, b) => (!a || (perBox.get(b.id) ?? 0) > (perBox.get(a.id) ?? 0) ? b : a), null)
+  const sLead = lead(sBoxes)
+  const rLead = lead(rBoxes)
 
   /* ── habits ── */
-  const used = kept.filter((h) => h.since)
+  const inUse = kept.filter((h) => h.since)
   const unused = kept.filter((h) => !h.since)
-  const slipping = used
+  const slipping = inUse
     .filter((h) => h.daysSince != null && h.daysSince >= 3)
     .sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0))
-  const habitOrder = used.slice().sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0) || (b.perWeek ?? 0) - (a.perWeek ?? 0))
+  const habitOrder = inUse.slice().sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0) || (b.perWeek ?? 0) - (a.perWeek ?? 0))
 
-  /* ── what moves a day ── */
-  const ready = moves.filter((m) => m.enough)
+  /* ── what moves a day: the splits that can be read, the largest shift in sādhana first ── */
+  const sGap = (m: Influence) => Math.abs((m.a.spiritual ?? 0) - (m.b.spiritual ?? 0))
+  const ready = moves.filter((m) => m.enough).sort((x, y) => sGap(y) - sGap(x))
   const waiting = moves.filter((m) => !m.enough)
-  const lead = ready[0]
+  const widest = Math.max(1, ...ready.flatMap((m) => [m.a, m.b].map((x) => (x.spiritual ?? 0) + (x.rest ?? 0))))
 
   return (
     <>
       <Figure
         wide
-        title={changeTitle(change, n, range.label)}
-        note={`${hm(allMinutes)} given across ${tracked} of ${settled} days. A recorded day is one with anything in it; today is shown and not counted.`}
-        table={change ? (
+        title={dayTotal ? `${pc(sShare)} of the time given went to sādhana: ${hm(sDay)} a day, and ${hm(restDay)} to everything else` : `What ${range.label} held`}
+        note={`${hm(allMinutes)} given across ${tracked} of ${settled} days. Each box is averaged over the recorded days from the first day it held time, so a box begun later does not thin the day out; the two sides are those averages added up. Today is shown and not counted.`}
+        table={
           <DataTable
-            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'n', label: 'A day now' }, { key: 'p', label: `The ${n} days before` }, { key: 'c', label: 'Change' }]}
-            rows={change.boxes.map((b) => ({ b: b.activity.name, n: hm(b.now), p: hm(b.before), c: b.isNew ? 'new' : signed(b.delta) }))}
+            columns={[{ key: 'c', label: 'Category', lead: true }, { key: 'd', label: 'A day' }, { key: 's', label: 'Share' }]}
+            rows={ORDER.map((k, i) => ({ c: CATEGORIES[k], d: hm(catDay(k)), s: dayTotal ? `${shares(ORDER.map(catDay))[i]}%` : '—' }))}
           />
-        ) : undefined}
+        }
       >
+        <SplitBar
+          format={(v) => `${hm(v)} a day`}
+          parts={ORDER.map((k) => ({ key: k, name: k === 's' ? `${CATEGORIES.s}, the sādhana` : CATEGORIES[k], value: catDay(k), colour: `var(--${k})` }))}
+        />
         <Tiles
           items={[
-            { key: 'typ', value: typical ? hm(typical.median) : '—', label: 'A typical day', note: typical && typical.days > 3 ? `half fall between ${hm(typical.low)} and ${hm(typical.high)}` : undefined },
-            ...(change ? [{ key: 'chg', value: signed(change.now - change.before), label: `On the ${n} days before`, note: `${hm(change.before)} a day then, ${hm(change.now)} now`, lit: change.now > change.before }] : []),
-            { key: 'best', value: typical?.fullest ? hm(typical.fullest.minutes) : '—', label: 'The fullest day', note: typical?.fullest ? formatDay(typical.fullest.date, { weekday: 'short', year: undefined }) : undefined },
-            { key: 'rec', value: `${tracked} of ${settled}`, label: 'Days recorded' },
+            { key: 'sad', value: hm(sDay), label: `${SADHANA} a day`, note: sChange == null ? undefined : `${signed(sChange)} on the ${n} days before`, lit: true },
+            { key: 'rest', value: hm(restDay), label: `${THE_REST} a day`, note: rChange == null ? undefined : `${signed(rChange)} on the ${n} days before` },
+            { key: 'typ', value: typical ? hm(typical.median) : '—', label: 'A typical day', note: typical && typical.days > 3 ? `half fall between ${hm(typical.low)} and ${hm(typical.high)}` : 'all boxes, the middle day' },
+            { key: 'rec', value: `${tracked} of ${settled}`, label: 'Days recorded', note: typical?.fullest ? `the fullest ${formatDay(typical.fullest.date, { weekday: 'short', year: undefined })}, ${hm(typical.fullest.minutes)}` : undefined },
           ]}
         />
         {change && (grew.length > 0 || fell.length > 0) && (
           <div className="changes">
             <div>
-              <h4>Grew</h4>
+              <h4>Grew, against the {n} days before</h4>
               {grew.length ? (
                 <ul>
                   {grew.map((b) => (
@@ -205,30 +233,229 @@ export function RoutineLens({ range }: { range: Range }) {
 
       <Figure
         wide
-        title={picked ? `${picked.name}, day by day` : 'Every day, by the time given'}
-        note="One square a day, Monday at the top of each week. The darker the square, the more time; an outlined square had nothing recorded, and a striped one was a rest. Tap a day to open it."
-        aside={
-          <label className="pick">
-            <span className="sr">Show</span>
-            <select value={calBox} onChange={(e) => setCalBox(e.target.value)}>
-              <option value="">Every box</option>
-              {usedBoxes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </label>
-        }
+        title={sidesTitle(sLead, rLead, perBox)}
+        note="Every box in use, by its own recorded day, on one scale across both sides. The share is the box’s part of its side."
         table={
           <DataTable
-            columns={[{ key: 'd', label: 'Day', lead: true }, { key: 'm', label: picked ? picked.name : 'Time given' }]}
-            rows={calDays.slice().reverse().map((d) => ({ d: dayName(d.date), m: d.value == null ? '—' : d.resting ? 'resting' : hm(d.value) }))}
+            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'side', label: 'Side' }, { key: 'c', label: 'Category' }, { key: 'd', label: 'A day' }, { key: 's', label: 'Share of its side' }]}
+            rows={[...sBoxes, ...rBoxes].map((a) => ({
+              b: a.name,
+              side: a.category === 's' ? SADHANA : THE_REST,
+              c: CATEGORIES[a.category],
+              d: hm(perBox.get(a.id) ?? 0),
+              s: `${(a.category === 's' ? sIn : rIn).get(a.id) ?? 0}%`,
+            }))}
           />
         }
       >
-        <Calendar
-          days={calDays}
-          colour={picked ? `var(--${picked.category})` : 'var(--gold)'}
-          label={picked ? `${picked.name}, a square a day` : 'Time given, a square a day'}
+        <div className="sides">
+          <div className="side">
+            <h4><span>{SADHANA}</span><b>{hm(sDay)}</b><small>a day</small></h4>
+            {sBoxes.length ? (
+              <div className="byBox">
+                {sBoxes.map((a) => <BoxBar key={a.id} a={a} v={perBox.get(a.id) ?? 0} top={top} share={sIn.get(a.id) ?? 0} />)}
+              </div>
+            ) : <p className="cap">No spiritual box was used in {range.label}.</p>}
+          </div>
+          <div className="side">
+            <h4><span>{THE_REST}</span><b>{hm(restDay)}</b><small>a day</small></h4>
+            {rBoxes.length ? (
+              <div className="byBox">
+                {REST.map((k) => {
+                  const group = rBoxes.filter((a) => a.category === k)
+                  if (!group.length) return null
+                  return (
+                    <div className="grp" key={k}>
+                      <span className="gh"><span className="dot" style={{ background: `var(--${k})` }} />{CATEGORIES[k]}<span className="gv">{hm(catDay(k))}</span></span>
+                      {group.map((a) => <BoxBar key={a.id} a={a} v={perBox.get(a.id) ?? 0} top={top} share={rIn.get(a.id) ?? 0} />)}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : <p className="cap">Nothing outside sādhana was recorded in {range.label}.</p>}
+          </div>
+        </div>
+      </Figure>
+
+      <div className="insBar wide">
+        <h2>Over time</h2>
+        <Seg label="Show by" value={grain} options={GRAINS} onChange={setGrain} />
+      </div>
+
+      <Figure
+        wide
+        title={grain === 'day' ? 'Sādhana and the rest, day by day' : `Sādhana and the rest, ${grainWord}`}
+        note={`A recorded day’s minutes on each side${grain === 'day' ? '' : ', averaged over the recorded days'}. ${restSince && restSince > dates[0]! ? `The rest begins on ${formatDay(restSince, { year: undefined })}, the first day anything outside sādhana was recorded.` : ''}`}
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: grain === 'day' ? 'Day' : 'Period', lead: true }, { key: 's', label: SADHANA }, { key: 'r', label: THE_REST }, { key: 'p', label: 'Sādhana share' }]}
+            rows={sides.map((x) => ({ d: tip(x.key), s: x.spiritual == null ? '—' : hm(x.spiritual), r: x.rest == null ? '—' : hm(x.rest), p: pc(x.share) }))}
+          />
+        }
+      >
+        <TimeLine
+          format={(v) => hm(v)}
+          minutes
+          xLabel={axis}
+          tipLabel={tip}
+          series={[
+            { id: 'sadhana', name: SADHANA, colour: 'var(--s)', points: sides.map((x) => ({ x: x.key, y: x.spiritual })) },
+            { id: 'rest', name: THE_REST, colour: 'var(--ink)', points: sides.map((x) => ({ x: x.key, y: x.rest })) },
+          ]}
+        />
+      </Figure>
+
+      <Figure
+        title={shareTitle(shareSides)}
+        note={`Sādhana as a part of all the time given, ${grainWord}, from the first day the rest was recorded. The dotted line is its average.`}
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: grain === 'day' ? 'Day' : 'Period', lead: true }, { key: 'p', label: 'Sādhana share' }]}
+            rows={shareSides.map((x) => ({ d: tip(x.key), p: pc(x.share) }))}
+          />
+        }
+      >
+        <TimeLine
+          format={(v) => `${Math.round(v)}%`}
+          max={100}
+          xLabel={axis}
+          tipLabel={tip}
+          marks="share"
+          series={[{ id: 'share', name: 'Sādhana share', colour: 'var(--s)', area: true, points: shareSides.map((x) => ({ x: x.key, y: x.share })) }]}
+        />
+      </Figure>
+
+      <Figure
+        title={grain === 'day' ? 'Minutes engaged each day' : `Minutes engaged, ${grainWord}`}
+        note={`Against the day's own minimums, which move with Ekādaśī and rest days${grain === 'day' ? '' : '; both are averages over the recorded days'}.`}
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: grain === 'day' ? 'Day' : 'Period', lead: true }, { key: 'm', label: 'Engaged' }, { key: 'b', label: 'Minimums' }]}
+            rows={engaged.map((t) => ({ d: tip(t.key), m: t.minutes == null ? '—' : hm(t.minutes), b: hm(t.budget) }))}
+          />
+        }
+      >
+        <TimeLine
+          format={(v) => hm(v)}
+          markLast
+          minutes
+          xLabel={axis}
+          tipLabel={tip}
+          series={[
+            { id: 'budget', name: 'The day’s minimums', colour: 'var(--mute)', dashed: true, points: engaged.map((t) => ({ x: t.key, y: t.budget })) },
+            { id: 'engaged', name: 'Engaged', colour: 'var(--ink)', area: true, points: engaged.map((t) => ({ x: t.key, y: t.minutes })) },
+          ]}
+        />
+      </Figure>
+
+      <Figure
+        title={load ? loadTitle(load) : 'Does a full routine squeeze the sādhana?'}
+        note={load
+          ? `The recorded days since the rest began, in three equal groups by how much routine they held, with the sādhana each group kept. ${load.map((g) => `${g.label}: ${hm(g.from)} to ${hm(g.to)} of routine`).join('; ')}.`
+          : undefined}
+        table={load ? (
+          <DataTable
+            columns={[{ key: 'g', label: 'Days', lead: true }, { key: 'r', label: 'Routine' }, { key: 's', label: SADHANA }, { key: 'n', label: 'Days' }]}
+            rows={load.map((g) => ({ g: g.label, r: hm(g.rest), s: hm(g.spiritual), n: g.days }))}
+          />
+        ) : undefined}
+      >
+        {load ? (
+          <div className="moves">
+            {load.map((g) => (
+              <PairBar key={g.label} label={g.label} sub={`${hm(g.rest)} of routine`} spiritual={g.spiritual} rest={g.rest} widest={Math.max(...load.map((x) => x.spiritual + x.rest))} />
+            ))}
+            <SideKey />
+          </div>
+        ) : (
+          <p className="cap">This needs {LOAD_MIN} recorded days with routine in them; a wider range will do it.</p>
+        )}
+      </Figure>
+
+      <Figure
+        title="Each box against its minimum"
+        note="The bar is a recorded day's average from the day the box began; the hairline is the minimum it was asked for, averaged over the days it was asked."
+        table={
+          <DataTable
+            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }]}
+            rows={stats.map((b) => ({ b: b.activity.name, a: hm(aDay(b.activity.id)), t: hm(b.askedMinimum) }))}
+          />
+        }
+      >
+        <BarRows
           format={hm}
-          onPick={(date) => navigate(`/day/${date}`)}
+          rows={stats.map((b) => ({
+            key: b.activity.id,
+            label: b.activity.name,
+            value: aDay(b.activity.id),
+            target: b.askedMinimum,
+            colour: `var(--${b.activity.category})`,
+            note: `${hm(aDay(b.activity.id))} of ${hm(b.askedMinimum)}`,
+          }))}
+        />
+      </Figure>
+
+      <div className="insBar wide">
+        <h2>Through other lenses</h2>
+      </div>
+
+      <Figure
+        wide
+        title={ready[0] ? moveTitle(ready[0]) : 'What moves a day'}
+        note={`A recorded day split by what was true of it, with the sādhana and the rest each side held. Early and late are split at the middle of your own days. A side needs ${SIDE_MIN} days before it is shown.`}
+        table={
+          <DataTable
+            columns={[{ key: 'q', label: 'Split', lead: true }, { key: 'a', label: 'One side' }, { key: 'b', label: 'The other' }]}
+            rows={moves.map((m) => ({
+              q: m.question,
+              a: `${m.a.label}: ${sidesText(m.a.spiritual, m.a.rest)} (${daysWord(m.a.days)})`,
+              b: `${m.b.label}: ${sidesText(m.b.spiritual, m.b.rest)} (${daysWord(m.b.days)})`,
+            }))}
+          />
+        }
+      >
+        {ready.length > 0 ? (
+          <div className="moves">
+            {ready.map((m) => (
+              <div className="mv" key={m.id}>
+                <h4>{m.question}</h4>
+                <div className="pairs">
+                  {[m.a, m.b].map((x) => (
+                    <PairBar key={x.label} label={x.label} sub={daysWord(x.days)} spiritual={x.spiritual ?? 0} rest={x.rest ?? 0} widest={widest} />
+                  ))}
+                </div>
+              </div>
+            ))}
+            <SideKey />
+          </div>
+        ) : (
+          <p className="cap">No split has {SIDE_MIN} days on both sides yet.</p>
+        )}
+        {waiting.length > 0 && (
+          <p className="cap later">
+            Waiting for more days: {waiting.map((m) => `${m.question.toLowerCase()} (${daysWord(Math.min(m.a.days, m.b.days))} on the smaller side)`).join('; ')}.
+          </p>
+        )}
+      </Figure>
+
+      <Figure
+        wide
+        title={weekdayTitle(weekdays)}
+        note="A recorded day’s time on each day of the week: sādhana at the foot of each column, the rest above it by category, counted from the day the rest began."
+        table={
+          <DataTable
+            columns={[{ key: 'd', label: 'Day', lead: true }, ...ORDER.map((k) => ({ key: k, label: CATEGORIES[k] })), { key: 'n', label: 'Days' }]}
+            rows={weekdays.map((w) => ({ d: w.name, ...Object.fromEntries(ORDER.map((k) => [k, hm(w.byCategory[k])])), n: w.days }))}
+          />
+        }
+      >
+        <StackedColumns
+          format={hm}
+          minutes
+          height={260}
+          stacks={STACKS}
+          tipTitle={(k) => weekdays.find((w) => w.name === k)?.name ?? k}
+          columns={weekdays.map((w) => ({ key: w.name, label: w.name, parts: w.byCategory }))}
         />
       </Figure>
 
@@ -246,6 +473,8 @@ export function RoutineLens({ range }: { range: Range }) {
             </thead>
             <tbody>
               <tr><th scope="row">Time given</th><td>{hm(best.full.minutes)}</td><td>{hm(best.thin.minutes)}</td></tr>
+              <tr><th scope="row"><span className="dot" style={{ background: 'var(--s)' }} />{SADHANA}</th><td>{hm(best.full.spiritual)}</td><td>{hm(best.thin.spiritual)}</td></tr>
+              <tr><th scope="row"><span className="dot" style={{ background: 'var(--ink)' }} />{THE_REST}</th><td>{hm(best.full.rest)}</td><td>{hm(best.thin.rest)}</td></tr>
               <tr><th scope="row">Woke</th><td>{best.full.wake == null ? '—' : clock(best.full.wake)}</td><td>{best.thin.wake == null ? '—' : clock(best.thin.wake)}</td></tr>
               <tr><th scope="row">In bed the night before</th><td>{best.full.bedBefore == null ? '—' : clock(best.full.bedBefore)}</td><td>{best.thin.bedBefore == null ? '—' : clock(best.thin.bedBefore)}</td></tr>
               <tr><th scope="row">Bloops</th><td>{best.full.bloops}</td><td>{best.thin.bloops}</td></tr>
@@ -260,49 +489,6 @@ export function RoutineLens({ range }: { range: Range }) {
           </table>
         ) : (
           <p className="cap">This needs {BEST_DAYS_MIN} recorded days in range to say anything; there {settledRecorded.length === 1 ? 'is' : 'are'} {settledRecorded.length}. A wider range will do it.</p>
-        )}
-      </Figure>
-
-      <Figure
-        wide
-        title={lead ? moveTitle(lead) : 'What moves a day'}
-        note={`A recorded day's time given, split by what was true of it. Early and late are split at the middle of your own days. A side needs ${SIDE_MIN} days before it is shown.`}
-        table={
-          <DataTable
-            columns={[{ key: 'q', label: 'Split', lead: true }, { key: 'a', label: 'One side' }, { key: 'b', label: 'The other' }]}
-            rows={moves.map((m) => ({
-              q: m.question,
-              a: `${m.a.label}: ${m.a.minutes == null ? '—' : hm(m.a.minutes)} (${daysWord(m.a.days)})`,
-              b: `${m.b.label}: ${m.b.minutes == null ? '—' : hm(m.b.minutes)} (${daysWord(m.b.days)})`,
-            }))}
-          />
-        }
-      >
-        {ready.length > 0 ? (
-          <div className="moves">
-            {ready.map((m) => (
-              <div className="mv" key={m.id}>
-                <h4>{m.question}</h4>
-                <BarRows
-                  format={hm}
-                  rows={[m.a, m.b].map((s, i) => ({
-                    key: `${m.id}-${i}`,
-                    label: s.label,
-                    value: s.minutes ?? 0,
-                    colour: i === 0 ? 'var(--ink)' : 'var(--mute)',
-                    note: `${hm(s.minutes ?? 0)}, ${daysWord(s.days)}`,
-                  }))}
-                />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="cap">No split has {SIDE_MIN} days on both sides yet.</p>
-        )}
-        {waiting.length > 0 && (
-          <p className="cap later">
-            Waiting for more days: {waiting.map((m) => `${m.question.toLowerCase()} (${daysWord(Math.min(m.a.days, m.b.days))} on the smaller side)`).join('; ')}.
-          </p>
         )}
       </Figure>
 
@@ -331,127 +517,76 @@ export function RoutineLens({ range }: { range: Range }) {
           <p className="cap later">Not used in {range.label}: {unused.map((h) => h.activity.name).join(', ')}.</p>
         )}
       </Figure>
-
-      <div className="insBar wide">
-        <h2>Over time</h2>
-        <Seg label="Show by" value={grain} options={GRAINS} onChange={setGrain} />
-      </div>
-
-      <Figure
-        title={grain === 'day' ? 'Minutes engaged each day' : `Minutes engaged, ${grainWord}`}
-        note={`Against the day's own minimums, which move with Ekādaśī and rest days${grain === 'day' ? '' : '; both are averages over the recorded days'}.`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: grain === 'day' ? 'Day' : 'Period', lead: true }, { key: 'm', label: 'Engaged' }, { key: 'b', label: 'Minimums' }]}
-            rows={engaged.map((t) => ({ d: tip(t.key), m: t.minutes == null ? '—' : hm(t.minutes), b: hm(t.budget) }))}
-          />
-        }
-      >
-        <TimeLine
-          format={(v) => hm(v)}
-          markLast
-          minutes
-          xLabel={axis}
-          tipLabel={tip}
-          series={[
-            { id: 'budget', name: 'The day’s minimums', colour: 'var(--mute)', dashed: true, points: engaged.map((t) => ({ x: t.key, y: t.budget })) },
-            { id: 'engaged', name: 'Engaged', colour: 'var(--ink)', area: true, points: engaged.map((t) => ({ x: t.key, y: t.minutes })) },
-          ]}
-        />
-      </Figure>
-
-      <Figure
-        title="Each box against its minimum"
-        note="The bar is a recorded day's average from the day the box began; the hairline is the minimum it was asked for, averaged over the days it was asked."
-        table={
-          <DataTable
-            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }]}
-            rows={stats.map((b) => ({ b: b.activity.name, a: hm(aDay(b.activity.id)), t: hm(b.askedMinimum) }))}
-          />
-        }
-      >
-        <BarRows
-          format={hm}
-          rows={stats.map((b) => ({
-            key: b.activity.id,
-            label: b.activity.name,
-            value: aDay(b.activity.id),
-            target: b.askedMinimum,
-            colour: `var(--${b.activity.category})`,
-            note: `${hm(aDay(b.activity.id))} of ${hm(b.askedMinimum)}`,
-          }))}
-        />
-      </Figure>
-
-      <Figure
-        wide
-        title={largest && splitTotal ? `${CATEGORIES[largest.key]} took the largest share, ${Math.round((largest.minutes / splitTotal) * 100)}% of the time given` : 'Where the time went'}
-        note="Every minute logged in range, by category, and by box within each category."
-        table={
-          <DataTable
-            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'c', label: 'Category' }, { key: 'm', label: 'Total' }, { key: 'd', label: 'A recorded day' }, { key: 's', label: 'Share' }]}
-            rows={byBox.map((b) => ({
-              b: b.activity.name,
-              c: CATEGORIES[b.activity.category],
-              m: hm(b.totalMinutes),
-              d: hm(aDay(b.activity.id)),
-              s: splitTotal ? `${boxShare.get(b.activity.id) ?? 0}%` : '—',
-            }))}
-          />
-        }
-      >
-        <div className="where">
-          <Donut
-            label="Time by category"
-            format={hm}
-            centre={<><b>{hm(typical?.median ?? 0)}</b><span>a typical day</span></>}
-            slices={ORDER.map((k) => ({ key: k, name: CATEGORIES[k], value: split.find((p) => p.key === k)?.minutes ?? 0, colour: `var(--${k})` }))}
-          />
-          <div className="byBox">
-            {ORDER.map((k) => {
-              const group = byBox.filter((b) => b.activity.category === k && b.totalMinutes > 0)
-              if (!group.length) return null
-              const top = Math.max(...byBox.map((b) => b.totalMinutes), 1)
-              return (
-                <div className="grp" key={k}>
-                  <span className="gh"><span className="dot" style={{ background: `var(--${k})` }} />{CATEGORIES[k]}</span>
-                  {group.map((b) => (
-                    <div className="bx" key={b.activity.id} title={`${b.activity.name}: ${hm(b.totalMinutes)} in all`}>
-                      <span className="nm">{b.activity.name}</span>
-                      <span className="bt"><i style={{ width: `${(b.totalMinutes / top) * 100}%`, background: `var(--${k})` }} /></span>
-                      <span className="v">{hm(b.totalMinutes)}</span>
-                      <span className="pc">{splitTotal ? `${boxShare.get(b.activity.id) ?? 0}%` : ''}</span>
-                    </div>
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </Figure>
-
-      <Figure
-        wide
-        title={bestWeekday(weekdays)}
-        note="A recorded day's time on each day of the week, by category."
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Day', lead: true }, ...ORDER.map((k) => ({ key: k, label: CATEGORIES[k] })), { key: 'n', label: 'Days' }]}
-            rows={weekdays.map((w) => ({ d: w.name, ...Object.fromEntries(ORDER.map((k) => [k, hm(w.byCategory[k])])), n: w.days }))}
-          />
-        }
-      >
-        <StackedColumns
-          format={hm}
-          minutes
-          height={260}
-          stacks={STACKS}
-          tipTitle={(k) => weekdays.find((w) => w.name === k)?.name ?? k}
-          columns={weekdays.map((w) => ({ key: w.name, label: w.name, parts: w.byCategory }))}
-        />
-      </Figure>
     </>
   )
+}
+
+/** One box: its name, a bar on the scale shared by both sides, its day and its part of its side. */
+function BoxBar({ a, v, top, share }: { a: Activity; v: number; top: number; share: number }) {
+  return (
+    <div className="bx" title={`${a.name}: ${hm(v)} a recorded day`}>
+      <span className="nm">{a.name}</span>
+      <span className="bt"><i style={{ width: `${(v / top) * 100}%`, background: `var(--${a.category})` }} /></span>
+      <span className="v">{hm(v)}</span>
+      <span className="pc">{share}%</span>
+    </div>
+  )
+}
+
+/** A day's two sides as one bar: sādhana from the left, the rest after it. */
+function PairBar({ label, sub, spiritual, rest, widest }: { label: string; sub: string; spiritual: number; rest: number; widest: number }) {
+  return (
+    <div className="pair" title={`${label}: ${sidesText(spiritual, rest)}`}>
+      <span className="lb">{label}<small>{sub}</small></span>
+      <span className="pb">
+        <i className="ps" style={{ width: `${(spiritual / widest) * 100}%` }} />
+        <i className="pr2" style={{ width: `${(rest / widest) * 100}%` }} />
+      </span>
+      <span className="v"><b>{hm(spiritual)}</b> + {hm(rest)}</span>
+    </div>
+  )
+}
+
+function SideKey() {
+  return (
+    <ul className="legend">
+      <li><span className="dot" style={{ background: 'var(--s)' }} />{SADHANA}</li>
+      <li><span className="dot" style={{ background: 'var(--ink)' }} />{THE_REST}</li>
+    </ul>
+  )
+}
+
+function sidesText(spiritual: number | null, rest: number | null): string {
+  return `${spiritual == null ? '—' : hm(spiritual)} sādhana, ${rest == null ? '—' : hm(rest)} the rest`
+}
+
+function sidesTitle(s: Activity | null, r: Activity | null, perBox: Map<string, number>): string {
+  if (s && r) return `${s.name} leads the sādhana at ${hm(perBox.get(s.id) ?? 0)} a day; ${r.name} leads the rest at ${hm(perBox.get(r.id) ?? 0)}`
+  if (s) return `${s.name} leads the sādhana, at ${hm(perBox.get(s.id) ?? 0)} a day`
+  if (r) return `${r.name} leads the day, at ${hm(perBox.get(r.id) ?? 0)}`
+  return 'What each side is made of'
+}
+
+function shareTitle(sides: Array<{ share: number | null }>): string {
+  const xs = sides.map((x) => x.share).filter((v): v is number => v != null)
+  if (xs.length < 2) return 'Sādhana’s share of the day'
+  const half = Math.floor(xs.length / 2)
+  const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length
+  const first = avg(xs.slice(0, half))
+  const last = avg(xs.slice(xs.length - half))
+  const d = Math.round(last - first)
+  if (Math.abs(d) < 3) return `Sādhana held about ${Math.round(avg(xs))}% of the time given`
+  return `Sādhana’s share ${d > 0 ? 'rose' : 'fell'} from ${Math.round(first)}% to ${Math.round(last)}% of the time given`
+}
+
+function loadTitle(load: Load[]): string {
+  const light = load[0]!
+  const heavy = load[load.length - 1]!
+  const d = Math.round(heavy.spiritual - light.spiritual)
+  if (Math.abs(d) < 10) return `Sādhana held at about ${hm((light.spiritual + heavy.spiritual) / 2)} however full the routine`
+  return d < 0
+    ? `On the heaviest routine days, sādhana fell to ${hm(heavy.spiritual)}, from ${hm(light.spiritual)} on the lightest`
+    : `On the heaviest routine days, sādhana rose to ${hm(heavy.spiritual)}, from ${hm(light.spiritual)} on the lightest`
 }
 
 function HabitRow({ h, from }: { h: Habit; from: string }) {
@@ -473,13 +608,6 @@ function HabitRow({ h, from }: { h: Habit; from: string }) {
   )
 }
 
-function changeTitle(change: ReturnType<typeof whatChanged>, n: number, label: string): string {
-  if (!change) return `What ${label} held`
-  const d = Math.round(change.now - change.before)
-  if (Math.abs(d) < 1) return `${hm(change.now)} a day, the same as the ${n} days before`
-  return `${hm(change.now)} a day, ${hm(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than the ${n} days before`
-}
-
 function bestTitle(best: NonNullable<ReturnType<typeof bestDays>>): string {
   const more = Math.round(best.full.minutes - best.thin.minutes)
   const top = best.boxes.find((b) => b.delta > 0)
@@ -491,19 +619,21 @@ function bestTitle(best: NonNullable<ReturnType<typeof bestDays>>): string {
 }
 
 function moveTitle(m: Influence): string {
-  const a = m.a.minutes ?? 0
-  const b = m.b.minutes ?? 0
+  const a = m.a.spiritual ?? 0
+  const b = m.b.spiritual ?? 0
   const [hi, lo] = a >= b ? [m.a, m.b] : [m.b, m.a]
-  return `${hi.label} gave ${hm(Math.abs(a - b))} more a day than ${lo.label.toLowerCase()}`
+  const d = Math.round(Math.abs(a - b))
+  if (d < 5) return `${m.question} leaves the sādhana where it was`
+  return `${hi.label} held ${hm(d)} more sādhana than ${lo.label.toLowerCase()}`
 }
 
-function bestWeekday(weekdays: ReturnType<typeof weekdayByCategory>): string {
+function weekdayTitle(weekdays: Array<{ name: string; days: number; byCategory: Record<CategoryKey, number> }>): string {
   const live = weekdays.filter((w) => w.days > 0)
   if (live.length < 2) return 'By day of the week'
-  const total = (w: typeof live[number]) => ORDER.reduce((s, k) => s + w.byCategory[k], 0)
-  const best = live.reduce((a, b) => (total(b) > total(a) ? b : a))
-  const worst = live.reduce((a, b) => (total(b) < total(a) ? b : a))
-  if (best.name === worst.name) return 'By day of the week'
-  return `${best.name} carries the most, ${worst.name} the least`
+  const rest = (w: typeof live[number]) => REST.reduce((s, k) => s + w.byCategory[k], 0)
+  const most = live.reduce((a, b) => (b.byCategory.s > a.byCategory.s ? b : a))
+  const busiest = live.reduce((a, b) => (rest(b) > rest(a) ? b : a))
+  if (!most.byCategory.s) return `${busiest.name} carries the most`
+  if (most.name === busiest.name || !rest(busiest)) return `${most.name} carries the most, sādhana and the rest alike`
+  return `${most.name} holds the most sādhana, ${busiest.name} the most of the rest`
 }
-

@@ -108,35 +108,3 @@ test('an empty Insights page links to Today and to importing', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Bring your history across' })).toBeFocused()
 })
 
-test('the calendar is one tab stop, moves by arrow, and opens on the newest days', async ({ page }) => {
-  await page.goto('/#/day/2026-11-12')
-  await page.getByLabel('Hearing minutes').fill('30')
-  await expect(page.getByRole('listitem').filter({ hasText: 'Hearing' })).toContainText(/Minimum met|left/)
-  await page.goto('/#/insights')
-  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Routine', exact: true }).click()
-  await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'This year' }).click()
-
-  const cal = page.getByRole('group', { name: /^Time given, a square a day/ })
-  await expect(cal).toBeVisible()
-  expect(await cal.getByRole('button').count()).toBeGreaterThan(300)
-  // Only one square is in the tab order, and it is the newest day.
-  await expect(cal.locator('button[tabindex="0"]')).toHaveCount(1)
-  const last = await cal.getByRole('button').count() - 1
-  await expect(cal.locator(`button[data-i="${last}"]`)).toHaveAttribute('tabindex', '0')
-
-  // Scrolled to the newest end, where it does not all fit.
-  const scroll = page.locator('.calScroll', { has: cal })
-  const at = await scroll.evaluate((el) => ({ left: el.scrollLeft, max: el.scrollWidth - el.clientWidth }))
-  expect(at.left).toBeGreaterThanOrEqual(at.max - 1)
-
-  // Left is a week back, up is a day back.
-  await cal.locator('button[tabindex="0"]').focus()
-  await page.keyboard.press('ArrowLeft')
-  await expect(page.locator(':focus')).toHaveAttribute('data-i', String(last - 7))
-  await page.keyboard.press('ArrowUp')
-  await expect(page.locator(':focus')).toHaveAttribute('data-i', String(last - 8))
-  await expect(cal.locator('button[tabindex="0"]')).toHaveCount(1)
-
-  // Every square says its day and its time.
-  await expect(cal.getByRole('button', { name: /12 Nov 2026: 30m$/ })).toHaveCount(1)
-})

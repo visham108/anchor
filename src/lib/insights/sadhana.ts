@@ -1,7 +1,7 @@
 import type { Activity, Config, Day } from '../types'
 import { toMinutes, fromMinutes } from '../date'
 import { isTracked, japaRoundTarget, minutesReader } from '../day'
-import { immersionBase, immersionInputs, immersionPct, routineMinutes, sadhanaMinutes } from '../sadhana/immersion'
+import { immersionBase, immersionInputs, immersionPct, routineMinutes, sadhanaMinutes, spiritualBoxes } from '../sadhana/immersion'
 import { scoreDay, type DayScore, type ScoreComponent } from '../sadhana/scoring'
 import type { Range } from './range'
 import { rangeDays } from './range'
@@ -33,6 +33,12 @@ export interface SadhanaRow {
   hearing: number
   reading: number
   seva: number
+  /**
+   * Minutes in each practice that counts as sādhana, by box id: japa from its
+   * rounds, every other spiritual box from its own minutes. Ārati and kīrtana
+   * and Śloka are here though the score leaves them out.
+   */
+  practice: Record<string, number>
   blooped: boolean
   ekadasi: boolean
 }
@@ -56,6 +62,7 @@ export function sadhanaSeries(
 ): SadhanaRow[] {
   const live = activities.filter((a) => a.enabled)
   const minutesOf = (day: Day) => minutesReader(live, day)
+  const others = spiritualBoxes(live)
 
   return rangeDays(range).map((date) => {
     const day = dayFor(date)
@@ -63,6 +70,9 @@ export function sadhanaSeries(
     const given = immersionInputs(day, config, get, live)
     const base = immersionBase(day, config)
     const total = routineMinutes(day, config, get, live)
+    const japaMinutes = (day.japaRounds ?? 0) * config.minutesPerRound
+    const practice: Record<string, number> = { japa: japaMinutes }
+    for (const a of others) practice[a.id] = get(a.id)
     return {
       date,
       isToday: date === today,
@@ -73,7 +83,7 @@ export function sadhanaSeries(
       totalImmersion: base > 0 ? (total / base) * 100 : 0,
       totalMinutes: total,
       base,
-      japaMinutes: (day.japaRounds ?? 0) * config.minutesPerRound,
+      japaMinutes,
       rounds: day.japaRounds,
       roundTarget: japaRoundTarget(day, config),
       wakeMinutes: toMinutes(day.wakeAt),
@@ -81,6 +91,7 @@ export function sadhanaSeries(
       hearing: get('hear'),
       reading: get('read'),
       seva: get('seva'),
+      practice,
       blooped: day.blooped,
       ekadasi: day.type === 'ek',
     }
@@ -200,6 +211,8 @@ export interface SadhanaBucket {
   roundTarget: number
   bloops: number
   contribution: Record<ScoreComponent, number>
+  /** Minutes a day in each practice, an unlogged day counting as zero. */
+  practice: Record<string, number>
 }
 
 /** Days rolled up into weeks, months or years, by the same rules as the summary. */
@@ -211,6 +224,11 @@ export function sadhanaBuckets(rows: SadhanaRow[], grain: Grain): SadhanaBucket[
     const contribution = {} as Record<ScoreComponent, number>
     const parts = rs.map(contributions)
     for (const k of COMPONENTS) contribution[k] = parts.reduce((s, p) => s + p[k], 0) / n
+    const practice: Record<string, number> = {}
+    for (const r of rs) {
+      for (const [id, m] of Object.entries(r.practice)) practice[id] = (practice[id] ?? 0) + (r.logged ? m : 0)
+    }
+    for (const id of Object.keys(practice)) practice[id] = practice[id]! / n
     return {
       key,
       days: rs.length,
@@ -223,6 +241,7 @@ export function sadhanaBuckets(rows: SadhanaRow[], grain: Grain): SadhanaBucket[
       roundTarget: meanOf((r) => r.roundTarget),
       bloops: rs.filter((r) => r.logged && r.blooped).length,
       contribution,
+      practice,
     }
   })
 }
@@ -247,6 +266,8 @@ export interface PeriodFigures {
   reading: number | null
   seva: number | null
   program: number | null
+  /** Every practice's minutes, by box id, on the same terms as hearing. */
+  practice: Record<string, number | null>
   rounds: number | null
   bloops: number
   bloopFree: number
@@ -269,6 +290,9 @@ export function periodFigures(rows: SadhanaRow[], measure: Measure): PeriodFigur
   const minutes = (f: (r: SadhanaRow) => number) =>
     measure === 'median' ? median(logged.map(f)) : past.length ? avg(past.map((r) => (r.logged ? f(r) : 0))) : null
   const bloops = logged.filter((r) => r.blooped).length
+  const ids = new Set(rows.flatMap((r) => Object.keys(r.practice)))
+  const practice: Record<string, number | null> = {}
+  for (const id of ids) practice[id] = minutes((r) => r.practice[id] ?? 0)
   return {
     wake: clock(logged.map((r) => r.wakeMinutes)),
     sleep: clock(logged.map((r) => r.sleepMinutes)),
@@ -276,6 +300,7 @@ export function periodFigures(rows: SadhanaRow[], measure: Measure): PeriodFigur
     reading: minutes((r) => r.reading),
     seva: minutes((r) => r.seva),
     program: minutes((r) => r.score.components.morningProgram ?? 0),
+    practice,
     rounds: clock(logged.map((r) => r.rounds)),
     bloops,
     bloopFree: logged.length - bloops,

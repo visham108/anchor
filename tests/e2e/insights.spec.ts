@@ -73,7 +73,10 @@ test('the Routine lens sets a period against the one before, box by box', async 
 
   await openInsights(page, 'Routine')
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: '7 days' }).click()
-  await expect(page.getByRole('heading', { name: '2h 00m a day, 1h 00m more than the 7 days before' })).toBeVisible()
+  // Reading is the sādhana, study the rest; each side set against the week before.
+  await expect(page.getByRole('heading', { name: '25% of the time given went to sādhana: 30m a day, and 1h 30m to everything else' })).toBeVisible()
+  await expect(page.locator('.tile', { hasText: 'Sādhana a day' })).toContainText('−30m on the 7 days before')
+  await expect(page.locator('.tile', { hasText: 'The rest a day' })).toContainText('+1h 30m on the 7 days before')
   await expect(page.locator('.changes li', { hasText: 'Professional study' })).toContainText('new, 1h 30m a day')
   await expect(page.locator('.changes li', { hasText: 'Reading' })).toContainText('−30m a day')
 })
@@ -106,15 +109,21 @@ test('no axis prints the same label twice', async ({ page }) => {
   expect(new Set(labels).size).toBe(labels.length)
 })
 
-test('a calendar square opens the day it stands for, for every box or one', async ({ page }) => {
-  await logMinutes(page, 'Reading', 30)
-  await openInsights(page, 'Routine')
+test('Ārati and kīrtana count in sādhana immersion, with a figure of their own, but not in the score', async ({ page }) => {
+  await logMinutes(page, 'Ārati and kīrtana', 30)
+  await page.getByLabel('In bed at').fill('00:30')
+  await openInsights(page, 'Sādhana')
 
-  await page.getByRole('combobox', { name: 'Show' }).selectOption({ label: 'Reading' })
-  await expect(page.getByRole('heading', { name: 'Reading, day by day' })).toBeVisible()
-  await page.getByRole('button', { name: /12 Nov 2026: 30m to Reading$/ }).click()
-  await expect(page).toHaveURL(new RegExp(`#/day/${DAY}$`))
-  await expect(page.getByLabel('Reading minutes')).toHaveValue('30')
+  const tile = page.locator('.tile', { hasText: 'Ārati and kīrtana' })
+  await expect(tile).toContainText('in immersion, not the score')
+  // A line of its own among the practices, on the shared scale.
+  await expect(page.locator('.practices .pr', { hasText: 'Ārati and kīrtana' }).locator('svg')).toBeVisible()
+  await expect(page.locator('.barometer')).not.toContainText('Ārati')
+  // A bedtime after midnight is written as the clock reads, and said so.
+  const row = page.locator('.entries tr', { hasText: '12 Nov' })
+  await expect(row).toContainText('00:30')
+  await expect(row).toContainText('after midnight')
+  await expect(row).toContainText('30m')
 })
 
 test('the Sādhana lens scores what was entered, and says what it counted', async ({ page }) => {
@@ -128,6 +137,8 @@ test('the Sādhana lens scores what was entered, and says what it counted', asyn
   const barometer = page.locator('.barometer')
   await expect(barometer).toContainText('Japa')
   await expect(barometer.locator('.bigscore')).toContainText('0.')
+  await expect(page.getByRole('heading', { name: 'The japa target was reached on 1 of 1 day' })).toBeVisible()
+  await expect(page.getByText('How often each part of the morning program was kept')).toHaveCount(0)
 })
 
 test('the Together lens names what it is not showing', async ({ page }) => {
@@ -250,15 +261,18 @@ test('the daily entries open the day they stand for', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`#/day/${DAY}$`))
 })
 
-test('the Routine lens breaks the day down by category and by box', async ({ page }) => {
+test('the Routine lens sets the sādhana against the rest of the day, box by box', async ({ page }) => {
   await logMinutes(page, 'Professional work', 120)
   await logMinutes(page, 'Reading', 30)
   await openInsights(page, 'Routine')
 
-  await expect(page.getByRole('heading', { name: 'Professional and growth took the largest share, 80% of the time given' })).toBeVisible()
-  const box = page.locator('.byBox .bx', { hasText: 'Professional work' })
+  await expect(page.getByRole('heading', { name: '20% of the time given went to sādhana: 30m a day, and 2h 00m to everything else' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Reading leads the sādhana at 30m a day; Professional work leads the rest at 2h 00m' })).toBeVisible()
+  const box = page.locator('.side', { hasText: 'The rest' }).locator('.bx', { hasText: 'Professional work' })
   await expect(box).toContainText('2h 00m')
-  await expect(box).toContainText('80%')
+  await expect(box).toContainText('100%')
+  // No square-a-day calendar any more.
+  await expect(page.getByRole('combobox', { name: 'Show' })).toHaveCount(0)
 
   await page.getByRole('group', { name: 'Show by' }).getByRole('button', { name: 'Weekly' }).click()
   await expect(page.getByRole('heading', { name: 'Minutes engaged, weekly' })).toBeVisible()

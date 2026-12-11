@@ -953,35 +953,6 @@ input.eIn:hover { background: var(--track) }
 .hb small { color: var(--mute); font-size: 12px; font-weight: 400 }
 .hb.late .last b { color: var(--gold) }
 
-.cal { --cell: 15px; display: grid; gap: 14px }
-.cal[data-size="l"] { --cell: 22px }
-.cal[data-size="m"] { --cell: 18px }
-.calScroll { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; padding: 2px 2px 6px }
-.calDays {
-  display: grid; grid-template-rows: repeat(8, var(--cell)); gap: 3px; font-size: 12px; color: var(--mute); text-align: right; flex: none;
-  /* The grid opens scrolled to the newest week; the weekday names stay put. */
-  position: sticky; left: 0; z-index: 1; padding-right: 6px; margin-right: -6px; background: var(--panel);
-}
-.calDays span { line-height: var(--cell) }
-.calCols { display: grid; gap: 3px }
-.calMonths { display: grid; gap: 3px; font-size: 12px; color: var(--mute); line-height: var(--cell); white-space: nowrap }
-.calGrid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, var(--cell)); grid-auto-columns: var(--cell); gap: 3px }
-.calGrid .pad { width: var(--cell); height: var(--cell) }
-.calGrid button, .calKey i {
-  width: var(--cell); height: var(--cell); min-height: 0; padding: 0; border: 0; border-radius: 4px;
-  background: var(--track);
-}
-.calGrid button:hover { border: 0; box-shadow: inset 0 0 0 1.5px var(--gold) }
-.cal [data-l="1"] { background: color-mix(in srgb, var(--c) 30%, var(--track)) }
-.cal [data-l="2"] { background: color-mix(in srgb, var(--c) 55%, var(--track)) }
-.cal [data-l="3"] { background: color-mix(in srgb, var(--c) 78%, var(--track)) }
-.cal [data-l="4"] { background: var(--c) }
-.calGrid button.none, .calKey i.none { background: transparent; box-shadow: inset 0 0 0 1px var(--line2) }
-.calGrid button.rest { background-image: repeating-linear-gradient(135deg, var(--line2) 0 1.5px, transparent 1.5px 5px) }
-.calGrid button.td { box-shadow: inset 0 0 0 1.5px var(--gold) }
-.calKey { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--mute); font-size: 12.5px }
-.calKey i { display: inline-block; flex: none }
-.calKey .cuts { margin-left: 14px; display: inline-flex; align-items: center; gap: 6px }
 
 .split { display: flex; gap: 3px; height: 30px; margin: 4px 0 18px; border-radius: 10px; overflow: hidden }
 .split .sg { display: block; height: 100%; min-width: 6px; min-height: 0; padding: 0; border: 0; border-radius: 0; transition: opacity .2s ease, filter .2s ease }
@@ -1069,9 +1040,26 @@ input.eIn:hover { background: var(--track) }
 
 .entries { max-height: 460px }
 
-/* Where the time went: the ring of categories, then each category's boxes in
-   four fixed columns — name, bar, a day, share — so every row lines up. */
-.where { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 28px clamp(28px, 4vw, 56px); align-items: start }
+/* What each side is made of: sādhana beside the rest, each box in four fixed
+   columns — name, bar, a day, share — so every row lines up. */
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(28px, 4vw, 56px); align-items: start }
+.side > h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line2); font-family: var(--sans); font-size: 15px; font-weight: 600 }
+.side > h4 b { margin-left: auto; font-family: var(--serif); font-size: 28px; font-weight: 500; line-height: 1; font-variant-numeric: lining-nums }
+.side > h4 small { color: var(--mute); font-size: 12px; font-weight: 400 }
+.byBox .gh .gv { margin-left: auto; font-variant-numeric: tabular-nums }
+
+/* A day's two sides in one bar: sādhana from the left, the rest after it,
+   on one scale for every bar in the figure. */
+.pairs { display: grid; gap: 10px }
+.pair { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) max-content; gap: 4px 16px; align-items: center; font-size: 13.5px }
+.pair .lb { display: grid; font-weight: 500; line-height: 1.3 }
+.pair .lb small { color: var(--mute); font-size: 12px; font-weight: 400 }
+.pair .pb { display: flex; gap: 2px; height: 12px }
+.pair .pb i { display: block; height: 100%; min-width: 0 }
+.pair .pb .ps { background: var(--s); border-radius: 4px 0 0 4px }
+.pair .pb .pr2 { background: var(--ink); opacity: .72; border-radius: 0 4px 4px 0 }
+.pair .v { color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap }
+.pair .v b { color: var(--ink); font-weight: 600 }
 .byBox { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) max-content 3em; gap: 0 14px; font-size: 13.5px }
 .byBox .grp { display: contents }
 .byBox .gh { grid-column: 1 / -1; display: flex; align-items: center; padding: 14px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--mute); border-bottom: 1px solid var(--line2) }
@@ -1084,9 +1072,17 @@ input.eIn:hover { background: var(--track) }
 .byBox .bt i { position: relative; display: block; height: 6px; min-width: 2px; border-radius: 999px }
 .byBox .v { justify-content: flex-end; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap }
 .byBox .pc { justify-content: flex-end; font-weight: 600; font-variant-numeric: tabular-nums }
-.where .donut { grid-template-columns: minmax(0, 1fr); justify-items: stretch }
 .entries tr.none > * { color: var(--mute) }
 .entries .bl { color: var(--danger); font-weight: 600 }
+.entries .nx { display: block; color: var(--mute); font-size: 11px; line-height: 1.2 }
+
+/* The practices, a panel each on one shared scale: three across, two on a
+   tablet, one on a phone. */
+.practices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 26px 30px }
+.pr h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-family: var(--sans); font-size: 14px; font-weight: 600 }
+.pr h4 .dot { align-self: center }
+.pr h4 b { margin-left: auto; font-family: var(--serif); font-size: 22px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums }
+.pr h4 small { color: var(--mute); font-size: 12px; font-weight: 400 }
 .entries a { color: var(--ink); text-decoration-color: var(--line2); text-underline-offset: 3px }
 .tip span { font-weight: 400 }
 .legend .avgline { display: inline-block; width: 16px; height: 0; margin-right: 8px; border-top: 1.5px dotted var(--ink); opacity: .7 }
@@ -1281,7 +1277,9 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .jentries .jcard::before { display: none }
   .barometer { grid-template-columns: minmax(0, 1fr) }
   .immer { grid-template-columns: minmax(0, 1fr) }
-  .where { grid-template-columns: minmax(0, 1fr) }
+  .sides { grid-template-columns: minmax(0, 1fr) }
+  .pair { grid-template-columns: minmax(0, 1fr) max-content }
+  .pair .pb { grid-column: 1 / -1; grid-row: 2 }
 }
 
 @media (max-width: 719px) {
@@ -1346,7 +1344,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 
   .changes { grid-template-columns: minmax(0, 1fr) }
   .mv { grid-template-columns: minmax(0, 1fr) }
-  .cal[data-size] { --cell: 17px }
   /* Name across the top, then the four figures in a row beneath it. */
   .hb { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px }
   .hb .nm { grid-column: 1 / -1 }
