@@ -6,8 +6,18 @@ import { expect, test, type Page } from '@playwright/test'
  * storage — which also proves the two screens agree on what a day is.
  */
 
+/**
+ * The day these tests are read on. Insights counts back from today, so the
+ * clock is pinned: otherwise "28 days ago" becomes 29 overnight.
+ */
+const TODAY = new Date('2026-12-10T12:00:00')
+
 /** Well inside a 30-day range, and a fortnight clear of any Ekādaśī. */
 const DAY = '2026-11-12'
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setSystemTime(TODAY)
+})
 
 async function logMinutes(page: Page, box: string, minutes: number) {
   await page.goto(`/#/day/${DAY}`)
