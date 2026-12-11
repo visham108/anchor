@@ -554,8 +554,14 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
             key={p.key}
             type="button"
             className={`sk${focus && focus !== p.key ? ' dim' : ''}${focus === p.key ? ' on' : ''}`}
-            onPointerEnter={() => setFocus(p.key)}
-            onPointerLeave={() => setFocus((f) => (f === p.key ? null : f))}
+            aria-pressed={focus === p.key}
+            // A pointer picks out a part by resting on it; a finger, which leaves
+            // nothing resting, picks it with a tap and lets it go with another.
+            onPointerEnter={(e) => { if (e.pointerType !== 'touch') setFocus(p.key) }}
+            onPointerLeave={(e) => { if (e.pointerType !== 'touch') setFocus((f) => (f === p.key ? null : f)) }}
+            onPointerUp={(e) => { if (e.pointerType === 'touch') setFocus((f) => (f === p.key ? null : p.key)) }}
+            // Enter and Space click with no pointer at all (detail 0).
+            onClick={(e) => { if (e.detail === 0) setFocus((f) => (f === p.key ? null : p.key)) }}
           >
             <b>{pc.get(p.key) ?? 0}%</b>
             <span>

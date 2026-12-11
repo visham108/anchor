@@ -64,6 +64,31 @@ test('logged minutes reach the Routine lens, and it speaks in days and hours', a
   await expect(page.getByText(/minimums met/i)).toHaveCount(0)
 })
 
+test('a part of the split can be picked out by tap or key, and let go again', async ({ page }, info) => {
+  await logMinutes(page, 'Professional study', 120)
+  await logMinutes(page, 'Gym', 45)
+  await openInsights(page, 'Routine')
+
+  const key = page.locator('.splitk .sk', { hasText: 'Body' })
+  const other = page.locator('.splitk .sk', { hasText: 'Family' })
+  // Enter and Space work wherever there is a keyboard.
+  await key.focus()
+  await page.keyboard.press('Enter')
+  await expect(key).toHaveAttribute('aria-pressed', 'true')
+  await expect(other).toHaveClass(/\bdim\b/)
+  await page.keyboard.press('Enter')
+  await expect(key).toHaveAttribute('aria-pressed', 'false')
+
+  // A finger leaves no hover behind, so a tap holds the choice and a second tap lets it go.
+  if (info.project.name !== 'phone') return
+  await key.tap()
+  await expect(key).toHaveAttribute('aria-pressed', 'true')
+  await expect(other).toHaveClass(/\bdim\b/)
+  await key.tap()
+  await expect(key).toHaveAttribute('aria-pressed', 'false')
+  await expect(other).not.toHaveClass(/\bdim\b/)
+})
+
 test('the Balance lens sets a period against the one before, box by box', async ({ page }) => {
   // 4 December is in the last 7 days; 28 November in the 7 before them.
   await page.goto('/#/day/2026-11-28')
