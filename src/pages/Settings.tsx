@@ -63,7 +63,6 @@ export function SettingsPage() {
           <Boxes activities={activities} config={config} onChange={setActivities} />
           <Sadhana config={config} setConfig={setConfig} />
           <Week config={config} setConfig={setConfig} />
-          <Reminders config={config} setConfig={setConfig} />
           <Appearance config={config} setConfig={setConfig} />
           <Bring snapshot={snapshot} applySnapshot={applySnapshot} setActivities={setActivities} setConfig={setConfig} />
           <Take snapshot={snapshot} />
@@ -84,7 +83,7 @@ export function SettingsPage() {
 }
 
 const SECTIONS = [
-  'Account', 'The boxes', 'Sādhana', 'The week', 'Check-ins', 'Appearance',
+  'Account', 'The boxes', 'Sādhana', 'The week', 'Appearance',
   'Bring your history across', 'Take it with you', 'Danger',
 ]
 
@@ -453,39 +452,6 @@ function Week({ config, setConfig }: { config: Config; setConfig: ConfigSetter }
   )
 }
 
-function Reminders({ config, setConfig }: { config: Config; setConfig: ConfigSetter }) {
-  return (
-    <Block title="Check-ins" note="A quiet nudge while Anchor is open, and never between these hours.">
-      <div className="grid2">
-        <Field label="Every">
-          <NumberInput
-            min={1} max={24} step={1}
-            label="Hours between check-ins"
-            value={config.checkInHours}
-            onCommit={(checkInHours) => setConfig((c) => ({ ...c, checkInHours }))}
-          />
-        </Field>
-        <Field label="Quiet from">
-          <input
-            type="time"
-            aria-label="Quiet hours start"
-            value={config.quietFrom}
-            onChange={(e) => setConfig((c) => ({ ...c, quietFrom: e.target.value }))}
-          />
-        </Field>
-        <Field label="Quiet until">
-          <input
-            type="time"
-            aria-label="Quiet hours end"
-            value={config.quietTo}
-            onChange={(e) => setConfig((c) => ({ ...c, quietTo: e.target.value }))}
-          />
-        </Field>
-      </div>
-    </Block>
-  )
-}
-
 function Appearance({ config, setConfig }: { config: Config; setConfig: ConfigSetter }) {
   return (
     <Block title="Appearance">
@@ -517,12 +483,6 @@ function settingsChange(s: NonNullable<ImportPreview['settings']>, config: Confi
     const rounds = Math.min(200, Math.max(1, Math.round(s.japaEkadasiMinutes / config.minutesPerRound)))
     if (rounds !== config.japaEkadasiRounds) out.japaEkadasiRounds = rounds
   }
-  if (s.checkInHours && s.checkInHours > 0 && s.checkInHours <= 24 && s.checkInHours !== config.checkInHours) {
-    out.checkInHours = s.checkInHours
-  }
-  const clock = /^([01]\d|2[0-3]):[0-5]\d$/
-  if (s.quietFrom && clock.test(s.quietFrom) && s.quietFrom !== config.quietFrom) out.quietFrom = s.quietFrom
-  if (s.quietTo && clock.test(s.quietTo) && s.quietTo !== config.quietTo) out.quietTo = s.quietTo
   return out
 }
 
@@ -530,8 +490,6 @@ function describeSettings(c: Partial<Config>): string {
   const parts: string[] = []
   if (c.offDays) parts.push(c.offDays.length ? `${c.offDays.map((d) => WEEKDAYS[d]?.slice(0, 3)).join(', ')} as non-work days` : 'no non-work days')
   if (c.japaEkadasiRounds) parts.push(`${c.japaEkadasiRounds} rounds on Ekādaśī`)
-  if (c.checkInHours) parts.push(`a check-in every ${plural(c.checkInHours, 'hour')}`)
-  if (c.quietFrom || c.quietTo) parts.push(`quiet hours ${c.quietFrom ?? '…'} to ${c.quietTo ?? '…'}`)
   return parts.join('; ')
 }
 

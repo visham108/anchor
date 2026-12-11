@@ -142,9 +142,6 @@ export interface Config {
   immersionBasis: ImmersionBasis
   calendarPlace: string
   autoEkadasi: boolean
-  checkInHours: number
-  quietFrom: string
-  quietTo: string
   theme: ThemeChoice
   timezone: string
   /**
@@ -165,9 +162,6 @@ export const DEFAULT_CONFIG: Config = {
   immersionBasis: 'day',
   calendarPlace: 'new-delhi',
   autoEkadasi: true,
-  checkInHours: 3,
-  quietFrom: '22:00',
-  quietTo: '05:00',
   theme: 'system',
   timezone: 'Asia/Kolkata',
 }

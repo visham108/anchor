@@ -146,6 +146,11 @@ Bottom-centre dark pill, 7–9s, optional **Undo** in saffron.
 ---
 
 ## 5. Reminders / check-ins
+
+> **Not in Anchor.** Anchor does not send check-ins, so it offers no setting
+> for them; a Daily Timebox file's check-in and quiet-hour settings are not
+> brought in. What follows describes the old app.
+
 - Every N hours (default 3) while the app is open, outside quiet hours: chime (two-tone Web Audio bell) + toast + system notification: `4h 05m still open today. Japa 1h 20m, Study 2h, …`.
 - Needs a real push mechanism in the rebuild (see §8).
 

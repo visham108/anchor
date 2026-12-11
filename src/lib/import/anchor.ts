@@ -158,9 +158,6 @@ function readConfig(raw: unknown): Config {
     immersionBasis: oneOf(raw.immersionBasis, ['day', 'waking'] as const, d.immersionBasis),
     calendarPlace: str(raw.calendarPlace) || d.calendarPlace,
     autoEkadasi: typeof raw.autoEkadasi === 'boolean' ? raw.autoEkadasi : d.autoEkadasi,
-    checkInHours: count(raw.checkInHours, 24) ?? d.checkInHours,
-    quietFrom: time(raw.quietFrom) ?? d.quietFrom,
-    quietTo: time(raw.quietTo) ?? d.quietTo,
     theme: oneOf(raw.theme, ['system', 'light', 'dark'] as const, d.theme),
     timezone: str(raw.timezone) || d.timezone,
   }

@@ -59,9 +59,8 @@ describe('Timebox JSON import', () => {
     expect(result.days.some((d) => d.off === true)).toBe(true)
   })
 
-  it('reads the settings block', () => {
-    expect(result.settings?.checkInHours).toBe(3)
-    expect(result.settings?.quietFrom).toBe('22:00')
+  it('reads the settings block, leaving out check-ins, which Anchor does not send', () => {
+    expect(result.settings).toEqual({ japaEkadasiMinutes: 195, offDays: [] })
   })
 })
 

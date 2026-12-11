@@ -19,7 +19,7 @@ import { safeDay } from '../limits'
 export interface TimeboxImportResult {
   days: Day[]
   activities: Activity[] | null
-  settings: { japaEkadasiMinutes?: number; checkInHours?: number; quietFrom?: string; quietTo?: string; offDays?: number[] } | null
+  settings: { japaEkadasiMinutes?: number; offDays?: number[] } | null
   skipped: Array<{ key: string; reason: string }>
 }
 
@@ -140,13 +140,9 @@ export function importTimeboxJson(text: string): TimeboxImportResult {
   }
 
   const s = (root.settings ?? (root.cfg as Record<string, unknown>)) as Record<string, unknown> | undefined
-  const quiet = s?.quiet_hours as Record<string, unknown> | undefined
   const settings = s
     ? {
         japaEkadasiMinutes: Number(s.japa_ekadashi_minutes ?? s.japaEk) || undefined,
-        checkInHours: Number(s.checkin_every_hours ?? s.every) || undefined,
-        quietFrom: typeof quiet?.from === 'string' ? quiet.from : typeof s.qf === 'string' ? s.qf : undefined,
-        quietTo: typeof quiet?.to === 'string' ? quiet.to : typeof s.qt === 'string' ? s.qt : undefined,
         offDays: Array.isArray(s.non_work_days_by_default)
           ? (s.non_work_days_by_default as number[])
           : Array.isArray(s.offDays)
