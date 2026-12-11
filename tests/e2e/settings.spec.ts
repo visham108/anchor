@@ -114,6 +114,7 @@ test('both exports merge, and the overlap agrees', async ({ page }) => {
   // And the history is readable: a year's worth, not ten days. A year draws
   // a cell per box per day — four thousand of them — so this one gets room.
   await page.goto('/#/insights')
+  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Balance', exact: true }).click()
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'This year' }).click()
   await expect(page.getByText(/given across 34\d of 34\d days/)).toBeVisible({ timeout: 20_000 })
 })

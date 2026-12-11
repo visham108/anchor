@@ -8,14 +8,16 @@ import { JournalLens } from './insights/JournalLens'
 import { usePageTitle } from '../lib/title'
 import { Link } from 'react-router-dom'
 import { TogetherLens } from './insights/TogetherLens'
+import { BalanceLens } from './insights/BalanceLens'
 
 // 'boxes' is kept as the stored value so a remembered choice still opens the
 // same lens; only its name changed, to what it is: the daily routine.
-type Lens = 'boxes' | 'sadhana' | 'journal' | 'together'
+type Lens = 'boxes' | 'sadhana' | 'balance' | 'journal' | 'together'
 
 const LENSES: Array<{ value: Lens; label: string }> = [
-  { value: 'boxes', label: 'Routine' },
   { value: 'sadhana', label: 'Sādhana' },
+  { value: 'boxes', label: 'Routine' },
+  { value: 'balance', label: 'Balance' },
   { value: 'journal', label: 'Journal' },
   { value: 'together', label: 'Together' },
 ]
@@ -141,7 +143,8 @@ export function Insights() {
             )}
           </div>
           <p className="lensNote">
-            {state.lens === 'boxes' && 'The whole daily routine, in time given — no scores. Today is shown but never counted.'}
+            {state.lens === 'boxes' && 'The routine outside sādhana — work, family, body, projects — in time given. Today is shown but never counted.'}
+            {state.lens === 'balance' && 'Sādhana and the routine side by side, in time given. Today is shown but never counted.'}
             {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
             {state.lens === 'journal' && 'What was written, and what it was about.'}
             {state.lens === 'together' && 'Associations across the three, never causes.'}
@@ -160,6 +163,7 @@ export function Insights() {
           <h2 className="sr">{LENSES.find((l) => l.value === state.lens)?.label}</h2>
           {state.lens === 'boxes' && <RoutineLens range={range} />}
           {state.lens === 'sadhana' && <SadhanaLens range={range} />}
+          {state.lens === 'balance' && <BalanceLens range={range} />}
           {state.lens === 'journal' && <JournalLens range={range} />}
           {state.lens === 'together' && <TogetherLens range={range} />}
         </div>

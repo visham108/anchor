@@ -14,7 +14,9 @@ import {
   type Measure, type SadhanaRow,
 } from '../../lib/insights/sadhana'
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Grain } from '../../lib/insights/trend'
-import type { Range } from '../../lib/insights/range'
+import { rangeDays, type Range } from '../../lib/insights/range'
+import { dayRows, habits } from '../../lib/insights/routine'
+import { HabitsFigure } from './parts'
 import { useStore } from '../../state/store'
 import { plural } from '../../lib/plural'
 import { shares } from '../../lib/percent'
@@ -99,6 +101,10 @@ export function SadhanaLens({ range }: { range: Range }) {
   const figures = useMemo(() => periodFigures(rows, measure), [rows, measure])
   const buckets = useMemo(() => sadhanaBuckets(rows, grain), [rows, grain])
   const weekdays = useMemo(() => scoreByWeekday(rows), [rows])
+  const kept = useMemo(
+    () => habits(activities, dayRows(activities, dayFor, config, rangeDays(range), today), today).filter((h) => h.activity.category === 's'),
+    [activities, dayFor, config, range, today],
+  )
 
   // Badges read the whole history, not the range — a lifetime is a lifetime.
   const badges = useMemo(() => {
@@ -474,6 +480,8 @@ export function SadhanaLens({ range }: { range: Range }) {
       >
         <EntriesTable rows={newestFirst} extra={unscored} />
       </Figure>
+
+      <HabitsFigure habits={kept} from={range.from} rangeLabel={range.label} what="spiritual" />
 
       <Figure
         wide

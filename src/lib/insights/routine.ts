@@ -25,6 +25,8 @@ export interface DayRow {
   spiritual: number
   /** Everything else: work, family, body, projects. */
   rest: number
+  /** The minimums the routine boxes asked of the day. */
+  restAsked: number
   byBox: Record<string, number>
   /** Boxes asked for that day: a minimum above zero. */
   asked: Record<string, boolean>
@@ -51,12 +53,15 @@ export function dayRows(
     const asked: Record<string, boolean> = {}
     let minutes = 0
     let spiritual = 0
+    let restAsked = 0
     for (const a of live) {
       // Japa is read from its rounds when they are known, as immersion reads
       // it, so the two lenses never disagree about a day's japa.
       const m = a.id === 'japa' && day.japaRounds != null ? day.japaRounds * config.minutesPerRound : mins(a, day)
       byBox[a.id] = m
-      asked[a.id] = target(a, day, config) > 0
+      const t = target(a, day, config)
+      asked[a.id] = t > 0
+      if (a.category !== 's') restAsked += t
       minutes += m
       if (a.category === 's') spiritual += m
     }
@@ -67,6 +72,7 @@ export function dayRows(
       minutes,
       spiritual,
       rest: minutes - spiritual,
+      restAsked,
       byBox,
       asked,
       wake: toMinutes(day.wakeAt),
