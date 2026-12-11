@@ -1106,8 +1106,10 @@ input.eIn:hover { background: var(--track) }
 .findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 30px 44px }
 .finding { display: grid; gap: 18px; align-content: start; padding-top: 18px; border-top: 1px solid var(--line2) }
 .finding p { margin: 0; font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.3 }
-.finding .arms { display: grid; gap: 12px }
-.finding .arm { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 4px 12px; align-items: center }
+.finding .arms { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 12px }
+/* The arms share their columns, so both bars end where the wider figure begins. */
+.finding .arm { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) max-content; gap: 4px 12px; align-items: center }
+@supports (grid-template-columns: subgrid) { .finding .arm { grid-template-columns: subgrid } }
 .finding .arm .lab { font-size: 12.5px }
 .finding .arm .bt { grid-column: 1; position: relative; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden }
 .finding .arm .bt i { position: absolute; inset: 0 auto 0 0; border-radius: 999px }
@@ -1121,7 +1123,8 @@ input.eIn:hover { background: var(--track) }
 
 .seals { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: 10px }
 .seal {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center;
+  /* Top-aligned, so the names across a row start on one line however long the line under them. */
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start;
   padding: 14px 16px; border-radius: 22px; background: var(--panel2); border: 1px solid var(--line);
 }
 .seal.on { background: var(--goldwash); border-color: color-mix(in srgb, var(--gold) 36%, transparent) }
@@ -1435,6 +1438,26 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 }
 @supports (grid-template-rows: subgrid) {
   @media (max-width: 719px) { .tiles { --row: 18px } }
+}
+/*
+ * Charts side by side share a header row and a body row, so a title that
+ * runs a line longer in one card does not push its plot below its
+ * neighbour's: the plots of a pair start on the same line. A ring, shorter
+ * than a plot, sits in the middle of the room the plot makes. A list has no
+ * axis to line up with, so it runs on under its own heading.
+ */
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 1041px) {
+    .ins { --row: 18px; row-gap: 0; margin-bottom: calc(-1 * var(--row)) }
+    .ins > .card2 { grid-row: span 2; margin-bottom: var(--row) }
+    .ins > .card2:has(> .fbody > :is(.fig2, .donut)) { display: grid; grid-template-rows: subgrid; row-gap: 0 }
+    .ins > .card2 > .fbody:has(> .donut:only-child) { align-self: center }
+  }
+}
+/* A finding's sentence and its bars: the bars of a row start on one line. */
+@supports (grid-template-rows: subgrid) {
+  .findings { --row: 30px; row-gap: 0; margin-bottom: calc(-1 * var(--row)) }
+  .findings > .finding { grid-row: span 2; grid-template-rows: subgrid; margin-bottom: var(--row) }
 }
 
 /* ─────────────────────────────── motion ────────────────────────────── */

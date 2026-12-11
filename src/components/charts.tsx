@@ -129,7 +129,8 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
           )}
         </div>
       </div>
-      {showTable && table ? table : children}
+      {/* One body under one header: a pair of cards side by side shares both rows. */}
+      <div className="fbody">{showTable && table ? table : children}</div>
     </section>
   )
 }
@@ -408,7 +409,7 @@ function r_last(runs: Array<Array<[number, number]>>): [number, number] | null {
 }
 
 /** Columns over a small set of names — weekdays, weeks, months. */
-export function Columns({ bars, format, height = 240, colour = 'var(--s)', max, empty, integer, minutes }: {
+export function Columns({ bars, format, height = 280, colour = 'var(--s)', max, empty, integer, minutes }: {
   bars: Array<{ key: string; label: string; value: number; dim?: boolean; title?: string }>
   format: (v: number) => string
   height?: number

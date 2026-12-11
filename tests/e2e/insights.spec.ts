@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -103,6 +104,24 @@ test('figures side by side stay level when one label wraps', async ({ page }, in
   const lines = await name.locator('span').first().evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize)))
   expect(lines).toBeGreaterThan(1)
   for (const part of ['b', 'small']) expect(Math.abs((await top(name, part)) - (await top(beside, part)))).toBeLessThan(1.5)
+})
+
+test('on a wide screen, two charts side by side start their plots on one line', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'On a phone the charts stand one above the other.')
+  await page.goto('/#/settings')
+  await page.getByLabel('A file to bring in').setInputFiles(fileURLToPath(new URL('../fixtures/sadhana-sample.csv', import.meta.url)))
+  await expect(page.locator('.prev')).toBeVisible({ timeout: 20_000 })
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.locator('.prev')).toHaveCount(0)
+
+  await openInsights(page, 'Sādhana')
+  // Immersion's caption runs a line shorter than the Score's beside it.
+  const plot = (title: string) =>
+    page.locator('.card2', { has: page.getByRole('heading', { name: title, exact: true }) }).locator('.fig2').first()
+  const [a, b] = [await plot('Immersion').boundingBox(), await plot('Score').boundingBox()]
+  expect(a && b).toBeTruthy()
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(1.5)
+  expect(Math.abs(a!.height - b!.height)).toBeLessThan(1.5)
 })
 
 test('the Balance lens sets a period against the one before, box by box', async ({ page }) => {
