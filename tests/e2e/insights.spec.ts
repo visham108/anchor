@@ -89,6 +89,22 @@ test('a part of the split can be picked out by tap or key, and let go again', as
   await expect(other).not.toHaveClass(/\bdim\b/)
 })
 
+test('figures side by side stay level when one label wraps', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'On a wide screen the labels do not wrap.')
+  await logMinutes(page, 'Professional study', 120)
+  await logMinutes(page, 'Teaching children', 40)
+  await openInsights(page, 'Routine')
+
+  const items = page.locator('.splitk .sk')
+  const name = items.filter({ hasText: 'Professional and growth' })
+  const beside = items.filter({ hasText: 'Family' })
+  const top = (l: typeof items, part: string) => l.locator(part).evaluate((e) => e.getBoundingClientRect().top)
+  // The name wraps onto a second line on a phone, which is the case that matters.
+  const lines = await name.locator('span').first().evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize)))
+  expect(lines).toBeGreaterThan(1)
+  for (const part of ['b', 'small']) expect(Math.abs((await top(name, part)) - (await top(beside, part)))).toBeLessThan(1.5)
+})
+
 test('the Balance lens sets a period against the one before, box by box', async ({ page }) => {
   // 4 December is in the last 7 days; 28 November in the 7 before them.
   await page.goto('/#/day/2026-11-28')

@@ -967,7 +967,8 @@ input.eIn:hover { background: var(--track) }
 .splitk { display: grid; grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); gap: 12px 18px }
 .splitk .sk {
   display: grid; align-content: start; justify-items: start; gap: 2px;
-  margin: -8px -10px; padding: 8px 10px; min-height: 0; border-color: transparent;
+  /* Margin, border and padding cancel out, so the text stands where the tiles' text does. */
+  margin: -8px -10px; padding: 7px 9px; min-height: 0; border-color: transparent;
   border-radius: 16px; text-align: left; font-weight: 400;
   /* A button centres its content by default; a key reads from the left. */
   justify-content: start; justify-self: stretch;
@@ -982,7 +983,9 @@ input.eIn:hover { background: var(--track) }
 /* Figures under a key stand clear of it, so their rules never read as its underline. */
 .splitk + .tiles { margin-top: 30px }
 .splitk b { display: block; font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums }
-.splitk .sk > span { display: flex; align-items: center; color: var(--ink); font-size: 13.5px; font-weight: 500 }
+.splitk .sk > span { display: flex; align-items: flex-start; color: var(--ink); font-size: 13.5px; font-weight: 500 }
+/* The dot sits on the first line of a name that wraps, not between its lines. */
+.splitk .sk > span > .dot { margin-top: calc((1.2em - 9px) / 2) }
 .splitk small { color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums }
 
 .brows { display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) max-content; gap: 12px 16px; align-items: center; font-size: 13.5px }
@@ -1403,6 +1406,35 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .strand { gap: 2px }
   .statement b { font-size: 64px }
   .stats { grid-template-columns: repeat(3, minmax(0, auto)) }
+}
+
+/* ──────────────────────────── rows that line up ─────────────────────────── */
+/*
+ * Figures set side by side share their row heights: when one label wraps to
+ * two lines, the line under it drops in every item of that row, not in its
+ * own alone, so figures stay level with figures and notes with notes.
+ * Where subgrid is unknown, each item keeps its own rows as before.
+ */
+@supports (grid-template-rows: subgrid) {
+  .tiles > *, .splitk > .sk, .lamps > .lamp { grid-row: span 3; grid-template-rows: subgrid }
+  /* A button centres what it holds; here each line starts at the top of its row. */
+  .splitk > .sk, .lamps > .lamp { align-items: start }
+  .stats > div { grid-row: span 2; grid-template-rows: subgrid }
+  /*
+   * A grid's row gap would fall between the lines inside an item too, so the
+   * space between rows of items moves onto the items; the grid gives the last
+   * row's space back, and what follows stands where it stood.
+   */
+  .tiles { --row: 22px }
+  .splitk { --row: 12px }
+  .lamps { --row: 10px }
+  .tiles, .splitk, .lamps { row-gap: 0; margin-bottom: calc(-1 * var(--row)) }
+  .tiles > *, .lamps > .lamp { margin-bottom: var(--row) }
+  /* A key item already overhangs its row by 8px, to give its outline room. */
+  .splitk > .sk { margin-bottom: calc(var(--row) - 8px) }
+}
+@supports (grid-template-rows: subgrid) {
+  @media (max-width: 719px) { .tiles { --row: 18px } }
 }
 
 /* ─────────────────────────────── motion ────────────────────────────── */
