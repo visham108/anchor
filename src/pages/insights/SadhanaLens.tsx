@@ -84,7 +84,6 @@ export function SadhanaLens({ range }: { range: Range }) {
   const { activities, config, dayFor, days: stored, today } = useStore()
   const [unit, setUnit] = useState<Unit>('hours')
   const [measure, setMeasure] = useState<Measure>('average')
-  const [view, setView] = useState<'together' | 'apart'>('together')
   const span = useMemo(() => sadhanaSeries(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
   const [grainChoice, setGrain] = useState<Grain | null>(null)
   const grain = grainChoice ?? defaultGrain(span.length)
@@ -170,10 +169,6 @@ export function SadhanaLens({ range }: { range: Range }) {
   }))
   const practicePoints = (id: string) =>
     buckets.map((b, j) => ({ x: b.key, y: j < (startsAt.get(id) ?? 0) ? null : b.practice[id] ?? 0 }))
-  // One top for every practice's panel, on whole half-hours, so a tall line
-  // means more time wherever it is drawn.
-  const practiceMax = Math.max(0, ...buckets.flatMap((b) => practices.map((p) => b.practice[p.id] ?? 0)))
-  const practiceTop = Math.max(30, Math.ceil(practiceMax / 30) * 30)
 
   return (
     <>
@@ -386,10 +381,8 @@ export function SadhanaLens({ range }: { range: Range }) {
       </Figure>
 
       <Figure
-        wide
         title={practiceTitle(practices, figures.practice)}
-        note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}. ${view === 'together' ? 'Pick a name below to bring its line forward.' : 'Each on its own, all on one scale so the panels can be set against each other.'} A day with nothing recorded counts as zero and is a gap in the line; a practice's line begins on its first day. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
-        aside={<Seg label="Practices" value={view} options={[{ value: 'together', label: 'Together' }, { value: 'apart', label: 'Apart' }]} onChange={setView} />}
+        note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}. Pick a name below to bring its line forward. A day with nothing recorded counts as zero and is a gap in the line; a practice's line begins on its first day. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
         table={
           <DataTable
             columns={[{ key: 'd', label: 'Period', lead: true }, ...practices.map((p) => ({ key: p.id, label: p.name }))]}
@@ -397,40 +390,13 @@ export function SadhanaLens({ range }: { range: Range }) {
           />
         }
       >
-        {view === 'together' ? (
-          <TimeLine
-            format={hm}
-            minutes
-            xLabel={axis}
-            tipLabel={tip}
-            series={practices.map((p) => ({ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', ...line, points: practicePoints(p.id) }))}
-          />
-        ) : (
-        <div className="practices">
-          {practices.map((p) => {
-            const avg = figures.practice[p.id]
-            return (
-              <div className="pr" key={p.id}>
-                <h4>
-                  <span className="dot" style={{ background: PRACTICE_COLOUR[p.id] ?? 'var(--ink)' }} />
-                  {p.name}
-                  <b>{avg == null ? '—' : hm(avg)}</b>
-                  <small>{measure === 'average' ? 'a day' : 'a day, median'}</small>
-                </h4>
-                <TimeLine
-                  height={150}
-                  format={hm}
-                  axis={[0, practiceTop / 2, practiceTop]}
-                  max={practiceTop}
-                  xLabel={axis}
-                  tipLabel={tip}
-                  series={[{ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', area: true, ...line, points: practicePoints(p.id) }]}
-                />
-              </div>
-            )
-          })}
-        </div>
-        )}
+        <TimeLine
+          format={hm}
+          minutes
+          xLabel={axis}
+          tipLabel={tip}
+          series={practices.map((p) => ({ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', ...line, points: practicePoints(p.id) }))}
+        />
       </Figure>
 
       <Figure

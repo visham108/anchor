@@ -122,6 +122,14 @@ test('on a wide screen, two charts side by side start their plots on one line', 
   expect(a && b).toBeTruthy()
   expect(Math.abs(a!.y - b!.y)).toBeLessThan(1.5)
   expect(Math.abs(a!.height - b!.height)).toBeLessThan(1.5)
+
+  // The weekday radar and the practices chart share a row, half each.
+  const radar = await page.locator('.card2', { hasText: 'scores highest' }).boundingBox()
+  const practices = await page.locator('.card2', { hasText: 'took the most time' }).boundingBox()
+  expect(radar && practices).toBeTruthy()
+  expect(Math.abs(radar!.y - practices!.y)).toBeLessThan(1.5)
+  expect(Math.abs(radar!.width - practices!.width)).toBeLessThan(1.5)
+  expect(practices!.x).toBeGreaterThan(radar!.x + radar!.width)
 })
 
 test('the Balance lens sets a period against the one before, box by box', async ({ page }) => {
@@ -179,15 +187,12 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
   const tile = page.locator('.tile', { hasText: 'Ārati and kīrtana' })
   await expect(tile).toContainText('in immersion, not the score')
   // Every practice is a line on one chart, and any one can be brought forward.
-  const card = page.locator('.card2', { has: page.getByRole('group', { name: 'Practices' }) })
+  const card = page.locator('.card2', { has: page.getByRole('button', { name: 'Ārati and kīrtana' }) })
   await expect(card.locator('.fig2 svg')).toHaveCount(1)
   const pick = card.getByRole('button', { name: 'Ārati and kīrtana' })
   await pick.click()
   await expect(pick).toHaveAttribute('aria-pressed', 'true')
   await expect(card.getByRole('button', { name: 'Japa' })).toHaveClass(/\bdim\b/)
-  // Apart, it has a panel of its own, on the scale the others share.
-  await card.getByRole('group', { name: 'Practices' }).getByRole('button', { name: 'Apart' }).click()
-  await expect(card.locator('.practices .pr', { hasText: 'Ārati and kīrtana' }).locator('svg')).toBeVisible()
   await expect(page.locator('.barometer')).not.toContainText('Ārati')
   // A bedtime after midnight is written as the clock reads, and said so.
   const row = page.locator('.entries tr', { hasText: '12 Nov' })
