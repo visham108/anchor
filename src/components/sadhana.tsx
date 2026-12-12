@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Config, Day, MorningProgram } from '../lib/types'
 import { hm, isTime } from '../lib/date'
 import { japaRoundTarget, withJapaRounds } from '../lib/day'
@@ -211,6 +212,7 @@ export function MorningProgramLamps({
   bloopNote: string
   onBloop: (blooped: boolean, note: string) => void
 }) {
+  const hintId = useId()
   const rows = programBreakdown(program)
   const got = rows.reduce((s, r) => s + r.points, 0)
 
@@ -246,13 +248,21 @@ export function MorningProgramLamps({
         <div className="bloop">
           <button
             type="button"
-            className="quiet"
-            aria-pressed={blooped}
+            role="switch"
+            className="bloopSwitch"
+            aria-checked={blooped}
+            aria-describedby={hintId}
             onClick={() => onBloop(!blooped, blooped ? '' : bloopNote)}
           >
+            <span className="track" aria-hidden="true"><span className="knob" /></span>
             Bloop
           </button>
-          <span className="hint">Counted on its own, never in the score.</span>
+          <span className="hint" id={hintId}>
+            {blooped
+              ? 'Marked for today. Tap again to take it back.'
+              : 'Slipped today? Tap to mark it.'}{' '}
+            Counted on its own, never in the score.
+          </span>
         </div>
       </div>
       {blooped && (

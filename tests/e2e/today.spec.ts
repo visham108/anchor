@@ -447,3 +447,42 @@ test('immersion past 100% keeps its figure and says why', async ({ page }) => {
   await page.getByLabel('In bed at').fill('21:00')
   await expect(immersion.locator('.over')).toHaveCount(0)
 })
+
+test('Bloop is a switch: red when on, a note to go with it, and never in the score', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const bloop = page.getByRole('switch', { name: 'Bloop' })
+  const score = page.locator('.score .scoreTop .n')
+  await page.getByLabel('Japa rounds').fill('8')
+  await expect(score).not.toHaveText('—')
+  const before = await score.innerText()
+
+  await expect(bloop).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByPlaceholder('What led to it')).toHaveCount(0)
+
+  await bloop.click()
+  await expect(bloop).toHaveAttribute('aria-checked', 'true')
+  // On is the danger red, on the track and on the word, whatever the theme.
+  // Polled, because the colours ease in.
+  const colours = () =>
+    bloop.evaluate((b) => {
+      const probe = document.createElement('span')
+      probe.style.color = 'var(--danger)'
+      b.append(probe)
+      const red = getComputedStyle(probe).color
+      probe.remove()
+      const track = getComputedStyle(b.querySelector('.track')!).backgroundColor
+      return { track: track === red, word: getComputedStyle(b).color === red }
+    })
+  await expect.poll(colours).toEqual({ track: true, word: true })
+  await expect(score).toHaveText(before)
+
+  await page.getByPlaceholder('What led to it').fill('Late night')
+  await page.waitForTimeout(900) // the store writes a moment after the keystroke
+  await page.reload()
+  await expect(page.getByRole('switch', { name: 'Bloop' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByPlaceholder('What led to it')).toHaveValue('Late night')
+
+  await page.getByRole('switch', { name: 'Bloop' }).click()
+  await expect(page.getByRole('switch', { name: 'Bloop' })).toHaveAttribute('aria-checked', 'false')
+  await expect(page.getByPlaceholder('What led to it')).toHaveCount(0)
+})
