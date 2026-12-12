@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { Activity, CategoryKey, Config, Day } from '../lib/types'
 import { CATEGORIES } from '../lib/types'
 import { hm } from '../lib/date'
@@ -174,7 +174,7 @@ export function Mala({
                 onClick={() => onPickBox?.(s.activity)}
               >
                 <path d={arcPath(R, s.from, s.to)} className="track" style={{ stroke: colour }} />
-                {s.got > 0 && <path d={arcPath(R, s.from, fillTo)} className="fill" style={{ stroke: colour }} />}
+                {s.got > 0 && <path d={arcPath(R, s.from, fillTo)} className="fill" pathLength={1} style={{ stroke: colour }} />}
                 {/* A wider, invisible band, so a finger finds the section. */}
                 <path d={arcPath(R, s.from, s.to)} className="hit" />
               </g>
@@ -205,6 +205,42 @@ export function Mala({
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/**
+ * The same ring, still and small, for Home: every section and its fill, and
+ * the gold arc for time beyond, with whatever the caller puts in the middle.
+ * It is a picture, not a control; whatever wraps it does the pressing.
+ */
+export function DayRing({ activities, day, config, children }: {
+  activities: Activity[]
+  day: Day
+  config: Config
+  children?: ReactNode
+}) {
+  const sections = ringSections(activities, day, config)
+  const whole = budget(activities, day, config)
+  const beyond = extra(activities, day, config)
+  const beyondSweep = whole ? Math.min(1, beyond / whole) * 360 : 0
+  return (
+    <div className="dayRing">
+      <svg viewBox={`0 0 ${BOX} ${BOX}`} aria-hidden="true">
+        {!sections.length && <circle cx={C} cy={C} r={R} className="restTrack" />}
+        {sections.map((s) => {
+          const colour = `var(--${s.activity.category})`
+          const fillTo = s.from + (s.want ? (s.got / s.want) * (s.to - s.from) : 0)
+          return (
+            <g key={s.activity.id}>
+              <path d={arcPath(R, s.from, s.to)} className="track" style={{ stroke: colour }} />
+              {s.got > 0 && <path d={arcPath(R, s.from, fillTo)} className="fill" pathLength={1} style={{ stroke: colour }} />}
+            </g>
+          )
+        })}
+        {beyond > 0 && <path d={arcPath(R + WIDTH / 2 + 8, 0, Math.max(1.5, beyondSweep))} className="beyond" />}
+      </svg>
+      <div className="ringMid">{children}</div>
     </div>
   )
 }

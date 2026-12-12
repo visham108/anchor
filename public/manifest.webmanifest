@@ -16,6 +16,7 @@
     { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Log today", "short_name": "Today", "url": "./#/today" },
     { "name": "Write a note", "short_name": "Note", "url": "./#/journal" },
     { "name": "Insights", "short_name": "Insights", "url": "./#/insights" }
   ]

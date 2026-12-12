@@ -1,6 +1,7 @@
-import type { DevoteeType } from '../types'
+import type { Activity, Config, Day, DevoteeType } from '../types'
 import { daysBetween, toMinutes } from '../date'
-import type { DayScore } from './scoring'
+import { isTracked, minutesReader } from '../day'
+import { scoreDay, type DayScore } from './scoring'
 
 /**
  * Streak badges, carried over from the Sādhana app with its two readings:
@@ -181,4 +182,30 @@ export function evaluateBadge(
 export function evaluateBadges(days: BadgeDay[], devoteeType: DevoteeType, today: string): BadgeStatus[] {
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date))
   return BADGES.map((def) => evaluateBadge(def, sorted, devoteeType, today))
+}
+
+/**
+ * The whole record as the badges read it: logged days only, oldest first.
+ * Today is never counted against a run: a wake time logged this morning must
+ * not end a streak that tonight's bedtime may still complete.
+ */
+export function badgeHistory(stored: Record<string, Day>, activities: Activity[], config: Config, today: string): BadgeDay[] {
+  const live = activities.filter((a) => a.enabled)
+  return Object.values(stored)
+    .filter((d) => d.date !== today && isTracked(d))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((d) => {
+      const get = minutesReader(live, d)
+      const score = scoreDay(d, config, get)
+      return {
+        date: d.date,
+        score,
+        japaRounds: d.japaRounds ?? 0,
+        hearingMinutes: get('hear'),
+        readingMinutes: get('read'),
+        sevaMinutes: get('seva'),
+        wakeAt: d.wakeAt,
+        morningProgramScore: score.components.morningProgram ?? 0,
+      }
+    })
 }

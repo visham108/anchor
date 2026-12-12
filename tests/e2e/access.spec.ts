@@ -12,6 +12,8 @@ async function write(page: Page, body: string) {
 
 test('every page has its own title', async ({ page }) => {
   await page.goto('/#/')
+  await expect(page).toHaveTitle('Home · Anchor')
+  await page.goto('/#/today')
   await expect(page).toHaveTitle(/^Today, \d{1,2} [A-Z][a-z]+ · Anchor$/)
   await page.goto('/#/day/2026-11-12')
   await expect(page).toHaveTitle(/^12 November( 2026)? · Anchor$/)
@@ -102,7 +104,7 @@ test('the palette closes on Escape wherever focus is, and its options are not bu
 test('an empty Insights page links to Today and to importing', async ({ page }) => {
   await page.goto('/#/insights')
   const empty = page.locator('.empty')
-  await expect(empty.getByRole('link', { name: 'Fill in today' })).toHaveAttribute('href', '#/')
+  await expect(empty.getByRole('link', { name: 'Fill in today' })).toHaveAttribute('href', '#/today')
   await empty.getByRole('link', { name: 'bring your history across' }).click()
   await expect(page).toHaveURL(/#\/settings\?go=import$/)
   await expect(page.getByRole('heading', { name: 'Bring your history across' })).toBeFocused()

@@ -168,8 +168,9 @@ svg { flex: none }
 
 /* ───────────────────────────── controls ───────────────────────────── */
 
-button {
+button, .btn {
   cursor: pointer;
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -185,8 +186,8 @@ button {
   line-height: 1.2;
   transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .12s ease, opacity .18s ease;
 }
-button:hover:not([disabled]) { border-color: color-mix(in srgb, var(--gold) 60%, var(--line2)) }
-button:active:not([disabled]) { transform: scale(.97) }
+button:hover:not([disabled]), .btn:hover { border-color: color-mix(in srgb, var(--gold) 60%, var(--line2)) }
+button:active:not([disabled]), .btn:active { transform: scale(.97) }
 button[disabled] { opacity: .38; cursor: default }
 
 /* The one thing a screen wants done: gold, the colour of the silk. */
@@ -197,7 +198,7 @@ button[disabled] { opacity: .38; cursor: default }
   font-weight: 600;
 }
 .go[disabled] { background: transparent; border-color: var(--line2); color: var(--faint); opacity: 1 }
-.go:hover:not([disabled]) { background: color-mix(in srgb, var(--gold) 86%, var(--ink)); border-color: transparent }
+.go:hover:not([disabled]), .btn.go:hover { background: color-mix(in srgb, var(--gold) 86%, var(--ink)); border-color: transparent }
 
 .ghost { background: transparent }
 .quiet { border-color: transparent; color: var(--mute); padding: 0 12px }
@@ -920,6 +921,163 @@ input.eIn:hover { background: var(--track) }
 .jtags .tg { min-height: 0; padding: 0; border: 0; border-radius: 4px; font-size: 13px; font-weight: 500; color: var(--gold) }
 .jtags .tg:hover:not([disabled]) { text-decoration: underline; border: 0 }
 
+/* ─────────────────────────────── home ──────────────────────────────── */
+
+.homeHead { margin-bottom: clamp(22px, 3.4vw, 40px) }
+.homeHead h1 { font-size: clamp(44px, 6vw, 72px) }
+.home h2 { font-size: clamp(24px, 2.4vw, 30px); font-weight: 500 }
+
+/* The one bold piece: today's ring, and the way into it. */
+.homeHero {
+  display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: clamp(26px, 5vw, 72px); align-items: center;
+  margin-bottom: clamp(40px, 5.6vw, 76px);
+}
+.ringLink { display: block; border-radius: 50%; text-decoration: none; color: inherit }
+.ringLink:hover .dayRing svg { transform: scale(1.015) }
+.dayRing { position: relative; width: 100%; aspect-ratio: 1 }
+.dayRing svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform .3s ease }
+.dayRing .restTrack { fill: none; stroke: var(--track); stroke-width: 22 }
+.dayRing .track { fill: none; stroke-width: 22; stroke-opacity: .2 }
+.dayRing .fill { fill: none; stroke-width: 22 }
+.dayRing .beyond { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round }
+.ringMid {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+  gap: 6px; text-align: center; pointer-events: none;
+}
+.ringMid b {
+  font-family: var(--serif); font-weight: 500; line-height: .9; letter-spacing: -.02em;
+  font-size: clamp(50px, 6vw, 72px); font-variant-numeric: lining-nums tabular-nums;
+}
+.ringMid span { font-size: 13px; color: var(--mute); max-width: 11em }
+.homeNow { display: grid; gap: 22px; align-content: center; justify-items: start }
+.homeLead {
+  margin: 0; font-family: var(--serif); font-weight: 500; line-height: 1;
+  font-size: clamp(34px, 4.2vw, 54px); letter-spacing: -.015em;
+}
+.homeNow .stats { width: 100% }
+.homeNow .go { min-height: 50px; padding: 0 28px; font-size: 15.5px }
+
+.homeBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 16px }
+
+/* The figures that matter, set against the stretch before. */
+.kpis {
+  list-style: none; margin: 0 0 clamp(40px, 5vw, 64px); padding: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+}
+.kpi {
+  height: 100%; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px;
+  padding: 18px 18px 14px; border-radius: 22px; text-decoration: none; color: inherit;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--lift);
+  transition: border-color .2s ease;
+}
+.kpi:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--line2)) }
+.kpi .kl { font-size: 13px; color: var(--mute); font-weight: 500 }
+.kpi .kv { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap }
+.kpi .kv b {
+  font-family: var(--serif); font-weight: 500; line-height: 1; letter-spacing: -.02em;
+  font-size: clamp(36px, 3.4vw, 44px); font-variant-numeric: lining-nums tabular-nums;
+}
+.kpi .kv small { font-size: 13px; color: var(--mute) }
+.kpi .ks { font-size: 13px; color: var(--ink) }
+.kpi .kd { align-self: end; display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; color: var(--mute) }
+.kpi .kd svg { width: 10px; height: 10px; margin-top: 3px; flex: none; fill: currentColor }
+.kpi .kd.up svg { fill: var(--gold) }
+.kpi .kd.down svg { fill: var(--danger) }
+.kpi.alarm { border-color: color-mix(in srgb, var(--danger) 55%, transparent) }
+.kpi.alarm .ks { color: var(--danger); font-weight: 600 }
+.spark { display: block; width: 100%; height: 28px; margin-top: 4px; overflow: visible }
+.spark path { fill: none; stroke: var(--gold); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round }
+.spark circle { fill: var(--gold) }
+
+/* A few sentences, only when there is something worth saying. */
+.standouts { margin-bottom: clamp(40px, 5vw, 64px) }
+.standouts h2 { margin-bottom: 10px }
+.standouts ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line) }
+.standouts li { border-bottom: 1px solid var(--line) }
+.standouts a {
+  display: flex; align-items: center; gap: 14px; padding: 16px 4px;
+  font-size: 16px; line-height: 1.4; text-decoration: none;
+}
+.standouts a:hover { background: var(--track) }
+.standouts b { font-weight: 600 }
+.sd { flex: none; width: 10px; height: 10px; border-radius: 50% }
+.sd.up { background: var(--gold) }
+.sd.down { background: var(--danger) }
+.sd.still { border: 2px solid var(--mute) }
+.sd.ek { background: var(--s) }
+
+/* The week, one tap from catching up. */
+.weekSec { margin-bottom: clamp(40px, 5vw, 64px) }
+.weekSec h2 { margin-bottom: 14px }
+.week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px }
+.wd {
+  display: grid; justify-items: center; gap: 4px; padding: 14px 4px 12px; border-radius: 18px;
+  text-decoration: none; color: inherit; background: var(--panel); border: 1px solid var(--line);
+  min-height: 100%;
+}
+.wd:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--line2)) }
+.wd .dn { font-size: 12.5px; color: var(--mute) }
+.wd b { font-family: var(--serif); font-weight: 500; font-size: 30px; line-height: 1; font-variant-numeric: lining-nums tabular-nums }
+.wd.gap { background: transparent; border-style: dashed }
+.wd.gap b { color: var(--faint) }
+.wd.now { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold) }
+.wd .wm { display: flex; gap: 4px; align-items: center; min-height: 16px; font-size: 11.5px; color: var(--gold) }
+.wd .wm i { width: 7px; height: 7px; border-radius: 50% }
+.wd .wm .bl { background: var(--danger) }
+.wd .wm .ek { background: var(--s) }
+
+.homePair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px }
+.homePair .card2 { display: flex; flex-direction: column; gap: 16px; align-items: flex-start }
+.homePair h2 { font-size: clamp(24px, 2.2vw, 28px) }
+.homePair .more { margin-top: auto; font-size: 14px; color: var(--mute) }
+.sealsNear ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; width: 100% }
+.sealsNear li { display: flex; gap: 14px; align-items: center }
+.sealsNear .disc {
+  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--goldwash); font-size: 20px;
+}
+.sealsNear .sn { display: grid; gap: 3px; flex: 1; min-width: 0 }
+.sealsNear .sn b { font-weight: 600; font-size: 15px }
+.sealsNear .sn small { font-size: 13px; color: var(--mute) }
+.sbar { display: block; height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 4px }
+.sbar i { display: block; height: 100%; border-radius: inherit; background: var(--gold) }
+.noteLine { display: grid; gap: 6px; text-decoration: none; width: 100% }
+.noteLine small { font-size: 13px; color: var(--mute) }
+.noteLine span { font-family: var(--serif); font-size: 24px; line-height: 1.2; overflow-wrap: anywhere }
+.noteLine:hover span { text-decoration: underline; text-decoration-color: var(--gold) }
+.lastNote .btn { margin-top: auto }
+
+/* Before anything is kept: an invitation, not empty charts. */
+.welcome { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: clamp(26px, 5vw, 72px); align-items: center }
+.welcome h2 { font-size: clamp(34px, 4vw, 50px); margin-bottom: 14px }
+.welcome p { color: var(--mute); font-size: 16.5px; line-height: 1.55; max-width: 52ch }
+.welcome .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px }
+
+@media (max-width: 1040px) {
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+@media (max-width: 719px) {
+  .homeHero, .welcome { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center }
+  .homeHero .ringLink, .welcome .dayRing { width: min(72vw, 280px) }
+  .homeNow { justify-items: center; width: 100% }
+  .welcome .acts { justify-content: center }
+  .welcome p { margin-inline: auto }
+  /* The figures scroll sideways as cards that snap. */
+  .kpis {
+    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    margin-inline: calc(var(--pad) * -1); padding: 2px var(--pad) 6px; scroll-padding-inline: var(--pad);
+  }
+  .kpis::-webkit-scrollbar { display: none }
+  .kpis > li { flex: 0 0 min(66vw, 240px); scroll-snap-align: start }
+  .week { gap: 5px }
+  .wd { padding: 10px 2px 8px; border-radius: 14px }
+  .wd b { font-size: 22px }
+  .wd .dn { font-size: 11.5px }
+  .wd .wm span { display: none }
+  .homePair { grid-template-columns: minmax(0, 1fr) }
+}
+
 /* ────────────────────────────── insights ───────────────────────────── */
 
 .controls { display: grid; gap: 18px; margin-top: 26px }
@@ -1449,6 +1607,9 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     60% { transform: scale(.97, 1.04) rotate(1.2deg) }
   }
   .dictate .rec { animation: listening 1.8s ease-out infinite }
+  /* Home's one moment: the ring fills in once on arrival. */
+  .dayRing .fill { stroke-dasharray: 1 1; animation: ringFill 1s cubic-bezier(.2, .7, .2, 1) both }
+  @keyframes ringFill { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
   @keyframes listening {
     0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 50%, transparent) }
     70%, 100% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--danger) 0%, transparent) }

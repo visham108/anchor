@@ -4,9 +4,8 @@ import { Columns, DataTable, Figure, TimeLine } from '../../components/charts'
 import { Donut, Gauge, NightBars, Radar, Tiles, type Night, type Slice } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, fromMinutes, hm, WEEKDAY_NAMES } from '../../lib/date'
-import { isTracked, minutesReader } from '../../lib/day'
-import { evaluateBadges, type BadgeDay } from '../../lib/sadhana/badges'
-import { barometerTier, scoreDay, type ScoreComponent } from '../../lib/sadhana/scoring'
+import { badgeHistory, evaluateBadges } from '../../lib/sadhana/badges'
+import { barometerTier, type ScoreComponent } from '../../lib/sadhana/scoring'
 import { spiritualBoxes } from '../../lib/sadhana/immersion'
 import type { Activity } from '../../lib/types'
 import {
@@ -107,30 +106,10 @@ export function SadhanaLens({ range }: { range: Range }) {
   )
 
   // Badges read the whole history, not the range — a lifetime is a lifetime.
-  const badges = useMemo(() => {
-    const live = activities.filter((a) => a.enabled)
-    const minutesOf = (day: typeof stored[string]) => minutesReader(live, day)
-    // Today is never counted against a run: a wake time logged this morning
-    // must not end a streak that tonight's bedtime may still complete.
-    const history: BadgeDay[] = Object.values(stored)
-      .filter((d) => d.date !== today && isTracked(d))
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((d) => {
-        const get = minutesOf(d)
-        const score = scoreDay(d, config, get)
-        return {
-          date: d.date,
-          score,
-          japaRounds: d.japaRounds ?? 0,
-          hearingMinutes: get('hear'),
-          readingMinutes: get('read'),
-          sevaMinutes: get('seva'),
-          wakeAt: d.wakeAt,
-          morningProgramScore: score.components.morningProgram ?? 0,
-        }
-      })
-    return evaluateBadges(history, config.devoteeType, today)
-  }, [stored, activities, config, today])
+  const badges = useMemo(
+    () => evaluateBadges(badgeHistory(stored, activities, config, today), config.devoteeType, today),
+    [stored, activities, config, today],
+  )
 
   const tier = barometerTier(summary.meanScore)
   const waking = config.immersionBasis === 'waking'

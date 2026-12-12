@@ -66,7 +66,8 @@ export function Palette() {
     })
 
     const list: Command[] = [
-      { id: 'today', label: 'Today', hint: formatDayLong(today), run: go('/') },
+      { id: 'home', label: 'Home', hint: 'Today at a glance', run: go('/') },
+      { id: 'today', label: 'Today', hint: formatDayLong(today), run: go('/today') },
       { id: 'journal', label: 'Journal', hint: 'Everything written', run: go('/journal') },
       { id: 'insights', label: 'Insights', hint: 'Boxes, sādhana, journal', run: go('/insights') },
       { id: 'settings', label: 'Settings', hint: 'Boxes, calendar, data', run: go('/settings') },

@@ -5,7 +5,7 @@ import { useStore } from '../state/store'
 import { SadhanaLens } from './insights/SadhanaLens'
 import { JournalLens } from './insights/JournalLens'
 import { usePageTitle } from '../lib/title'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { DayLens } from './insights/DayLens'
 
 type Lens = 'sadhana' | 'day' | 'journal'
@@ -43,7 +43,16 @@ function remembered(): Remembered {
 export function Insights() {
   usePageTitle('Insights')
   const { today, days: stored, journal } = useStore()
-  const [state, setState] = useState<Remembered>(remembered)
+  // Home links straight to a lens over its own window (#/insights?lens=day&over=30).
+  const [params] = useSearchParams()
+  const [state, setState] = useState<Remembered>(() => {
+    const kept = remembered()
+    const lens = params.get('lens')
+    const over = params.get('over')
+    if (LENSES.some((l) => l.value === lens)) kept.lens = lens as Lens
+    if (over === '7' || over === '30' || over === '90') return { ...kept, preset: over, from: undefined, to: undefined }
+    return kept
+  })
 
   useEffect(() => {
     try {
@@ -151,7 +160,7 @@ export function Insights() {
 
       {!anything ? (
         <p className="empty">
-          Nothing recorded yet. <Link to="/">Fill in today</Link>, or{' '}
+          Nothing recorded yet. <Link to="/today">Fill in today</Link>, or{' '}
           <Link to="/settings?go=import">bring your history across</Link>.
         </p>
       ) : (

@@ -173,7 +173,7 @@ export function Today() {
             <ChevronRight size={18} aria-hidden="true" />
           </button>
           {!isToday && (
-            <button type="button" className="quiet" onClick={() => navigate('/')}>
+            <button type="button" className="quiet" onClick={() => navigate('/today')}>
               <span className="full">Back to today</span>
               <span className="short">Today</span>
             </button>

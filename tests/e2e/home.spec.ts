@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Home reads what Today wrote, so the record goes in through Today's own
+ * boxes first. The clock is pinned: the windows count back from today.
+ */
+const TODAY = new Date('2026-12-10T12:00:00')
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setSystemTime(TODAY)
+})
+
+async function logDay(page: Page, date: string, rounds: number, woke: string) {
+  await page.goto(`/#/day/${date}`)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
+  await page.getByLabel('Woke at').fill(woke)
+  await page.getByLabel('Japa rounds', { exact: true }).fill(String(rounds))
+  await page.waitForTimeout(700)
+}
+
+const kpi = (page: Page, name: string) => page.locator('.kpi').filter({ has: page.locator('.kl', { hasText: name }) })
+
+test('a new record opens on a welcome, with no empty figures, and a way into today', async ({ page }) => {
+  await page.goto('/#/')
+  await expect(page.getByRole('heading', { name: 'Begin with today' })).toBeVisible()
+  await expect(page.locator('.kpi')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Bring your history across' })).toHaveAttribute('href', '#/settings?go=import')
+  await page.getByRole('link', { name: 'Start today' }).click()
+  await expect(page).toHaveURL(/#\/today$/)
+  await expect(page.getByLabel('Woke at')).toBeVisible()
+})
+
+test('the figures read the record, and the window switches and is remembered', async ({ page }) => {
+  await logDay(page, '2026-12-08', 16, '04:30')
+  await logDay(page, '2026-12-09', 16, '04:10')
+  await page.goto('/#/')
+
+  await expect(page.getByRole('link', { name: 'Start today' })).toBeVisible()
+  const japa = kpi(page, 'Japa target met')
+  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 29 days$/)
+  await expect(japa).toContainText('2 days running')
+  await expect(kpi(page, 'Rising').locator('.kv b')).toHaveText('04:20')
+
+  await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()
+  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 6 days$/)
+  await page.reload()
+  await expect(page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 6 days$/)
+
+  // A card opens the lens behind it, over the same stretch.
+  await kpi(page, 'Rising').click()
+  await expect(page).toHaveURL(/#\/insights\?lens=sadhana&over=7$/)
+  await expect(page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Sādhana' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'Range' }).getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the week opens each day, and today, for catching up', async ({ page }) => {
+  await logDay(page, '2026-12-08', 16, '04:30')
+  await page.goto('/#/')
+  const week = page.locator('.week')
+  await expect(week.getByRole('link')).toHaveCount(7)
+  await expect(week.getByRole('link', { name: /not filled in/ })).toHaveCount(6)
+  await week.getByRole('link').nth(4).click()
+  await expect(page).toHaveURL(/#\/day\/2026-12-08$/)
+  await page.goto('/#/')
+  await week.getByRole('link').last().click()
+  await expect(page).toHaveURL(/#\/today$/)
+})
+
+test('a bloop today shows on its card, in words as well as colour', async ({ page }) => {
+  await page.goto('/#/today')
+  await page.getByRole('switch', { name: 'Bloop' }).click()
+  await page.waitForTimeout(700)
+  await page.goto('/#/')
+  const card = kpi(page, 'Bloop-free')
+  await expect(card).toHaveClass(/alarm/)
+  await expect(card).toContainText('A bloop today')
+  await expect(card.locator('.kv b')).toHaveText('0')
+})
+
+test('Home and Today are both in the menu, and each lights on its own page', async ({ page }) => {
+  await page.goto('/#/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  const nav = page.getByRole('navigation', { name: 'Anchor' })
+  await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+  await nav.getByRole('link', { name: 'Today' }).click()
+  await expect(page).toHaveURL(/#\/today$/)
+  await expect(nav.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page')
+})

@@ -99,6 +99,8 @@ test('the service worker takes over and the app opens offline', async ({ page, c
     await expect(page.getByRole('link', { name: 'Journal' })).toBeVisible()
 
     // A hash route offline is the same document, so it has to work as well.
+    await page.goto('/#/today')
+    await expect(page.getByLabel('Woke at')).toBeVisible()
     await page.goto('/#/insights')
     await expect(page.getByRole('heading', { name: 'Insights', level: 1 })).toBeVisible()
   } finally {

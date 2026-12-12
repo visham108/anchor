@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ChartNoAxesColumnIncreasing, Feather, Moon, SlidersHorizontal, Sun } from 'lucide-react'
+import { ChartNoAxesColumnIncreasing, Feather, House, Moon, SlidersHorizontal, Sun } from 'lucide-react'
 import { Mark } from './components/ui'
 import { Palette } from './components/Palette'
+import { Home } from './pages/Home'
 import { Today } from './pages/Today'
 import { Journal } from './pages/Journal'
 import { Insights } from './pages/Insights'
@@ -141,7 +142,10 @@ function Shell() {
         <span className="brand" title="Anchor">
           <Mark size={34} />
         </span>
-        <Tab to="/" match={['/', '/day']} label="Today">
+        <Tab to="/" match={['/']} label="Home">
+          <House className="navIcon" aria-hidden="true" />
+        </Tab>
+        <Tab to="/today" match={['/today', '/day']} label="Today">
           <MalaIcon />
         </Tab>
         <Tab to="/journal" match={['/journal']} label="Journal">
@@ -166,7 +170,8 @@ function Shell() {
           </div>
         ) : (
           <Routes>
-            <Route path="/" element={<Today />} />
+            <Route path="/" element={<Home />} />
+            <Route path="/today" element={<Today />} />
             <Route path="/day/:date" element={<Today />} />
             <Route path="/journal" element={<Journal />} />
             <Route path="/journal/:id" element={<Journal />} />

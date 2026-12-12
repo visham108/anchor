@@ -12,7 +12,7 @@ const DVADASI_FAST = '2026-11-21'
 const REGULAR = '2026-11-12'
 
 async function open(page: Page, hash = '') {
-  await page.goto(`/#/${hash}`)
+  await page.goto(hash ? `/#/${hash}` : '/#/today')
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
 }
 
@@ -344,7 +344,7 @@ test('before noon, the bedtime on today is last night’s, and is filed on the d
   await page.goto('/#/day/2026-12-09')
   await expect(page.getByLabel('In bed at')).toHaveValue('02:30')
   // Today still shows it, as last night's.
-  await page.goto('/#/')
+  await page.goto('/#/today')
   await expect(page.getByLabel('Last night, in bed at')).toHaveValue('02:30')
 })
 

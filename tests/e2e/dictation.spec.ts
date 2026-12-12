@@ -314,7 +314,7 @@ test.describe('in the journal', () => {
 })
 
 test('a note for the day can be spoken, and Ctrl or ⌘ with Enter saves it', async ({ page }) => {
-  await page.goto('/#/')
+  await page.goto('/#/today')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   const box = page.getByLabel('Today’s note')
   const band = page.locator('section.notes')
