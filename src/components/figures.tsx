@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
-import { pickLabels, useSize } from './charts'
+import { useSize } from './charts'
 
 /*
- * The rounder figures: a gauge, a ring, a web and stacked columns. They follow
+ * The rounder figures: a gauge, a ring, a web and the nights. They follow
  * the rules the line and column charts already keep — marks in the series'
  * colour, every word in a text colour, a 2px surface gap between fills, and
  * the numbers one switch away as a table.
@@ -255,150 +254,7 @@ export function Radar({ points, colour = 'var(--s)', format, height = 300 }: {
   )
 }
 
-export interface Stack {
-  key: string
-  name: string
-  colour: string
-}
-
 const SPAD = { top: 14, right: 16, bottom: 26 }
-
-/**
- * Columns cut into their parts. The parts keep one order from the baseline up
- * in every column, so a part can be followed across; the top of a column is
- * its total, and hovering it names every part.
- */
-export function StackedColumns({ columns, stacks, format, height = 280, minutes, max, tipTitle }: {
-  columns: Array<{ key: string; label: string; parts: Record<string, number> }>
-  stacks: Stack[]
-  format: (v: number) => string
-  height?: number
-  minutes?: boolean
-  max?: number
-  tipTitle?: (key: string) => string
-}) {
-  const [ref, { w, h }] = useSize<HTMLDivElement>()
-  const [hover, setHover] = useState<number | null>(null)
-  const totals = columns.map((c) => stacks.reduce((s, k) => s + Math.max(0, c.parts[k.key] ?? 0), 0))
-  const scale = niceScale(Math.max(0, ...totals), 4, { steps: minutes ? MINUTE_STEPS : undefined })
-  const top = max ?? scale.top
-  const ticks = max == null ? scale.ticks : [0, 0.25, 0.5, 0.75, 1].map((f) => top * f)
-  const widest = ticks.map(format).reduce((n, l) => Math.max(n, l.length), 1)
-  const left = Math.max(28, Math.min(84, widest * 7 + 14))
-  const plotW = Math.max(1, w - left - SPAD.right)
-  const plotH = Math.max(1, h - SPAD.top - SPAD.bottom)
-  const slot = columns.length ? plotW / columns.length : plotW
-  const gap = slot > 14 ? Math.min(14, slot * 0.3) : slot > 4 ? 1 : 0
-  const thick = Math.max(1, Math.min(40, slot - gap))
-  const colAnchor = (i: number): 'middle' | 'end' =>
-    columns.length > 1 && i === columns.length - 1 && slot < 40 ? 'end' : 'middle'
-  const shownCols = pickLabels(
-    columns.map((_, i) => left + slot * i + (slot - thick) / 2 + thick / 2),
-    columns.map((c) => c.label),
-    colAnchor,
-  )
-  const y = (v: number) => SPAD.top + plotH - (v / top) * plotH
-
-  if (!totals.some((t) => t > 0)) return <p className="empty">Nothing to show for this range.</p>
-
-  return (
-    <>
-      <div className="fig2" ref={ref} style={{ height }}>
-        {w > 0 && (
-          <svg
-            width={w}
-            height={h}
-            role="img"
-            aria-label={`${stacks.map((s) => s.name).join(', ')}, stacked, for ${columns.length} periods.`}
-            onPointerMove={(e) => {
-              const box = e.currentTarget.getBoundingClientRect()
-              const i = Math.floor((e.clientX - box.left - left) / slot)
-              setHover(i >= 0 && i < columns.length ? i : null)
-            }}
-            onPointerLeave={() => setHover(null)}
-          >
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={left} x2={w - SPAD.right} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" />
-                <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--mute)">{format(t)}</text>
-              </g>
-            ))}
-            {hover != null && (
-              <rect x={left + slot * hover} y={SPAD.top} width={slot} height={plotH} fill="var(--track)" />
-            )}
-            {columns.map((c, i) => {
-              const x = left + slot * i + (slot - thick) / 2
-              let base = 0
-              const live = stacks.filter((s) => (c.parts[s.key] ?? 0) > 0)
-              return (
-                <g key={c.key}>
-                  {live.map((s, j) => {
-                    const v = c.parts[s.key] ?? 0
-                    const y0 = y(base)
-                    base += v
-                    const y1 = y(base)
-                    const hgt = Math.max(0, y0 - y1)
-                    const last = j === live.length - 1
-                    return (
-                      <path
-                        key={s.key}
-                        d={last ? capped(x, y1, thick, hgt, Math.min(4, thick / 2)) : `M ${x} ${y1} h ${thick} v ${hgt} h ${-thick} Z`}
-                        fill={s.colour}
-                        stroke={thick > 3 ? 'var(--panel)' : 'none'}
-                        strokeWidth={thick > 3 ? 1 : 0}
-                      />
-                    )
-                  })}
-                  {shownCols.has(i) && (
-                    <text
-                      x={x + thick / 2}
-                      y={h - 8}
-                      textAnchor={colAnchor(i)}
-                      fontSize="12"
-                      fill="var(--mute)"
-                    >
-                      {c.label}
-                    </text>
-                  )}
-                </g>
-              )
-            })}
-          </svg>
-        )}
-        {hover != null && columns[hover] && (
-          <div
-            className="tip"
-            style={{ left: Math.min(Math.max(left + slot * (hover + 0.5), 90), w - 90), top: SPAD.top, transform: 'translate(-50%, -4px)' }}
-          >
-            <b>{tipTitle ? tipTitle(columns[hover].key) : columns[hover].label} · {format(totals[hover])}</b>
-            {stacks.slice().reverse().filter((s) => (columns[hover].parts[s.key] ?? 0) > 0).map((s) => (
-              <span key={s.key}>{s.name} {format(columns[hover].parts[s.key] ?? 0)}</span>
-            ))}
-          </div>
-        )}
-      </div>
-      <ul className="legend">
-        {stacks.map((s) => (
-          <li key={s.key}><span className="dot" style={{ background: s.colour }} />{s.name}</li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
-/** A block with a rounded top, square on the side that meets the block below. */
-function capped(x: number, y: number, w: number, h: number, r: number): string {
-  const rr = Math.max(0, Math.min(r, w / 2, h))
-  return [
-    `M ${x} ${y + h}`,
-    `L ${x} ${y + rr}`,
-    `A ${rr} ${rr} 0 0 1 ${x + rr} ${y}`,
-    `L ${x + w - rr} ${y}`,
-    `A ${rr} ${rr} 0 0 1 ${x + w} ${y + rr}`,
-    `L ${x + w} ${y + h}`,
-    'Z',
-  ].join(' ')
-}
 
 /** A row of figures with a label under each — the period at a glance. */
 export function Tiles({ items }: { items: Array<{ key: string; value: string; label: string; note?: string; lit?: boolean }> }) {

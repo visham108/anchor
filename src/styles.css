@@ -957,29 +957,8 @@ input.eIn:hover { background: var(--track) }
 .table tbody tr:hover > * { background: var(--track) }
 .table th:first-child, .table td:first-child { text-align: left }
 
-.changes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 36px; margin-top: 26px }
-.changes h4 { margin: 0 0 8px; font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--mute) }
-.changes ul { list-style: none; margin: 0; padding: 0; display: grid }
-.changes li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px }
-.changes li:last-child { border-bottom: 0 }
-.changes .nm { flex: 1; min-width: 0 }
-.changes b { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right }
-
 .pick select { min-height: 34px; font-size: 13px; max-width: 12em }
 
-.vs { width: 100%; border-collapse: collapse; font-size: 14px }
-.vs th, .vs td { padding: 9px 0; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums }
-.vs thead th { color: var(--mute); font-size: 12.5px; font-weight: 600; border-bottom-color: var(--line2) }
-.vs tbody th { text-align: left; font-weight: 500 }
-.vs tbody th .dot { margin-right: 8px }
-.vs td { padding-left: 16px; white-space: nowrap }
-.vs td:nth-child(2) { font-weight: 600 }
-.vs tbody tr:last-child > * { border-bottom: 0 }
-
-.moves { display: grid; gap: 22px; max-width: 900px }
-/* The question beside its two bars; on a phone, above them. */
-.mv { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: 8px 24px; align-items: center }
-.mv h4 { margin: 0; font-family: var(--sans); font-size: 14px; font-weight: 600 }
 .later { margin-top: 18px }
 
 .habits { display: grid }
@@ -994,7 +973,6 @@ input.eIn:hover { background: var(--track) }
 .hb b { font-weight: 600; font-variant-numeric: tabular-nums }
 .hb small { color: var(--mute); font-size: 12px; font-weight: 400 }
 .hb.late .last b { color: var(--gold) }
-
 
 .split { display: flex; gap: 3px; height: 30px; margin: 4px 0 18px; border-radius: 10px; overflow: hidden }
 .split .sg { display: block; height: 100%; min-width: 6px; min-height: 0; padding: 0; border: 0; border-radius: 0; transition: opacity .2s ease, filter .2s ease }
@@ -1106,18 +1084,6 @@ input.eIn:hover { background: var(--track) }
 .side > h4 small { color: var(--mute); font-size: 12px; font-weight: 400 }
 .byBox .gh .gv { margin-left: auto; font-variant-numeric: tabular-nums }
 
-/* A day's two sides in one bar: sādhana from the left, the rest after it,
-   on one scale for every bar in the figure. */
-.pairs { display: grid; gap: 10px }
-.pair { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) max-content; gap: 4px 16px; align-items: center; font-size: 13.5px }
-.pair .lb { display: grid; font-weight: 500; line-height: 1.3 }
-.pair .lb small { color: var(--mute); font-size: 12px; font-weight: 400 }
-.pair .pb { display: flex; gap: 2px; height: 12px }
-.pair .pb i { display: block; height: 100%; min-width: 0 }
-.pair .pb .ps { background: var(--s); border-radius: 4px 0 0 4px }
-.pair .pb .pr2 { background: var(--ink); opacity: .72; border-radius: 0 4px 4px 0 }
-.pair .v { color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap }
-.pair .v b { color: var(--ink); font-weight: 600 }
 .byBox { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr) max-content 3em; gap: 0 14px; font-size: 13.5px }
 .byBox .grp { display: contents }
 .byBox .gh { grid-column: 1 / -1; display: flex; align-items: center; padding: 14px 0 6px; font-size: 12.5px; font-weight: 600; color: var(--mute); border-bottom: 1px solid var(--line2) }
@@ -1134,34 +1100,9 @@ input.eIn:hover { background: var(--track) }
 .entries .bl { color: var(--danger); font-weight: 600 }
 .entries .nx { display: block; color: var(--mute); font-size: 11px; line-height: 1.2 }
 
-/* The practices, a panel each on one shared scale: three across, two on a
-   tablet, one on a phone. */
-.practices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 26px 30px }
-.pr h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; font-family: var(--sans); font-size: 14px; font-weight: 600 }
-.pr h4 .dot { align-self: center }
-.pr h4 b { margin-left: auto; font-family: var(--serif); font-size: 22px; font-weight: 500; font-variant-numeric: lining-nums tabular-nums }
-.pr h4 small { color: var(--mute); font-size: 12px; font-weight: 400 }
 .entries a { color: var(--ink); text-decoration-color: var(--line2); text-underline-offset: 3px }
 .tip span { font-weight: 400 }
 .legend .avgline { display: inline-block; width: 16px; height: 0; margin-right: 8px; border-top: 1.5px dotted var(--ink); opacity: .7 }
-
-.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 30px 44px }
-.finding { display: grid; gap: 18px; align-content: start; padding-top: 18px; border-top: 1px solid var(--line2) }
-.finding p { margin: 0; font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.3 }
-.finding .arms { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 12px }
-/* The arms share their columns, so both bars end where the wider figure begins. */
-.finding .arm { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) max-content; gap: 4px 12px; align-items: center }
-@supports (grid-template-columns: subgrid) { .finding .arm { grid-template-columns: subgrid } }
-.finding .arm .lab { font-size: 12.5px }
-.finding .arm .bt { grid-column: 1; position: relative; height: 8px; border-radius: 999px; background: var(--track); overflow: hidden }
-.finding .arm .bt i { position: absolute; inset: 0 auto 0 0; border-radius: 999px }
-.finding .arm b { grid-column: 2; grid-row: 1 / 3; text-align: right; font-family: var(--serif); font-size: 28px; font-weight: 500; font-variant-numeric: lining-nums }
-.finding .arm small { grid-column: 1; color: var(--mute); font-size: 12px }
-
-.withheld { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px }
-.withheld li { display: grid; gap: 2px; padding-left: 16px; border-left: 2px solid var(--line2) }
-.withheld b { font-weight: 600 }
-.withheld span { color: var(--mute); font-size: 13.5px }
 
 .seals { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: 10px }
 .seal {
@@ -1339,8 +1280,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .barometer { grid-template-columns: minmax(0, 1fr) }
   .immer { grid-template-columns: minmax(0, 1fr) }
   .sides { grid-template-columns: minmax(0, 1fr) }
-  .pair { grid-template-columns: minmax(0, 1fr) max-content }
-  .pair .pb { grid-column: 1 / -1; grid-row: 2 }
 }
 
 @media (max-width: 719px) {
@@ -1403,12 +1342,9 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   input.eIn { font-size: 34px }
   .entry.japa input.eIn { font-size: 26px }
 
-  .changes { grid-template-columns: minmax(0, 1fr) }
-  .mv { grid-template-columns: minmax(0, 1fr) }
   /* Name across the top, then the four figures in a row beneath it. */
   .hb { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px }
   .hb .nm { grid-column: 1 / -1 }
-  .vs td { padding-left: 10px }
   /* Name and figure share a line, the bar goes under them; dense packing puts
      each figure back beside its own name instead of the next row's. */
   .brows { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; gap: 4px 12px }
@@ -1498,8 +1434,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 }
 /* A finding's sentence and its bars: the bars of a row start on one line. */
 @supports (grid-template-rows: subgrid) {
-  .findings { --row: 30px; row-gap: 0; margin-bottom: calc(-1 * var(--row)) }
-  .findings > .finding { grid-row: span 2; grid-template-rows: subgrid; margin-bottom: var(--row) }
 }
 
 /* ─────────────────────────────── motion ────────────────────────────── */

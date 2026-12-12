@@ -1,5 +1,5 @@
 import type { Activity, Config, Day } from '../types'
-import { addDays, daysBetween, fromMinutes, toMinutes } from '../date'
+import { addDays, daysBetween, toMinutes } from '../date'
 import { isOffDay, isTracked, mins, target } from '../day'
 import { median, nightMinutes } from './sadhana'
 
@@ -96,10 +96,6 @@ export function windowBefore(dates: string[]): string[] {
   return dates.map((_, i) => addDays(first, i - dates.length))
 }
 
-function mean(xs: number[]): number | null {
-  return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null
-}
-
 function quantile(sorted: number[], q: number): number {
   const at = (sorted.length - 1) * q
   const lo = Math.floor(at)
@@ -180,141 +176,6 @@ export function whatChanged(activities: Activity[], now: DayRow[], before: DayRo
   }
 }
 
-/* ──────────────────── what the fullest days share ──────────────────── */
-
-export interface Group {
-  days: number
-  minutes: number
-  spiritual: number
-  rest: number
-  wake: number | null
-  bedBefore: number | null
-  bloops: number
-  byBox: Record<string, number>
-}
-
-export interface BestDays {
-  full: Group
-  thin: Group
-  /** Boxes by how much more the full days held, largest difference first. */
-  boxes: Array<{ activity: Activity; full: number; thin: number; delta: number }>
-}
-
-/** Below this many settled days, quarters are too small to say anything. */
-export const BEST_DAYS_MIN = 12
-
-function group(rows: DayRow[], ids: string[]): Group {
-  const byBox: Record<string, number> = {}
-  for (const id of ids) byBox[id] = mean(rows.map((r) => r.byBox[id] ?? 0)) ?? 0
-  return {
-    days: rows.length,
-    minutes: mean(rows.map((r) => r.minutes)) ?? 0,
-    spiritual: mean(rows.map((r) => r.spiritual)) ?? 0,
-    rest: mean(rows.map((r) => r.rest)) ?? 0,
-    wake: median(rows.map((r) => r.wake).filter((v): v is number => v != null)),
-    bedBefore: median(rows.map((r) => r.bedBefore).filter((v): v is number => v != null)),
-    bloops: rows.filter((r) => r.blooped).length,
-    byBox,
-  }
-}
-
-/** The fullest quarter of the days against the thinnest. */
-export function bestDays(activities: Activity[], rows: DayRow[]): BestDays | null {
-  const set = settledRows(rows)
-  if (set.length < BEST_DAYS_MIN) return null
-  const sorted = set.slice().sort((a, b) => b.minutes - a.minutes)
-  const q = Math.max(3, Math.floor(set.length / 4))
-  const live = activities.filter((a) => a.enabled)
-  const ids = live.map((a) => a.id)
-  const full = group(sorted.slice(0, q), ids)
-  const thin = group(sorted.slice(-q), ids)
-  const boxes = live
-    .map((activity) => ({
-      activity,
-      full: full.byBox[activity.id] ?? 0,
-      thin: thin.byBox[activity.id] ?? 0,
-      delta: (full.byBox[activity.id] ?? 0) - (thin.byBox[activity.id] ?? 0),
-    }))
-    .filter((x) => x.full > 0 || x.thin > 0)
-    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-  return { full, thin, boxes }
-}
-
-/* ───────────────────────── what moves a day ───────────────────────── */
-
-export interface Side {
-  label: string
-  days: number
-  minutes: number | null
-  spiritual: number | null
-  rest: number | null
-}
-
-export interface Influence {
-  id: 'wake' | 'bed' | 'bloop' | 'ekadasi' | 'off'
-  /** The question, as a person would put it. */
-  question: string
-  a: Side
-  b: Side
-  /** Both sides hold enough days to be worth comparing. */
-  enough: boolean
-}
-
-/** Fewer days than this on either side, and the comparison is withheld. */
-export const SIDE_MIN = 5
-
-function side(label: string, rows: DayRow[]): Side {
-  return {
-    label,
-    days: rows.length,
-    minutes: mean(rows.map((r) => r.minutes)),
-    spiritual: mean(rows.map((r) => r.spiritual)),
-    rest: mean(rows.map((r) => r.rest)),
-  }
-}
-
-/** Clock time for minutes that may run past midnight. */
-export function clock(m: number): string {
-  return fromMinutes(Math.round(m) % (24 * 60))
-}
-
-/**
- * Time given, split by what was true of the day. The wake and bed splits
- * are at the median, so each side holds about half the days and the line
- * falls where the person's own days fall.
- */
-export function whatMovesADay(rows: DayRow[]): Influence[] {
-  const set = settledRows(rows)
-  const out: Influence[] = []
-
-  const woke = set.filter((r) => r.wake != null)
-  const wakeMid = median(woke.map((r) => r.wake!))
-  if (wakeMid != null) {
-    const early = woke.filter((r) => r.wake! <= wakeMid)
-    const late = woke.filter((r) => r.wake! > wakeMid)
-    const by = Math.max(...early.map((r) => r.wake!))
-    out.push({ id: 'wake', question: 'Waking early', a: side(`Up by ${clock(by)}`, early), b: side('Up later', late), enough: false })
-  }
-
-  const slept = set.filter((r) => r.bedBefore != null)
-  const bedMid = median(slept.map((r) => r.bedBefore!))
-  if (bedMid != null) {
-    const early = slept.filter((r) => r.bedBefore! <= bedMid)
-    const late = slept.filter((r) => r.bedBefore! > bedMid)
-    const by = Math.max(...early.map((r) => r.bedBefore!))
-    out.push({ id: 'bed', question: 'An early night before', a: side(`In bed by ${clock(by)}`, early), b: side('Later to bed', late), enough: false })
-  }
-
-  out.push({ id: 'bloop', question: 'A bloop', a: side('Without a bloop', set.filter((r) => !r.blooped)), b: side('With a bloop', set.filter((r) => r.blooped)), enough: false })
-  out.push({ id: 'ekadasi', question: 'Ekādaśī', a: side('Ekādaśī', set.filter((r) => r.ekadasi)), b: side('Other days', set.filter((r) => !r.ekadasi)), enough: false })
-  out.push({ id: 'off', question: 'A non-work day', a: side('Non-work days', set.filter((r) => r.off)), b: side('Work days', set.filter((r) => !r.off)), enough: false })
-
-  for (const x of out) x.enough = x.a.days >= SIDE_MIN && x.b.days >= SIDE_MIN
-  // The comparisons that can be made first, the largest difference leading.
-  const gap = (x: Influence) => (x.enough ? Math.abs((x.a.minutes ?? 0) - (x.b.minutes ?? 0)) : -1)
-  return out.sort((x, y) => gap(y) - gap(x))
-}
-
 /* ─────────────────────────────── habits ─────────────────────────────── */
 
 export interface Habit {
@@ -391,46 +252,4 @@ export function habits(activities: Activity[], rows: DayRow[], today: string): H
         daysSince: lastDone ? daysBetween(lastDone, today) : null,
       }
     })
-}
-
-/* ──────────────────── does the routine squeeze sādhana ──────────────────── */
-
-export interface Load {
-  label: string
-  days: number
-  /** The lightest and heaviest routine in the group. */
-  from: number
-  to: number
-  rest: number
-  spiritual: number
-}
-
-/** Fewer recorded days than this, and the thirds are too thin to read. */
-export const LOAD_MIN = 9
-
-/**
- * The recorded days from the first one with any routine time, cut into
- * thirds by how much routine they held, with the sādhana each third kept.
- * Days before any routine box was used are left out: they say nothing about
- * how a routine presses on sādhana, only that none was being recorded.
- */
-export function routineLoad(rows: DayRow[]): Load[] | null {
-  const first = rows.find((r) => r.rest > 0 && !r.isToday)?.date
-  if (!first) return null
-  const set = settledRows(rows).filter((r) => r.date >= first)
-  if (set.length < LOAD_MIN) return null
-  const sorted = set.slice().sort((a, b) => a.rest - b.rest)
-  const cut = [0, Math.round(sorted.length / 3), Math.round((2 * sorted.length) / 3), sorted.length]
-  const names = ['The lightest third', 'The middle third', 'The heaviest third']
-  return names.map((label, i) => {
-    const g = sorted.slice(cut[i], cut[i + 1])
-    return {
-      label,
-      days: g.length,
-      from: g[0]!.rest,
-      to: g[g.length - 1]!.rest,
-      rest: mean(g.map((r) => r.rest)) ?? 0,
-      spiritual: mean(g.map((r) => r.spiritual)) ?? 0,
-    }
-  })
 }

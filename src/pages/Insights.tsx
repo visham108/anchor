@@ -2,24 +2,18 @@ import { useEffect, useMemo, useState } from 'react'
 import { Seg } from '../components/ui'
 import { PRESETS, resolveRange, type RangePreset } from '../lib/insights/range'
 import { useStore } from '../state/store'
-import { RoutineLens } from './insights/RoutineLens'
 import { SadhanaLens } from './insights/SadhanaLens'
 import { JournalLens } from './insights/JournalLens'
 import { usePageTitle } from '../lib/title'
 import { Link } from 'react-router-dom'
-import { TogetherLens } from './insights/TogetherLens'
-import { BalanceLens } from './insights/BalanceLens'
+import { DayLens } from './insights/DayLens'
 
-// 'boxes' is kept as the stored value so a remembered choice still opens the
-// same lens; only its name changed, to what it is: the daily routine.
-type Lens = 'boxes' | 'sadhana' | 'balance' | 'journal' | 'together'
+type Lens = 'sadhana' | 'day' | 'journal'
 
 const LENSES: Array<{ value: Lens; label: string }> = [
   { value: 'sadhana', label: 'Sādhana' },
-  { value: 'boxes', label: 'Routine' },
-  { value: 'balance', label: 'Balance' },
+  { value: 'day', label: 'Day' },
   { value: 'journal', label: 'Journal' },
-  { value: 'together', label: 'Together' },
 ]
 
 const KEY = 'anchor.insights'
@@ -34,11 +28,16 @@ interface Remembered {
 function remembered(): Remembered {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { preset: '30', lens: 'boxes', ...(JSON.parse(raw) as Partial<Remembered>) }
+    if (raw) {
+      const kept = { preset: '30', lens: 'day', ...(JSON.parse(raw) as Partial<Remembered>) } as Remembered
+      // Routine, Balance and Together were folded into Day; a remembered one opens it.
+      if (!LENSES.some((l) => l.value === kept.lens)) kept.lens = 'day'
+      return kept
+    }
   } catch {
     /* a corrupt or blocked store is not worth an error */
   }
-  return { preset: '30', lens: 'boxes' }
+  return { preset: '30', lens: 'day' }
 }
 
 export function Insights() {
@@ -143,11 +142,9 @@ export function Insights() {
             )}
           </div>
           <p className="lensNote">
-            {state.lens === 'boxes' && 'The routine outside sādhana — work, family, body, projects — in time given. Today is shown but never counted.'}
-            {state.lens === 'balance' && 'Sādhana and the routine side by side, in time given. Today is shown but never counted.'}
+            {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
             {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
             {state.lens === 'journal' && 'What was written, and what it was about.'}
-            {state.lens === 'together' && 'Associations across the three, never causes.'}
           </p>
         </div>
       </header>
@@ -161,11 +158,9 @@ export function Insights() {
         <div className="ins">
           {/* The lens names its section, so chart titles sit under an h2, not straight under the h1. */}
           <h2 className="sr">{LENSES.find((l) => l.value === state.lens)?.label}</h2>
-          {state.lens === 'boxes' && <RoutineLens range={range} />}
           {state.lens === 'sadhana' && <SadhanaLens range={range} />}
-          {state.lens === 'balance' && <BalanceLens range={range} />}
+          {state.lens === 'day' && <DayLens range={range} />}
           {state.lens === 'journal' && <JournalLens range={range} />}
-          {state.lens === 'together' && <TogetherLens range={range} />}
         </div>
       )}
     </div>

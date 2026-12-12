@@ -50,15 +50,16 @@ test('a note alone is enough of a record to read', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '#start is what you write about most' })).toBeVisible()
 })
 
-test('logged minutes reach the Routine lens, and it speaks in days and hours', async ({ page }) => {
+test('logged minutes reach the Day lens, and it speaks in days and hours', async ({ page }) => {
   await logMinutes(page, 'Professional study', 120)
   await logMinutes(page, 'Gym', 45)
 
-  await openInsights(page, 'Routine')
-  await expect(page.getByRole('heading', { name: '2h 45m a day went to the routine, most of it professional and growth' })).toBeVisible()
-  await expect(page.locator('.tile', { hasText: 'A typical routine day' })).toContainText('2h 45m')
-  await expect(page.locator('.tile', { hasText: 'Professional study' })).toContainText('2h 00m')
-  await expect(page.locator('.practices .pr', { hasText: 'Gym' })).toContainText('45m')
+  await openInsights(page, 'Day')
+  await expect(page.getByRole('heading', { name: '0% of the time given went to sādhana: 0m a day, and 2h 45m to everything else' })).toBeVisible()
+  await expect(page.locator('.tile', { hasText: 'A typical day' })).toContainText('2h 45m')
+  const rest = page.locator('.side', { hasText: 'The rest' })
+  await expect(rest.locator('.bx', { hasText: 'Professional study' })).toContainText('2h 00m')
+  await expect(rest.locator('.bx', { hasText: 'Gym' })).toContainText('45m')
   // The habit, and how long ago it was kept: 12 November to 10 December.
   await expect(page.getByRole('heading', { name: 'Professional study has not been touched in 28 days' })).toBeVisible()
   // Nothing on this lens counts minimums met.
@@ -68,7 +69,7 @@ test('logged minutes reach the Routine lens, and it speaks in days and hours', a
 test('a part of the split can be picked out by tap or key, and let go again', async ({ page }, info) => {
   await logMinutes(page, 'Professional study', 120)
   await logMinutes(page, 'Gym', 45)
-  await openInsights(page, 'Routine')
+  await openInsights(page, 'Day')
 
   const key = page.locator('.splitk .sk', { hasText: 'Body' })
   const other = page.locator('.splitk .sk', { hasText: 'Family' })
@@ -94,11 +95,12 @@ test('figures side by side stay level when one label wraps', async ({ page }, in
   test.skip(info.project.name !== 'phone', 'On a wide screen the labels do not wrap.')
   await logMinutes(page, 'Professional study', 120)
   await logMinutes(page, 'Teaching children', 40)
-  await openInsights(page, 'Routine')
+  await openInsights(page, 'Day')
 
   const items = page.locator('.splitk .sk')
   const name = items.filter({ hasText: 'Professional and growth' })
-  const beside = items.filter({ hasText: 'Family' })
+  // Its neighbour in the same row of the key: the sādhana comes first.
+  const beside = items.filter({ hasText: 'Spiritual' })
   const top = (l: typeof items, part: string) => l.locator(part).evaluate((e) => e.getBoundingClientRect().top)
   // The name wraps onto a second line on a phone, which is the case that matters.
   const lines = await name.locator('span').first().evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize)))
@@ -132,7 +134,7 @@ test('on a wide screen, two charts side by side start their plots on one line', 
   expect(practices!.x).toBeGreaterThan(radar!.x + radar!.width)
 })
 
-test('the Balance lens sets a period against the one before, box by box', async ({ page }) => {
+test('the Day lens sets a period against the one before', async ({ page }) => {
   // 4 December is in the last 7 days; 28 November in the 7 before them.
   await page.goto('/#/day/2026-11-28')
   await page.getByLabel('Reading minutes').fill('60')
@@ -141,25 +143,23 @@ test('the Balance lens sets a period against the one before, box by box', async 
   await page.getByLabel('Professional study minutes').fill('90')
   await page.waitForTimeout(600)
 
-  await openInsights(page, 'Balance')
+  await openInsights(page, 'Day')
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: '7 days' }).click()
   // Reading is the sādhana, study the rest; each side set against the week before.
   await expect(page.getByRole('heading', { name: '25% of the time given went to sādhana: 30m a day, and 1h 30m to everything else' })).toBeVisible()
   await expect(page.locator('.tile', { hasText: 'Sādhana a day' })).toContainText('−30m on the 7 days before')
   await expect(page.locator('.tile', { hasText: 'The rest a day' })).toContainText('begun in this period')
-  await expect(page.locator('.changes li', { hasText: 'Professional study' })).toContainText('new, 1h 30m a day')
-  await expect(page.locator('.changes li', { hasText: 'Reading' })).toContainText('−30m a day')
 })
 
 test('every chart offers the numbers behind it', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
-  await openInsights(page, 'Balance')
+  await openInsights(page, 'Day')
 
-  const figure = page.locator('.card2', { hasText: 'Minutes engaged each day' })
+  const figure = page.locator('.card2', { hasText: 'Sādhana and the rest, day by day' })
   await expect(figure.locator('svg')).toBeVisible()
   await figure.getByRole('button', { name: 'Table' }).click()
   await expect(figure.getByRole('table')).toBeVisible()
-  await expect(figure.getByRole('columnheader', { name: 'Engaged' })).toBeVisible()
+  await expect(figure.getByRole('columnheader', { name: 'Sādhana', exact: true })).toBeVisible()
   await expect(figure.getByRole('cell', { name: '45m' })).toBeVisible()
 
   // And back, so the toggle is a view and not a one-way door.
@@ -170,9 +170,9 @@ test('every chart offers the numbers behind it', async ({ page }) => {
 
 test('no axis prints the same label twice', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
-  await openInsights(page, 'Balance')
+  await openInsights(page, 'Day')
 
-  const labels = await page.locator('.card2', { hasText: 'Minutes engaged each day' })
+  const labels = await page.locator('.card2', { hasText: 'Sādhana and the rest, day by day' })
     // textContent, not innerText: an SVG <text> has no innerText to read.
     .locator('svg text[text-anchor="end"]').allTextContents()
   expect(labels.length).toBeGreaterThan(2)
@@ -202,8 +202,8 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
   // The spiritual boxes' habits live here; the routine's in the Routine lens.
   await expect(page.getByRole('heading', { name: 'Ārati and kīrtana has not been touched in 28 days' })).toBeVisible()
 
-  // Nothing outside sādhana was kept, so the Routine lens says so.
-  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Routine', exact: true }).click()
+  // Nothing outside sādhana was kept, so the Day lens says so.
+  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Day', exact: true }).click()
   await expect(page.getByText('Nothing outside sādhana was recorded in the last 30 days.')).toBeVisible()
 })
 
@@ -222,15 +222,6 @@ test('the Sādhana lens scores what was entered, and says what it counted', asyn
   await expect(page.getByText('How often each part of the morning program was kept')).toHaveCount(0)
 })
 
-test('the Together lens names what it is not showing', async ({ page }) => {
-  await logMinutes(page, 'Hearing', 45)
-  await openInsights(page, 'Together')
-
-  await expect(page.getByRole('heading', { name: /comparisons are not shown/ })).toBeVisible()
-  await expect(page.locator('.withheld')).toContainText('no day in range was up by 05:15')
-  await expect(page.locator('.withheld')).toContainText('no day in range carried a note')
-})
-
 test('the range and the lens are still there on the next visit', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
   await openInsights(page, 'Journal')
@@ -244,9 +235,20 @@ test('the range and the lens are still there on the next visit', async ({ page }
   ).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('a lens that was folded away opens the Day lens, and there are three lenses', async ({ page }) => {
+  await logMinutes(page, 'Hearing', 45)
+  for (const old of ['boxes', 'balance', 'together']) {
+    await page.evaluate((lens) => localStorage.setItem('anchor.insights', JSON.stringify({ preset: '30', lens })), old)
+    await openInsights(page)
+    const lenses = page.getByRole('group', { name: 'Lens' }).getByRole('button')
+    await expect(lenses).toHaveText(['Sādhana', 'Day', 'Journal'])
+    await expect(lenses.filter({ hasText: 'Day' })).toHaveAttribute('aria-pressed', 'true')
+  }
+})
+
 test('a custom range asks for two dates and uses them', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
-  await openInsights(page, 'Balance')
+  await openInsights(page, 'Day')
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'Custom' }).click()
 
   await page.getByLabel('Range start').fill('2026-11-10')
@@ -342,10 +344,10 @@ test('the daily entries open the day they stand for', async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`#/day/${DAY}$`))
 })
 
-test('the Balance lens sets the sādhana against the rest of the day, box by box', async ({ page }) => {
+test('the Day lens sets the sādhana against the rest of the day, box by box', async ({ page }) => {
   await logMinutes(page, 'Professional work', 120)
   await logMinutes(page, 'Reading', 30)
-  await openInsights(page, 'Balance')
+  await openInsights(page, 'Day')
 
   await expect(page.getByRole('heading', { name: '20% of the time given went to sādhana: 30m a day, and 2h 00m to everything else' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Reading leads the sādhana at 30m a day; Professional work leads the rest at 2h 00m' })).toBeVisible()
@@ -355,18 +357,17 @@ test('the Balance lens sets the sādhana against the rest of the day, box by box
   // No square-a-day calendar any more.
   await expect(page.getByRole('combobox', { name: 'Show' })).toHaveCount(0)
 
-  // The Routine lens keeps to the routine: reading is not in it.
-  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Routine', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '2h 00m a day went to the routine, most of it professional and growth' })).toBeVisible()
-  await expect(page.locator('.practices')).not.toContainText('Reading')
+  // Only the routine's habits are here; the sādhana's are in the Sādhana lens.
+  await expect(page.getByRole('heading', { name: 'Professional work has not been touched in 28 days' })).toBeVisible()
+  await expect(page.locator('.habits')).not.toContainText('Reading')
 
   await page.getByRole('group', { name: 'Show by' }).getByRole('button', { name: 'Weekly' }).click()
-  await expect(page.getByRole('heading', { name: 'The routine, weekly, against its minimums' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sādhana and the rest, weekly' })).toBeVisible()
 })
 
 test('All time starts where the record starts', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
-  await openInsights(page, 'Balance')
+  await openInsights(page, 'Day')
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'All time' }).click()
   await expect(page.getByText('What the record shows over all time.')).toBeVisible()
   await expect(page.getByText(/45m given across 1 of \d+ days/)).toBeVisible()
