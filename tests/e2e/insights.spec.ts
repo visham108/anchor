@@ -178,8 +178,16 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
 
   const tile = page.locator('.tile', { hasText: 'Ārati and kīrtana' })
   await expect(tile).toContainText('in immersion, not the score')
-  // A line of its own among the practices, on the shared scale.
-  await expect(page.locator('.practices .pr', { hasText: 'Ārati and kīrtana' }).locator('svg')).toBeVisible()
+  // Every practice is a line on one chart, and any one can be brought forward.
+  const card = page.locator('.card2', { has: page.getByRole('group', { name: 'Practices' }) })
+  await expect(card.locator('.fig2 svg')).toHaveCount(1)
+  const pick = card.getByRole('button', { name: 'Ārati and kīrtana' })
+  await pick.click()
+  await expect(pick).toHaveAttribute('aria-pressed', 'true')
+  await expect(card.getByRole('button', { name: 'Japa' })).toHaveClass(/\bdim\b/)
+  // Apart, it has a panel of its own, on the scale the others share.
+  await card.getByRole('group', { name: 'Practices' }).getByRole('button', { name: 'Apart' }).click()
+  await expect(card.locator('.practices .pr', { hasText: 'Ārati and kīrtana' }).locator('svg')).toBeVisible()
   await expect(page.locator('.barometer')).not.toContainText('Ārati')
   // A bedtime after midnight is written as the clock reads, and said so.
   const row = page.locator('.entries tr', { hasText: '12 Nov' })

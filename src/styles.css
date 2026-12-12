@@ -98,6 +98,10 @@
   --k-japa: var(--s);
   --k-hear: var(--m);
   --k-prog: light-dark(#8c6414, #b98f3e);
+  /* Ārati and kīrtana. Six practices share one plot, so every pair is checked,
+     not only neighbours: a green that stands lighter than the others on light
+     and darker on dark keeps clear of the saffron, the teal and the rest. */
+  --k-arati: light-dark(#6abb6a, #3c821d);
   --k-read: var(--p);
   --k-seva: var(--f);
   --k-wake: var(--b);
@@ -340,6 +344,16 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
   color: var(--mute); font-size: 12.5px; margin: 14px 0 0; list-style: none; padding: 0;
 }
 .legend li { display: flex; align-items: center }
+.legend .pick { min-height: 0; padding: 2px 8px 2px 4px; margin: -2px -4px; border-color: transparent; border-radius: 999px; font: inherit; color: inherit; gap: 0; -webkit-tap-highlight-color: transparent }
+.legend .pick:active:not([disabled]) { transform: none }
+.legend .pick:not([aria-pressed=true]):hover:not([disabled]) { border-color: transparent }
+@media (hover: hover) { .legend .pick:not([aria-pressed=true]):hover:not([disabled]) { border-color: var(--line2) } }
+.legend .pick[aria-pressed=true] { border-color: var(--line2); color: var(--ink) }
+.legend .pick.dim { opacity: .45 }
+/* A tooltip that names several lines lists them, one to a row. */
+.tip .tr { display: flex; align-items: center; gap: 18px; justify-content: space-between }
+.tip .tr .dot { margin-right: 6px }
+.tip .tr span { font-weight: 400 }
 
 .tip {
   position: absolute; z-index: 5; pointer-events: none;

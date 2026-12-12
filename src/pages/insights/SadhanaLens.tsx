@@ -48,9 +48,9 @@ const COLOUR: Record<ScoreComponent, string> = {
 const BHAKTI: ScoreComponent[] = ['japa', 'hearing', 'morningProgram', 'reading', 'seva']
 
 /**
- * Each practice's colour, by box id. A practice is always drawn in a panel
- * that carries its name, so the colour only echoes it; a spiritual box added
- * later takes the ink.
+ * Each practice's colour, by box id. The six share one plot, so they were
+ * checked as a set, every pair against every other, in light and in dark.
+ * A spiritual box added later takes the ink, and is named where it is drawn.
  */
 const PRACTICE_COLOUR: Record<string, string> = {
   japa: 'var(--k-japa)',
@@ -58,7 +58,7 @@ const PRACTICE_COLOUR: Record<string, string> = {
   read: 'var(--k-read)',
   seva: 'var(--k-seva)',
   shloka: 'var(--b)',
-  arati: 'var(--k-prog)',
+  arati: 'var(--k-arati)',
 }
 /** The practices the score reads; every other spiritual box is immersion only. */
 const SCORED = new Set(['japa', 'hear', 'read', 'seva'])
@@ -84,6 +84,7 @@ export function SadhanaLens({ range }: { range: Range }) {
   const { activities, config, dayFor, days: stored, today } = useStore()
   const [unit, setUnit] = useState<Unit>('hours')
   const [measure, setMeasure] = useState<Measure>('average')
+  const [view, setView] = useState<'together' | 'apart'>('together')
   const span = useMemo(() => sadhanaSeries(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
   const [grainChoice, setGrain] = useState<Grain | null>(null)
   const grain = grainChoice ?? defaultGrain(span.length)
@@ -161,6 +162,14 @@ export function SadhanaLens({ range }: { range: Range }) {
   const gaps = new Set(buckets.filter((b) => b.loggedDays === 0).map((b) => b.key))
   const pending = buckets.find((b) => b.hasToday)?.key
   const line = { gaps, pending }
+  // A practice's line begins in the period that holds its first recorded day
+  // in range, so a box begun later is not drawn as months of zeros before it.
+  const startsAt = new Map(kept.map((h) => {
+    const since = h.since
+    return [h.activity.id, since == null ? buckets.length : buckets.reduce((at, b, j) => (b.key <= since ? j : at), 0)] as const
+  }))
+  const practicePoints = (id: string) =>
+    buckets.map((b, j) => ({ x: b.key, y: j < (startsAt.get(id) ?? 0) ? null : b.practice[id] ?? 0 }))
   // One top for every practice's panel, on whole half-hours, so a tall line
   // means more time wherever it is drawn.
   const practiceMax = Math.max(0, ...buckets.flatMap((b) => practices.map((p) => b.practice[p.id] ?? 0)))
@@ -379,7 +388,8 @@ export function SadhanaLens({ range }: { range: Range }) {
       <Figure
         wide
         title={practiceTitle(practices, figures.practice)}
-        note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}, all on one scale so the lines can be set against each other. A day with nothing recorded counts as zero and is a gap in the line. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
+        note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}. ${view === 'together' ? 'Pick a name below to bring its line forward.' : 'Each on its own, all on one scale so the panels can be set against each other.'} A day with nothing recorded counts as zero and is a gap in the line; a practice's line begins on its first day. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
+        aside={<Seg label="Practices" value={view} options={[{ value: 'together', label: 'Together' }, { value: 'apart', label: 'Apart' }]} onChange={setView} />}
         table={
           <DataTable
             columns={[{ key: 'd', label: 'Period', lead: true }, ...practices.map((p) => ({ key: p.id, label: p.name }))]}
@@ -387,6 +397,15 @@ export function SadhanaLens({ range }: { range: Range }) {
           />
         }
       >
+        {view === 'together' ? (
+          <TimeLine
+            format={hm}
+            minutes
+            xLabel={axis}
+            tipLabel={tip}
+            series={practices.map((p) => ({ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', ...line, points: practicePoints(p.id) }))}
+          />
+        ) : (
         <div className="practices">
           {practices.map((p) => {
             const avg = figures.practice[p.id]
@@ -405,12 +424,13 @@ export function SadhanaLens({ range }: { range: Range }) {
                   max={practiceTop}
                   xLabel={axis}
                   tipLabel={tip}
-                  series={[{ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.practice[p.id] ?? 0 })) }]}
+                  series={[{ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', area: true, ...line, points: practicePoints(p.id) }]}
                 />
               </div>
             )
           })}
         </div>
+        )}
       </Figure>
 
       <Figure

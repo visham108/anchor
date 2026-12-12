@@ -195,6 +195,12 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
 }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   const [hover, setHover] = useState<number | null>(null)
+  // With several lines on one plot, one can be picked out: held by a click,
+  // a tap or a key, or shown for as long as a pointer rests on its name.
+  const [held, setHeld] = useState<string | null>(null)
+  const [resting, setResting] = useState<string | null>(null)
+  const many = series.length > 2
+  const picked = many ? resting ?? held : null
   const axisLabel = xLabel ?? ((x: string) => formatDay(x, { year: undefined, month: 'short' }))
   const tipName = tipLabel ?? ((x: string) => formatDay(x, { year: undefined }))
 
@@ -264,7 +270,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
               />
             )}
 
-            {series.map((s) => {
+            {(picked ? [...series.filter((s) => s.id !== picked), ...series.filter((s) => s.id === picked)] : series).map((s) => {
               const runs: Array<Array<[number, number]>> = []
               let run: Array<[number, number]> = []
               s.points.forEach((p, i) => {
@@ -278,7 +284,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
               const pendingY = pendingAt >= 0 ? s.points[pendingAt]?.y : null
 
               return (
-                <g key={s.id}>
+                <g key={s.id} opacity={picked && picked !== s.id ? 0.16 : 1}>
                   {s.area && runs.map((r, i) => (
                     <path
                       key={`a${i}`}
@@ -368,17 +374,44 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
         {hover != null && xs[hover] && (
           <div
             className="tip"
-            style={{
+            style={many ? {
+              // A list of lines is wider than a line of text: it opens beside
+              // the hairline, on whichever side has the room.
+              left: xAt(hover),
+              top: PAD.top,
+              width: 'max-content',
+              transform: xAt(hover) > w / 2 ? 'translate(calc(-100% - 12px), 0)' : 'translate(12px, 0)',
+            } : {
               left: Math.min(Math.max(xAt(hover), 70), w - 70),
               top: PAD.top,
               transform: 'translate(-50%, -4px)',
             }}
           >
-            {tipName(xs[hover])}
-            {series.map((s) => {
-              const v = s.points[hover]?.y
-              return ` · ${s.name} ${v == null ? '—' : format(v)}`
-            })}
+            {many ? (
+              <>
+                <b>{tipName(xs[hover])}</b>
+                {/* Largest first, the order the lines stand in at that point. */}
+                {[...series]
+                  .sort((a, b) => (b.points[hover]?.y ?? -1) - (a.points[hover]?.y ?? -1))
+                  .map((s) => {
+                    const v = s.points[hover]?.y
+                    return (
+                      <div className="tr" key={s.id}>
+                        <span><i className="dot" style={{ background: s.colour }} />{s.name}</span>
+                        {v == null ? '—' : format(v)}
+                      </div>
+                    )
+                  })}
+              </>
+            ) : (
+              <>
+                {tipName(xs[hover])}
+                {series.map((s) => {
+                  const v = s.points[hover]?.y
+                  return ` · ${s.name} ${v == null ? '—' : format(v)}`
+                })}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -387,8 +420,24 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
         <ul className="legend">
           {series.length > 1 && series.map((s) => (
             <li key={s.id}>
-              <span className="dot" style={{ background: s.colour }} />
-              {s.name}
+              {many ? (
+                <button
+                  type="button"
+                  className={`pick${picked && picked !== s.id ? ' dim' : ''}`}
+                  aria-pressed={held === s.id}
+                  onPointerEnter={(e) => { if (e.pointerType !== 'touch') setResting(s.id) }}
+                  onPointerLeave={(e) => { if (e.pointerType !== 'touch') setResting(null) }}
+                  onClick={() => { setResting(null); setHeld((f) => (f === s.id ? null : s.id)) }}
+                >
+                  <span className="dot" style={{ background: s.colour }} />
+                  {s.name}
+                </button>
+              ) : (
+                <>
+                  <span className="dot" style={{ background: s.colour }} />
+                  {s.name}
+                </>
+              )}
             </li>
           ))}
           {ex?.mean != null && (
