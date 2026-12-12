@@ -19,7 +19,9 @@ export type HomeWindow = 7 | 30 | 90
 
 /** The window, and the same number of days just before it. */
 export function windows(today: string, n: HomeWindow): { now: Range; before: Range } {
-  const from = addDays(today, -(n - 1))
+  // n past days and today; today is set aside in the figures, so both
+  // stretches compare n whole days with n whole days.
+  const from = addDays(today, -n)
   const beforeTo = addDays(from, -1)
   const beforeFrom = addDays(from, -n)
   return {
@@ -53,6 +55,9 @@ export interface Kpis {
 }
 
 const past = (rows: SadhanaRow[]) => rows.filter((r) => !r.isToday)
+/** The japa line stops here, so a day of extra rounds does not dwarf the rest. */
+export const JAPA_SPARK_CAP = 1.25
+
 const metJapa = (r: SadhanaRow) => r.logged && r.rounds != null && r.rounds >= r.roundTarget
 
 /** Every Home figure, from the two windows' rows and the record for the runs. */
@@ -81,7 +86,9 @@ export function kpis(now: SadhanaRow[], before: SadhanaRow[], dayFor: (date: str
     japa: {
       value: a.loggedDays ? pNow.filter(metJapa).length : null,
       before: b.loggedDays ? pBefore.filter(metJapa).length : null,
-      spark: pNow.map((r) => (r.logged ? r.rounds : null)),
+      // Rounds against each day's own target, so an Ekādaśī kept in full sits
+      // level with an ordinary day kept in full.
+      spark: pNow.map((r) => (r.logged ? Math.min(JAPA_SPARK_CAP, (r.rounds ?? 0) / (r.roundTarget || 1)) : null)),
       runNow: japaRun(dayFor, config, today),
     },
     wake: {

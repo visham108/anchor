@@ -240,6 +240,12 @@ export function Home() {
             )
           })}
         </ol>
+        {(week.some((d) => d.blooped) || week.some((d) => d.ekadasi)) && (
+          <p className="weekKey" aria-hidden="true">
+            {week.some((d) => d.blooped) && <span><i className="bl" />A bloop</span>}
+            {week.some((d) => d.ekadasi) && <span><i className="ek" />Ekādaśī</span>}
+          </p>
+        )}
       </section>
 
       <div className="homePair">

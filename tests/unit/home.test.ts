@@ -21,8 +21,8 @@ const back = (n: number) => addDays(TODAY, -n)
 describe('the two windows', () => {
   it('ends the window on today and puts the same number of days just before it', () => {
     const w = windows(TODAY, 7)
-    expect(w.now).toMatchObject({ from: '2026-12-04', to: TODAY })
-    expect(w.before).toMatchObject({ from: '2026-11-27', to: '2026-12-03' })
+    expect(w.now).toMatchObject({ from: '2026-12-03', to: TODAY })
+    expect(w.before).toMatchObject({ from: '2026-11-26', to: '2026-12-02' })
   })
 })
 
@@ -40,7 +40,7 @@ describe('the headline figures', () => {
   const k = kpis(now, before, dayFor, C, TODAY)
 
   it('counts japa target days in each window, and the run as it stands', () => {
-    expect(k.days).toBe(6)
+    expect(k.days).toBe(7)
     expect(k.japa.value).toBe(5)
     expect(k.japa.before).toBe(0)
     expect(k.japa.runNow).toBe(5)
@@ -56,13 +56,13 @@ describe('the headline figures', () => {
     expect(k.score.before).not.toBeNull()
     expect(k.score.value!).toBeGreaterThan(k.score.before!)
     expect(k.score.tier).not.toBeNull()
-    expect(k.score.spark).toHaveLength(6)
+    expect(k.score.spark).toHaveLength(7)
     expect(k.score.spark[0]).toBeNull()
   })
 
   it('says sādhana a day over every past day, an unlogged one as zero', () => {
     // 16 rounds at 7.5 minutes and 30 of reading, on five of six days.
-    expect(k.sadhana.value).toBeCloseTo(((120 + 30) * 5) / 6, 5)
+    expect(k.sadhana.value).toBeCloseTo(((120 + 30) * 5) / 7, 5)
     expect(k.sadhana.share).toBe(100)
   })
 
@@ -87,6 +87,15 @@ describe('the runs', () => {
   it('counts today once it meets the target, and stops at a day that did not', () => {
     const dayFor = lookup({ [TODAY]: { japaRounds: 16 }, [back(1)]: { japaRounds: 16 }, [back(2)]: { japaRounds: 4 } })
     expect(japaRun(dayFor, C, TODAY)).toBe(2)
+  })
+
+  it('draws japa against each day\'s own target, so a full Ekādaśī sits level with a full day', () => {
+    const dayFor = lookup({ [back(1)]: { japaRounds: 25, type: 'ek' }, [back(2)]: { japaRounds: 16 }, [back(3)]: { japaRounds: 8 } })
+    const rows = sadhanaSeries(live, dayFor, C, windows(TODAY, 7).now, TODAY)
+    const spark = kpis(rows, [], dayFor, C, TODAY).japa.spark
+    expect(spark.at(-1)).toBe(1)
+    expect(spark.at(-2)).toBe(1)
+    expect(spark.at(-3)).toBe(0.5)
   })
 
   it('reads Ekādaśī against its own target', () => {

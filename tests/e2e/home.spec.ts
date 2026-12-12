@@ -37,15 +37,15 @@ test('the figures read the record, and the window switches and is remembered', a
 
   await expect(page.getByRole('link', { name: 'Start today' })).toBeVisible()
   const japa = kpi(page, 'Japa target met')
-  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 29 days$/)
+  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 30 days$/)
   await expect(japa).toContainText('2 days running')
   await expect(kpi(page, 'Rising').locator('.kv b')).toHaveText('04:20')
 
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()
-  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 6 days$/)
+  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 7 days$/)
   await page.reload()
   await expect(page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 6 days$/)
+  await expect(japa.locator('.kv')).toHaveText(/^2\s*of 7 days$/)
 
   // A card opens the lens behind it, over the same stretch.
   await kpi(page, 'Rising').click()
@@ -76,6 +76,8 @@ test('a bloop today shows on its card, in words as well as colour', async ({ pag
   await expect(card).toHaveClass(/alarm/)
   await expect(card).toContainText('A bloop today')
   await expect(card.locator('.kv b')).toHaveText('0')
+  // The red dot on the week is said once, under it.
+  await expect(page.locator('.weekKey')).toContainText('A bloop')
 })
 
 test('Home and Today are both in the menu, and each lights on its own page', async ({ page }) => {

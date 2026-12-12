@@ -1026,6 +1026,12 @@ input.eIn:hover { background: var(--track) }
 .wd .wm i { width: 7px; height: 7px; border-radius: 50% }
 .wd .wm .bl { background: var(--danger) }
 .wd .wm .ek { background: var(--s) }
+/* What the dots mean, said once under the week; the tiles say it aloud. */
+.weekKey { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; font-size: 12.5px; color: var(--mute) }
+.weekKey span { display: inline-flex; align-items: center; gap: 7px }
+.weekKey i { width: 7px; height: 7px; border-radius: 50% }
+.weekKey .bl { background: var(--danger) }
+.weekKey .ek { background: var(--s) }
 
 .homePair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px }
 .homePair .card2 { display: flex; flex-direction: column; gap: 16px; align-items: flex-start }
