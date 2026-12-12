@@ -1,10 +1,10 @@
-import type { Activity, Config, Day } from './types'
+import { CATEGORIES, type Activity, type CategoryKey, type Config, type Day } from './types'
 import { addDays, daysBetween, fromMinutes } from './date'
 import { isTracked, japaRoundTarget, met, minutesReader, target } from './day'
 import { scoreDay, barometerTier, type BarometerTier } from './sadhana/scoring'
 import { sadhanaShare } from './sadhana/immersion'
 import { median, sadhanaSummary, type SadhanaRow } from './insights/sadhana'
-import { dayRows, habits, whatChanged } from './insights/routine'
+import { dayRows, habits, whatChanged, type DayRow } from './insights/routine'
 import { evaluateBadges, type BadgeDay, type BadgeStatus } from './sadhana/badges'
 import { rangeDays, type Range } from './insights/range'
 import type { VaisnavaCalendar } from './calendar'
@@ -262,6 +262,135 @@ export function sealsInReach(history: BadgeDay[], config: Config, today: string,
     .sort((x, y) => y.currentRun / y.def.days - x.currentRun / x.def.days)
   if (going.length) return going.slice(0, limit)
   return all.filter((s) => s.active).slice(0, limit)
+}
+
+/* ───────────────────────── where the day goes ──────────────────────── */
+
+export interface BoxFigure {
+  activity: Activity
+  /** Minutes a day, on the days counted. */
+  perDay: number
+  before: number | null
+  /** The minimum asked, on average over the same days. */
+  minimum: number
+  /** Days the minimum was met, of the days it was asked. */
+  metDays: number
+  askedDays: number
+}
+
+export interface CategoryFigure {
+  key: CategoryKey
+  name: string
+  perDay: number
+  before: number | null
+}
+
+export interface Overview {
+  /** Settled days with something recorded. */
+  days: number
+  /** Everything given, a day. */
+  perDay: number
+  before: number | null
+  categories: CategoryFigure[]
+  sadhana: BoxFigure[]
+  routine: BoxFigure[]
+  /** Hours slept, as minutes: the middle night. */
+  sleep: number | null
+  sleepBefore: number | null
+  /** Of every minimum asked, the share met (per cent). */
+  metShare: number | null
+}
+
+/** Nights shorter or longer than these are a slip of the pen, not a night. */
+const NIGHT_MIN = 2 * 60
+const NIGHT_MAX = 14 * 60
+
+function slept(r: DayRow): number | null {
+  if (r.wake == null || r.bedBefore == null) return null
+  const m = r.wake + 24 * 60 - r.bedBefore
+  return m >= NIGHT_MIN && m <= NIGHT_MAX ? m : null
+}
+
+/**
+ * How an average day is spent over the window, and the stretch before.
+ * Sādhana is averaged over every settled day with a record. The routine is
+ * averaged only from the first day any routine box was kept, so months
+ * brought in with sādhana alone do not read as days without work or family.
+ */
+export function overview(
+  activities: Activity[],
+  dayFor: (date: string) => Day,
+  config: Config,
+  range: { now: Range; before: Range },
+  today: string,
+): Overview | null {
+  const live = activities.filter((a) => a.enabled)
+  const settle = (rs: DayRow[]) => rs.filter((r) => r.tracked && !r.isToday)
+  const now = settle(dayRows(activities, dayFor, config, rangeDays(range.now), today))
+  const before = settle(dayRows(activities, dayFor, config, rangeDays(range.before), today))
+  if (!now.length) return null
+
+  const restSince = [...before, ...now].find((r) => r.rest > 0)?.date ?? null
+  const counted = (rs: DayRow[], a: Activity) => (a.category === 's' ? rs : restSince ? rs.filter((r) => r.date >= restSince) : [])
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : null)
+  const perBox = (rs: DayRow[], a: Activity) => avg(counted(rs, a).map((r) => r.byBox[a.id] ?? 0))
+
+  let asked = 0
+  let kept = 0
+  const boxes: BoxFigure[] = live.map((a) => {
+    const rs = counted(now, a)
+    let minimum = 0
+    let metDays = 0
+    let askedDays = 0
+    for (const r of rs) {
+      const t = target(a, dayFor(r.date), config)
+      minimum += t
+      if (t > 0) {
+        askedDays++
+        if ((r.byBox[a.id] ?? 0) >= t) metDays++
+      }
+    }
+    asked += askedDays
+    kept += metDays
+    return {
+      activity: a,
+      perDay: perBox(now, a) ?? 0,
+      before: perBox(before, a),
+      minimum: rs.length ? minimum / rs.length : 0,
+      metDays,
+      askedDays,
+    }
+  })
+  // A box neither used nor asked for in the window says nothing here.
+  const shown = boxes.filter((b) => b.perDay > 0 || b.askedDays > 0).sort((x, y) => y.perDay - x.perDay)
+
+  const keys = (Object.keys(CATEGORIES) as CategoryKey[]).filter((k) => live.some((a) => a.category === k))
+  const categories = keys
+    .map((key) => {
+      const own = boxes.filter((b) => b.activity.category === key)
+      const beforeAll = own.map((b) => b.before)
+      return {
+        key,
+        name: CATEGORIES[key],
+        perDay: own.reduce((t, b) => t + b.perDay, 0),
+        before: beforeAll.every((v) => v == null) ? null : beforeAll.reduce<number>((t, v) => t + (v ?? 0), 0),
+      }
+    })
+    .filter((c) => c.perDay > 0)
+  const sum = (cs: Array<number | null>) => (cs.every((v) => v == null) ? null : cs.reduce<number>((t, v) => t + (v ?? 0), 0))
+  const sleeps = (rs: DayRow[]) => median(rs.map(slept).filter((m): m is number => m != null))
+
+  return {
+    days: now.length,
+    perDay: categories.reduce((t, c) => t + c.perDay, 0),
+    before: before.length ? sum(categories.map((c) => c.before)) : null,
+    categories,
+    sadhana: shown.filter((b) => b.activity.category === 's'),
+    routine: shown.filter((b) => b.activity.category !== 's'),
+    sleep: sleeps(now),
+    sleepBefore: sleeps(before),
+    metShare: asked ? (kept / asked) * 100 : null,
+  }
 }
 
 /* ─────────────────────────────── words ─────────────────────────────── */

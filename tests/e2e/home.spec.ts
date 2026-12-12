@@ -90,3 +90,34 @@ test('Home and Today are both in the menu, and each lights on its own page', asy
   await expect(nav.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
   await expect(nav.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page')
 })
+
+test('where the day goes: sādhana practice by practice, from the record', async ({ page }) => {
+  await logDay(page, '2026-12-08', 16, '04:30')
+  await logDay(page, '2026-12-09', 16, '04:10')
+  await page.goto('/#/')
+  const section = page.getByRole('region', { name: 'Where the day goes' })
+  await expect(section).toContainText('from 2 days filled in')
+  const japa = section.locator('.boxList li').filter({ hasText: 'Japa' })
+  await expect(japa.locator('.bl1 b')).toHaveText('2h 00m')
+  await expect(japa).toContainText('met 2 of 2 days')
+})
+
+test('on a phone the figures are whole cards, one at a time, with dots to move between them', async ({ page }, info) => {
+  await logDay(page, '2026-12-09', 16, '04:10')
+  await page.goto('/#/')
+  const dots = page.getByRole('group', { name: 'Figures' }).getByRole('button')
+  if (info.project.name !== 'phone') {
+    await expect(dots.first()).toBeHidden()
+    return
+  }
+  await expect(dots).toHaveCount(5)
+  await expect(dots.first()).toHaveAttribute('aria-current', 'true')
+  await dots.nth(2).click()
+  await expect(dots.nth(2)).toHaveAttribute('aria-current', 'true')
+  // The card shown sits wholly inside the carousel: nothing cut at either side.
+  const frame = (await page.locator('.carousel').boundingBox())!
+  await expect.poll(async () => {
+    const card = (await page.locator('.kpi').nth(2).boundingBox())!
+    return Math.abs(card.x - frame.x) < 2 && card.x + card.width <= frame.x + frame.width + 1
+  }).toBe(true)
+})

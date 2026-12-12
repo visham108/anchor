@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DayRing } from '../components/Mala'
 import { Seg } from '../components/ui'
@@ -7,7 +7,7 @@ import { orderActivities } from '../lib/day'
 import { sadhanaSeries } from '../lib/insights/sadhana'
 import { badgeHistory } from '../lib/sadhana/badges'
 import {
-  clockOf, kpis, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type Kpi, type Standout,
+  clockOf, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type BoxFigure, type Kpi, type Overview, type Standout,
 } from '../lib/home'
 import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
@@ -67,6 +67,7 @@ export function Home() {
     const b = sadhanaSeries(activities, dayFor, config, win.before, today)
     return kpis(a, b, dayFor, config, today)
   }, [activities, dayFor, config, win, today])
+  const over = useMemo(() => overview(activities, dayFor, config, win, today), [activities, dayFor, config, win, today])
   const stand = useMemo(() => standouts(activities, dayFor, config, calendar, win, today), [activities, dayFor, config, calendar, win, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
   const seals = useMemo(() => sealsInReach(badgeHistory(stored, activities, config, today), config, today), [stored, activities, config, today])
@@ -156,7 +157,7 @@ export function Home() {
         <h2>At a glance</h2>
         <Seg label="Over the last" value={choice} options={WINDOWS} onChange={setChoice} />
       </div>
-      <ul className="kpis" aria-label={`The last ${n} days, set against ${stretch}`}>
+      <Carousel label={`The last ${n} days, set against ${stretch}`}>
         <KpiCard
           to={`/insights?lens=sadhana&over=${n}`}
           label="Sādhana score"
@@ -202,7 +203,9 @@ export function Home() {
             : { good: figures.bloops.inWindow < figures.bloops.before, text: `${plural(Math.abs(figures.bloops.inWindow - figures.bloops.before), 'bloop')} ${figures.bloops.inWindow < figures.bloops.before ? 'fewer' : 'more'} than ${stretch}` }}
           alarm={figures.bloops.today}
         />
-      </ul>
+      </Carousel>
+
+      {over && <DayOverview o={over} n={n} stretch={stretch} />}
 
       {stand.length > 0 && (
         <section className="standouts" aria-labelledby="stand-h">
@@ -364,7 +367,8 @@ function Spark({ values, max }: { values: Array<number | null>; max?: number }) 
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true">
       <path d={parts.join(' ')} />
-      {lastI >= 0 && <circle cx={x(lastI)} cy={y(values[lastI]!)} r="2.2" />}
+      {/* A round cap on a line of no length: a dot that stays round when the line stretches. */}
+      {lastI >= 0 && <path className="end" d={`M ${x(lastI).toFixed(2)} ${y(values[lastI]!).toFixed(2)} h 0`} />}
     </svg>
   )
 }
@@ -428,4 +432,155 @@ function CountUp({ to }: { to: number }) {
 
 function calm(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * The figures as a row on a wide screen, and on a phone a carousel of whole
+ * cards, one at a time, with a dot for each that says where you are.
+ */
+function Carousel({ label, children }: { label: string; children: React.ReactNode }) {
+  const list = useRef<HTMLUListElement>(null)
+  const [at, setAt] = useState(0)
+  const count = Array.isArray(children) ? children.filter(Boolean).length : 1
+  const step = () => {
+    const el = list.current
+    const first = el?.children[0] as HTMLElement | undefined
+    const second = el?.children[1] as HTMLElement | undefined
+    if (!el || !first) return 1
+    return second ? second.offsetLeft - first.offsetLeft : first.offsetWidth
+  }
+  const onScroll = () => {
+    const el = list.current
+    if (el) setAt(Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / step()))))
+  }
+  const go = (i: number) => list.current?.scrollTo({ left: i * step(), behavior: calm() ? 'auto' : 'smooth' })
+  return (
+    <div className="carousel">
+      <ul className="kpis" aria-label={label} ref={list} onScroll={onScroll}>
+        {children}
+      </ul>
+      <div className="dots" role="group" aria-label="Figures">
+        {Array.from({ length: count }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            aria-label={`Figure ${i + 1} of ${count}`}
+            aria-current={i === at ? 'true' : undefined}
+            onClick={() => go(i)}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** How an average day is spent: sādhana and the rest, side by side. */
+function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: string }) {
+  const total = o.perDay || 1
+  const sDay = o.categories.find((c) => c.key === 's')?.perDay ?? 0
+  const share = o.perDay ? Math.round((sDay / o.perDay) * 100) : null
+  const said = o.categories.map((c) => `${c.name} ${hm(c.perDay)}`).join(', ')
+  return (
+    <section className="overview" aria-labelledby="over-h">
+      <div className="homeBar">
+        <h2 id="over-h">Where the day goes</h2>
+        <p className="cap">An average day over the last {n} days, from {plural(o.days, 'day')} filled in.</p>
+      </div>
+      <div className="card2 overMain">
+        <div className="overTop">
+          <p className="overBig">
+            <b>{hm(o.perDay)}</b>
+            <span>given a day</span>
+          </p>
+          <dl className="overStats">
+            <div>
+              <dt>In sādhana</dt>
+              <dd>{share == null ? '—' : `${share}%`}</dd>
+            </div>
+            <div>
+              <dt>Minimums met</dt>
+              <dd>{o.metShare == null ? '—' : `${Math.round(o.metShare)}%`}</dd>
+            </div>
+            <div>
+              <dt>Sleep</dt>
+              <dd>{o.sleep == null ? '—' : hm(o.sleep)}</dd>
+            </div>
+          </dl>
+        </div>
+        <div className="split" role="img" aria-label={`An average day: ${said}`}>
+          {o.categories.map((c) => (
+            <i key={c.key} style={{ flexGrow: c.perDay / total, background: `var(--${c.key})` }} />
+          ))}
+        </div>
+        <ul className="splitKey">
+          {o.categories.map((c) => (
+            <li key={c.key}>
+              <span className="dot" style={{ background: `var(--${c.key})` }} aria-hidden="true" />
+              <span className="sk">{c.name}</span>
+              <b>{hm(c.perDay)}</b>
+              <Change now={c.perDay} before={c.before} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="overPair">
+        <BoxList title="Sādhana, practice by practice" boxes={o.sadhana} stretch={stretch} />
+        <BoxList title="The routine, box by box" boxes={o.routine} stretch={stretch} />
+      </div>
+    </section>
+  )
+}
+
+/** A change in minutes a day, said in words beside its arrow. */
+function Change({ now, before }: { now: number; before: number | null }) {
+  if (before == null) return <small className="chg same">new</small>
+  const d = now - before
+  if (Math.abs(d) < 5) return <small className="chg same">level</small>
+  return (
+    <small className={d > 0 ? 'chg up' : 'chg down'}>
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d={d > 0 ? 'M6 2 10 8H2z' : 'M6 10 2 4h8z'} /></svg>
+      {d > 0 ? '+' : '−'}{hm(Math.abs(d))}
+    </small>
+  )
+}
+
+/** How many boxes a list shows before "Show all". */
+const BOXES_SHOWN = 5
+
+function BoxList({ title, boxes, stretch }: { title: string; boxes: BoxFigure[]; stretch: string }) {
+  const [all, setAll] = useState(false)
+  if (!boxes.length) return null
+  const shown = all ? boxes : boxes.slice(0, BOXES_SHOWN)
+  const scale = Math.max(1, ...boxes.map((b) => Math.max(b.perDay, b.minimum)))
+  return (
+    <div className="card2 boxList">
+      <h3>{title}</h3>
+      <ul>
+        {shown.map((b) => (
+          <li key={b.activity.id}>
+            <div className="bl1">
+              <span className="bn">{b.activity.name}</span>
+              <b>{hm(b.perDay)}</b>
+              <Change now={b.perDay} before={b.before} />
+            </div>
+            <span className="bar" aria-hidden="true">
+              <i style={{ width: `${(b.perDay / scale) * 100}%`, background: `var(--${b.activity.category})` }} />
+              {b.minimum > 0 && <em style={{ left: `${(b.minimum / scale) * 100}%` }} />}
+            </span>
+            <small className="bl2">
+              {b.askedDays
+                ? `Minimum ${hm(b.minimum)}, met ${b.metDays} of ${plural(b.askedDays, 'day')}`
+                : 'No minimum asked'}
+            </small>
+          </li>
+        ))}
+      </ul>
+      {boxes.length > BOXES_SHOWN && (
+        <button type="button" className="quiet more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+          {all ? 'Show fewer' : `Show all ${boxes.length}`}
+        </button>
+      )}
+      <p className="cap boxNote">A day on average; the arrow is against {stretch}, and the tick is the minimum.</p>
+    </div>
+  )
 }

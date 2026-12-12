@@ -986,9 +986,58 @@ input.eIn:hover { background: var(--track) }
 .kpi .kd.down svg { fill: var(--danger) }
 .kpi.alarm { border-color: color-mix(in srgb, var(--danger) 55%, transparent) }
 .kpi.alarm .ks { color: var(--danger); font-weight: 600 }
+.carousel { margin: 0 0 clamp(40px, 5vw, 64px) }
+.carousel .kpis { margin: 0 }
+.dots { display: none }
+
+/* Where the day goes. */
+.overview { margin-bottom: clamp(40px, 5vw, 64px) }
+.overview .homeBar { align-items: baseline }
+.overview .homeBar .cap { font-size: 13.5px }
+.overMain { display: grid; gap: 22px }
+.overTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 32px }
+.overBig { margin: 0; display: grid; gap: 4px }
+.overBig b {
+  font-family: var(--serif); font-weight: 500; line-height: .9; letter-spacing: -.02em;
+  font-size: clamp(52px, 6vw, 76px); font-variant-numeric: lining-nums tabular-nums;
+}
+.overBig span { color: var(--mute); font-size: 14px }
+.overStats { display: flex; gap: 0; margin: 0 }
+.overStats > div { display: grid; gap: 2px; padding: 0 22px; border-left: 1px solid var(--line) }
+.overStats > div:first-child { padding-left: 0; border-left: 0 }
+.overStats dt { font-size: 12.5px; color: var(--mute) }
+.overStats dd { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums }
+/* One bar, the day cut by kind, a hairline of surface between the parts. */
+.split { display: flex; gap: 2px; height: 18px; border-radius: 999px; overflow: hidden; background: var(--track) }
+.split i { display: block; min-width: 4px; flex-basis: 0 }
+.splitKey { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 20px }
+.splitKey li { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'dot name' '. val'; column-gap: 0; row-gap: 2px; align-items: center }
+.splitKey .dot { grid-area: dot }
+.splitKey .sk { grid-area: name; font-size: 13px; color: var(--mute) }
+.splitKey b { grid-column: 2; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; gap: 8px; align-items: baseline }
+.splitKey li .chg { grid-column: 2 }
+.chg { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums }
+.chg svg { width: 9px; height: 9px; fill: currentColor }
+.chg.up svg { fill: var(--gold) }
+.chg.down svg { fill: var(--danger) }
+.overPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; align-items: start }
+.boxList h3 { font-size: clamp(22px, 2vw, 26px); font-weight: 500; margin-bottom: 16px }
+.boxList ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px }
+.boxList li { display: grid; gap: 6px }
+.bl1 { display: flex; align-items: baseline; gap: 10px }
+.bl1 .bn { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 500 }
+.bl1 b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
+.bl1 .chg { min-width: 58px; justify-content: flex-end }
+.bar { position: relative; display: block; height: 8px; border-radius: 999px; background: var(--track) }
+.bar i { display: block; height: 100%; border-radius: inherit; min-width: 2px }
+.bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); opacity: .55 }
+.bl2 { font-size: 12px; color: var(--mute) }
+.boxNote { margin-top: 16px; font-size: 12.5px }
+.boxList .more { margin: 12px 0 0 -12px; font-size: 13px }
+
 .spark { display: block; width: 100%; height: 28px; margin-top: 4px; overflow: visible }
 .spark path { fill: none; stroke: var(--gold); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round }
-.spark circle { fill: var(--gold) }
+.spark path.end { stroke-width: 6 }
 
 /* A few sentences, only when there is something worth saying. */
 .standouts { margin-bottom: clamp(40px, 5vw, 64px) }
@@ -1069,13 +1118,35 @@ input.eIn:hover { background: var(--track) }
   .homeNow { justify-items: center; width: 100% }
   .welcome .acts { justify-content: center }
   .welcome p { margin-inline: auto }
-  /* The figures scroll sideways as cards that snap. */
-  .kpis {
-    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-    margin-inline: calc(var(--pad) * -1); padding: 2px var(--pad) 6px; scroll-padding-inline: var(--pad);
+  /* The figures as a carousel of whole cards, one to a view, with dots. */
+  .carousel .kpis {
+    display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    overscroll-behavior-x: contain; padding-bottom: 2px;
   }
-  .kpis::-webkit-scrollbar { display: none }
-  .kpis > li { flex: 0 0 min(66vw, 240px); scroll-snap-align: start }
+  .carousel .kpis::-webkit-scrollbar { display: none }
+  .carousel .kpis > li { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always }
+  .carousel .kpi { padding: 22px 22px 18px; grid-template-rows: auto auto auto 1fr auto; min-height: 236px }
+  .carousel .kpi .kv b { font-size: 60px }
+  .carousel .kpi .ks { font-size: 14px }
+  .carousel .kpi .kd { font-size: 13px }
+  .carousel .spark { height: 46px; margin-top: 10px }
+  .dots { display: flex; justify-content: center; gap: 2px; margin-top: 10px }
+  .dots button {
+    min-height: 28px; width: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent;
+  }
+  .dots button::after {
+    content: ''; display: block; width: 7px; height: 7px; margin: auto; border-radius: 999px;
+    background: var(--line2); transition: width .25s ease, background-color .25s ease;
+  }
+  .dots button[aria-current=true]::after { width: 20px; background: var(--gold) }
+  .dots button:hover:not([disabled]) { border: 0 }
+  .overTop { flex-direction: column; align-items: flex-start }
+  .overStats { width: 100% }
+  .overStats > div { flex: 1; padding: 0 10px; min-width: 0 }
+  .overStats dt { font-size: 12px; white-space: nowrap }
+  .overStats dd { font-size: 20px }
+  .splitKey { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .overPair { grid-template-columns: minmax(0, 1fr) }
   .week { gap: 5px }
   .wd { padding: 10px 2px 8px; border-radius: 14px }
   .wd b { font-size: 22px }

@@ -5,7 +5,7 @@ import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/type
 import { sadhanaSeries } from '../../src/lib/insights/sadhana'
 import { badgeHistory } from '../../src/lib/sadhana/badges'
 import {
-  bloopFreeRun, japaRun, kpis, sealsInReach, standouts, todayState, weekStrip, windows,
+  bloopFreeRun, japaRun, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows,
 } from '../../src/lib/home'
 
 const TODAY = '2026-12-10'
@@ -166,5 +166,44 @@ describe('seals within reach', () => {
     const ratio = near.map((s) => s.currentRun / s.def.days)
     expect([...ratio].sort((a, b) => b - a)).toEqual(ratio)
     expect(near.every((s) => s.currentRun < s.def.days)).toBe(true)
+  })
+})
+
+describe('where the day goes', () => {
+  // Six days of japa; reading on four; the routine kept only from two days
+  // ago, so those two days alone speak for it; a week before at half rounds.
+  const entries: Record<string, Partial<Day>> = {}
+  for (let i = 1; i <= 6; i++) entries[back(i)] = { japaRounds: 16 }
+  for (let i = 1; i <= 4; i++) entries[back(i)] = { ...entries[back(i)], wakeAt: '04:00', log: log({ read: 30, ...(i <= 2 ? { gym: 60 } : {}) }) }
+  for (let i = 2; i <= 5; i++) entries[back(i)] = { ...entries[back(i)], sleepAt: '22:00' }
+  entries[back(9)] = { japaRounds: 8 }
+  const o = overview(live, lookup(entries), C, windows(TODAY, 7), TODAY)!
+
+  it('averages sādhana over every day kept, against the stretch before', () => {
+    expect(o.days).toBe(6)
+    const japa = o.sadhana.find((b) => b.activity.id === 'japa')!
+    expect(japa.perDay).toBe(120)
+    expect(japa.before).toBe(60)
+    expect(japa.metDays).toBe(6)
+    expect(japa.askedDays).toBe(6)
+    expect(o.sadhana.find((b) => b.activity.id === 'read')!.perDay).toBe(20)
+  })
+
+  it('averages the routine only from the day it was first kept', () => {
+    expect(o.routine[0]).toMatchObject({ perDay: 60, before: null })
+    expect(o.routine[0]!.activity.id).toBe('gym')
+    expect(o.categories.find((c) => c.key === 's')!.perDay).toBe(140)
+    expect(o.categories.find((c) => c.key === 'b')!.perDay).toBe(60)
+    expect(o.perDay).toBe(200)
+  })
+
+  it('reads sleep as the middle night, and the minimums met as a share', () => {
+    expect(o.sleep).toBe(6 * 60)
+    expect(o.metShare).toBeGreaterThan(0)
+    expect(o.metShare).toBeLessThan(100)
+  })
+
+  it('says nothing with nothing kept', () => {
+    expect(overview(live, lookup({}), C, windows(TODAY, 7), TODAY)).toBeNull()
   })
 })
