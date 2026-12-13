@@ -51,7 +51,7 @@ export interface Kpis {
   /** Minutes a day in sādhana, an unlogged day counting as zero; its share of all time given, in per cent. */
   sadhana: Kpi & { share: number | null }
   /** The bloop-free run as it stands, and the bloops in the window. */
-  bloops: { run: number | null; inWindow: number; before: number; today: boolean }
+  bloops: { run: number | null; last: string | null; inWindow: number; before: number; today: boolean }
 }
 
 const past = (rows: SadhanaRow[]) => rows.filter((r) => !r.isToday)
@@ -104,6 +104,7 @@ export function kpis(now: SadhanaRow[], before: SadhanaRow[], dayFor: (date: str
     },
     bloops: {
       run: bloopFreeRun(dayFor, today),
+      last: lastBloop(dayFor, today),
       inWindow: logged.filter((r) => r.blooped).length,
       before: pBefore.filter((r) => r.logged && r.blooped).length,
       today: today_?.blooped ?? false,
@@ -134,6 +135,15 @@ export function japaRun(dayFor: (date: string) => Day, config: Config, today: st
  * stretch. With no bloop in reach, it counts from the first day kept, and
  * with nothing kept at all there is nothing to say (null).
  */
+/** The date of the most recent bloop within reach, or null when there is none. */
+export function lastBloop(dayFor: (date: string) => Day, today: string): string | null {
+  for (let i = 0; i <= RUN_LIMIT; i++) {
+    const date = addDays(today, -i)
+    if (dayFor(date).blooped) return date
+  }
+  return null
+}
+
 export function bloopFreeRun(dayFor: (date: string) => Day, today: string): number | null {
   let first: number | null = null
   for (let i = 0; i <= RUN_LIMIT; i++) {

@@ -72,7 +72,7 @@ test('a bloop today shows on its card, in words as well as colour', async ({ pag
   await page.getByRole('switch', { name: 'Bloop' }).click()
   await page.waitForTimeout(700)
   await page.goto('/#/')
-  const card = kpi(page, 'Bloop-free')
+  const card = kpi(page, 'Since the last bloop')
   await expect(card).toHaveClass(/alarm/)
   await expect(card).toContainText('A bloop today')
   await expect(card.locator('.kv b')).toHaveText('0')
@@ -120,4 +120,15 @@ test('on a phone the figures are whole cards, one at a time, with dots to move b
     const card = (await page.locator('.kpi').nth(2).boundingBox())!
     return Math.abs(card.x - frame.x) < 2 && card.x + card.width <= frame.x + frame.width + 1
   }).toBe(true)
+})
+
+test('the bloop card counts the days since the last one, and says when it was', async ({ page }) => {
+  await page.goto('/#/day/2026-12-09')
+  await page.getByRole('switch', { name: 'Bloop' }).click()
+  await page.waitForTimeout(700)
+  await page.goto('/#/')
+  const card = kpi(page, 'Since the last bloop')
+  await expect(card.locator('.kv')).toHaveText(/^1\s*day$/)
+  await expect(card).toContainText('Last one yesterday')
+  await expect(card).toContainText('1 in the last 30 days')
 })

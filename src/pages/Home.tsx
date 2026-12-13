@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DayRing } from '../components/Mala'
 import { Seg } from '../components/ui'
-import { formatDay, fromKey, hm } from '../lib/date'
+import { addDays, formatDay, fromKey, hm } from '../lib/date'
 import { orderActivities } from '../lib/day'
 import { sadhanaSeries } from '../lib/insights/sadhana'
 import { badgeHistory } from '../lib/sadhana/badges'
@@ -194,13 +194,14 @@ export function Home() {
         />
         <KpiCard
           to={`/insights?lens=sadhana&over=${n}`}
-          label="Bloop-free"
+          label="Since the last bloop"
           value={figures.bloops.run == null ? '—' : `${figures.bloops.run}`}
           unit={figures.bloops.run == null ? undefined : figures.bloops.run === 1 ? 'day' : 'days'}
-          sub={figures.bloops.inWindow === 0 ? `No bloops in ${n} days` : `${plural(figures.bloops.inWindow, 'bloop')} in ${n} days`}
+          sub={lastSaid(figures.bloops.last, today)}
           change={figures.bloops.inWindow === figures.bloops.before
             ? null
-            : { good: figures.bloops.inWindow < figures.bloops.before, text: `${plural(Math.abs(figures.bloops.inWindow - figures.bloops.before), 'bloop')} ${figures.bloops.inWindow < figures.bloops.before ? 'fewer' : 'more'} than ${stretch}` }}
+            : { good: figures.bloops.inWindow < figures.bloops.before, text: `${figures.bloops.inWindow} in the last ${n} days, ${Math.abs(figures.bloops.inWindow - figures.bloops.before)} ${figures.bloops.inWindow < figures.bloops.before ? 'fewer' : 'more'} than ${stretch}` }}
+          level={`${figures.bloops.inWindow} in the last ${n} days, level with ${stretch}`}
           alarm={figures.bloops.today}
         />
       </Carousel>
@@ -311,13 +312,15 @@ function delta(k: Kpi, min: number, say: (d: number) => string, stretch: string,
   return { good, text: `${d > 0 ? '+' : '−'}${say(Math.abs(d))} on ${stretch}` }
 }
 
-function KpiCard({ to, label, value, unit, sub, change, spark, max, alarm }: {
+function KpiCard({ to, label, value, unit, sub, change, level, spark, max, alarm }: {
   to: string
   label: string
   value: string
   unit?: string
   sub: string
   change: Change | null
+  /** What to say when the figure has not moved; by default, that it is level. */
+  level?: string
   spark?: Array<number | null>
   max?: number
   alarm?: boolean
@@ -334,7 +337,7 @@ function KpiCard({ to, label, value, unit, sub, change, spark, max, alarm }: {
             {change.text}
           </span>
         ) : (
-          <span className="kd same">Level with before</span>
+          <span className="kd same">{level ?? 'Level with before'}</span>
         )}
         {spark && <Spark values={spark} max={max} />}
       </Link>
@@ -583,4 +586,11 @@ function BoxList({ title, boxes, stretch }: { title: string; boxes: BoxFigure[];
       <p className="cap boxNote">A day on average; the arrow is against {stretch}, and the tick is the minimum.</p>
     </div>
   )
+}
+
+/** When the last bloop was, in words: yesterday, or its date. */
+function lastSaid(last: string | null, today: string): string {
+  if (!last) return 'None on record'
+  if (last === addDays(today, -1)) return 'Last one yesterday'
+  return `Last one ${formatDay(last, { weekday: 'short', year: undefined })}`
 }

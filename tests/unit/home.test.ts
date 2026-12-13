@@ -5,7 +5,7 @@ import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/type
 import { sadhanaSeries } from '../../src/lib/insights/sadhana'
 import { badgeHistory } from '../../src/lib/sadhana/badges'
 import {
-  bloopFreeRun, japaRun, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows,
+  bloopFreeRun, japaRun, lastBloop, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows,
 } from '../../src/lib/home'
 
 const TODAY = '2026-12-10'
@@ -70,6 +70,7 @@ describe('the headline figures', () => {
     expect(k.bloops.inWindow).toBe(0)
     expect(k.bloops.before).toBe(1)
     expect(k.bloops.run).toBe(10)
+    expect(k.bloops.last).toBe(back(10))
     expect(k.bloops.today).toBe(false)
   })
 
@@ -113,6 +114,7 @@ describe('the runs', () => {
   it('counts from the first day kept when there is no bloop, and says nothing with no record', () => {
     expect(bloopFreeRun(lookup({ [back(3)]: { wakeAt: '04:00' } }), TODAY)).toBe(4)
     expect(bloopFreeRun(lookup({}), TODAY)).toBeNull()
+    expect(lastBloop(lookup({ [back(3)]: { wakeAt: '04:00' } }), TODAY)).toBeNull()
   })
 })
 
