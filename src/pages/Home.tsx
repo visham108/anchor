@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DayRing } from '../components/Mala'
-import { Seg } from '../components/ui'
+import { Seg, SkyBand } from '../components/ui'
 import { addDays, formatDay, fromKey, hm } from '../lib/date'
 import { orderActivities } from '../lib/day'
 import { sadhanaSeries } from '../lib/insights/sadhana'
@@ -82,24 +82,24 @@ export function Home() {
   if (!anything) {
     return (
       <div className="page home">
-        <header className="homeHead dateline">
-          <p className="weekday">{weekday} {partOfDay(new Date().getHours())}</p>
-          <h1>{dayMonth}</h1>
-        </header>
-        <section className="welcome" aria-labelledby="welcome-h">
-          <DayRing activities={live} day={day} config={config}>
-            <b>0%</b>
-            <span>of today's minimums</span>
-          </DayRing>
-          <div>
+        <SkyBand label="Today" className="homeSky welcome">
+          <div className="skyText">
+            <header className="homeHead dateline">
+              <p className="weekday">{weekday} {partOfDay(new Date().getHours())}</p>
+              <h1>{dayMonth}</h1>
+            </header>
             <h2 id="welcome-h">Begin with today</h2>
             <p>Fill in today's boxes, rounds and morning program, and this page starts to show how your days are going: your score, your japa, when you rise and how much of the day is sādhana.</p>
             <div className="acts">
               <Link className="btn go" to="/today">Start today</Link>
-              <Link className="btn" to="/settings?go=import">Bring your history across</Link>
+              <Link className="btn ghost" to="/settings?go=import">Bring your history across</Link>
             </div>
           </div>
-        </section>
+          <DayRing activities={live} day={day} config={config}>
+            <b>{now.roundTarget}</b>
+            <span>rounds ahead today</span>
+          </DayRing>
+        </SkyBand>
       </div>
     )
   }
@@ -107,7 +107,7 @@ export function Home() {
   const pct = now.asked ? Math.round((now.met / now.asked) * 100) : 100
   const cta = now.state === 'start' ? 'Start today' : now.state === 'complete' ? 'Look at today' : 'Continue today'
   const lead = now.state === 'start'
-    ? 'Nothing in yet today'
+    ? 'Begin the day'
     : now.state === 'complete'
       ? 'Every minimum met'
       : `${now.met} of ${plural(now.asked, 'minimum')} met`
@@ -115,26 +115,22 @@ export function Home() {
 
   return (
     <div className="page home">
-      <header className="homeHead dateline">
-        <p className="weekday">{weekday} {partOfDay(new Date().getHours())}</p>
-        <h1>{dayMonth}</h1>
-        {day.type === 'ek' && (
-          <p className="tithi">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 10.4A5 5 0 0 1 5.6 4.4a5 5 0 1 0 6 6z" /></svg>
-            <span>{listed?.name ? `${listed.name} Mahādvādaśī` : 'Ekādaśī'}: {plural(now.roundTarget, 'round')} today</span>
-          </p>
-        )}
-      </header>
-
-      <section className="homeHero" aria-label="Today">
-        <Link to="/today" className="ringLink" aria-label={`Open today: ${lead}`}>
-          <DayRing activities={live} day={day} config={config}>
-            <b className={now.state === 'complete' ? 'gold' : undefined}><CountUp to={pct} />%</b>
-            <span>of today's minimums</span>
-          </DayRing>
-        </Link>
+      <SkyBand label="Today" className="homeSky homeHero">
         <div className="homeNow">
+          <header className="homeHead dateline">
+            <p className="weekday">{weekday} {partOfDay(new Date().getHours())}</p>
+            <h1>{dayMonth}</h1>
+            {day.type === 'ek' && (
+              <p className="tithi">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 10.4A5 5 0 0 1 5.6 4.4a5 5 0 1 0 6 6z" /></svg>
+                <span>{listed?.name ? `${listed.name} Mahādvādaśī` : 'Ekādaśī'}: {plural(now.roundTarget, 'round')} today</span>
+              </p>
+            )}
+          </header>
           <p className="homeLead">{lead}</p>
+          {now.state === 'start' && (
+            <p className="homeAhead">{plural(now.asked, 'minimum')} and {plural(now.roundTarget, 'round')} ahead of you.</p>
+          )}
           <dl className="stats">
             <div>
               <dt>Score today</dt>
@@ -151,7 +147,22 @@ export function Home() {
           </dl>
           <Link className="btn go" to="/today">{cta}</Link>
         </div>
-      </section>
+        <Link to="/today" className="ringLink" aria-label={`Open today: ${lead}`}>
+          <DayRing activities={live} day={day} config={config}>
+            {now.state === 'start' ? (
+              <>
+                <b>{now.roundTarget}</b>
+                <span>rounds ahead today</span>
+              </>
+            ) : (
+              <>
+                <b className={now.state === 'complete' ? 'gold' : undefined}><CountUp to={pct} />%</b>
+                <span>of today's minimums</span>
+              </>
+            )}
+          </DayRing>
+        </Link>
+      </SkyBand>
 
       <div className="homeBar">
         <h2>At a glance</h2>
@@ -233,7 +244,10 @@ export function Home() {
                   aria-label={said}
                 >
                   <span className="dn">{d.isToday ? 'Today' : formatDay(d.date, { weekday: 'short', month: undefined, day: undefined, year: undefined })}</span>
-                  <b>{d.logged ? (d.score == null ? '·' : d.score.toFixed(0)) : '—'}</b>
+                  <span className="wr">
+                    <MiniRing value={d.logged && d.score != null ? d.score : null} />
+                    <b>{d.logged ? (d.score == null ? '·' : d.score.toFixed(0)) : '—'}</b>
+                  </span>
                   <span className="wm">
                     {d.blooped && <i className="bl" title="A bloop" />}
                     {d.ekadasi && <i className="ek" title="Ekādaśī" />}
@@ -487,7 +501,7 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
     <section className="overview" aria-labelledby="over-h">
       <div className="homeBar">
         <h2 id="over-h">Where the day goes</h2>
-        <p className="cap">An average day over the last {n} days, from {plural(o.days, 'day')} filled in.</p>
+        <p className="cap">An average day over the last {n} days, from {plural(o.days, 'day')} filled in</p>
       </div>
       <div className="card2 overMain">
         <div className="overTop">
@@ -525,10 +539,11 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
             </li>
           ))}
         </ul>
-      </div>
-      <div className="overPair">
-        <BoxList title="Sādhana, practice by practice" boxes={o.sadhana} stretch={stretch} />
-        <BoxList title="The routine, box by box" boxes={o.routine} stretch={stretch} />
+        <div className={o.sadhana.length && o.routine.length ? 'overPair' : 'overPair one'}>
+          <BoxList title="Sādhana, practice by practice" boxes={o.sadhana} stretch={stretch} />
+          <BoxList title="The routine, box by box" boxes={o.routine} stretch={stretch} />
+        </div>
+        <p className="cap boxNote">A day on average; the arrow is against {stretch}, and the tick is the minimum.</p>
       </div>
     </section>
   )
@@ -550,13 +565,13 @@ function Change({ now, before }: { now: number; before: number | null }) {
 /** How many boxes a list shows before "Show all". */
 const BOXES_SHOWN = 5
 
-function BoxList({ title, boxes, stretch }: { title: string; boxes: BoxFigure[]; stretch: string }) {
+function BoxList({ title, boxes }: { title: string; boxes: BoxFigure[]; stretch: string }) {
   const [all, setAll] = useState(false)
   if (!boxes.length) return null
   const shown = all ? boxes : boxes.slice(0, BOXES_SHOWN)
   const scale = Math.max(1, ...boxes.map((b) => Math.max(b.perDay, b.minimum)))
   return (
-    <div className="card2 boxList">
+    <div className="boxList">
       <h3>{title}</h3>
       <ul>
         {shown.map((b) => (
@@ -583,7 +598,6 @@ function BoxList({ title, boxes, stretch }: { title: string; boxes: BoxFigure[];
           {all ? 'Show fewer' : `Show all ${boxes.length}`}
         </button>
       )}
-      <p className="cap boxNote">A day on average; the arrow is against {stretch}, and the tick is the minimum.</p>
     </div>
   )
 }
@@ -593,4 +607,17 @@ function lastSaid(last: string | null, today: string): string {
   if (!last) return 'None on record'
   if (last === addDays(today, -1)) return 'Last one yesterday'
   return `Last one ${formatDay(last, { weekday: 'short', year: undefined })}`
+}
+
+/** A day's score as a small ring: gold that runs round as far as the score. */
+function MiniRing({ value }: { value: number | null }) {
+  const r = 19
+  const c = 2 * Math.PI * r
+  const k = value == null ? 0 : Math.max(0, Math.min(1, value / 100))
+  return (
+    <svg className="miniRing" viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r={r} className="mrTrack" />
+      {k > 0 && <circle cx="24" cy="24" r={r} className="mrFill" strokeDasharray={`${(k * c).toFixed(2)} ${c.toFixed(2)}`} />}
+    </svg>
+  )
 }

@@ -55,28 +55,62 @@
 :root {
   color-scheme: light dark;
 
-  /* Ground and surfaces. Dark is the primary mode; light is porcelain. */
-  --bg: light-dark(#f3f4f8, #0a0f1e);
-  --panel: light-dark(#ffffff, #121a31);
-  --panel2: light-dark(#f6f7fb, #172039);
+  /* Ground and surfaces. Dark is the primary mode; light is porcelain.
+     Three levels: the page (s0), what rests on it (s1) and what floats over
+     it (s2). In light, a surface lifts by shadow, not by a box drawn round
+     it; in dark, where a shadow cannot be seen, by a step of light and a
+     lit top edge. */
+  --bg: light-dark(#f2f3f8, #0a0f1e);
+  --panel: light-dark(#ffffff, #111933);
+  --panel2: light-dark(#f5f6fa, #18224a);
+  --s0: var(--bg);
+  --s1: var(--panel);
+  --s2: light-dark(#ffffff, #1b2650);
   --ink: light-dark(#141a33, #efe8da);
-  --mute: light-dark(#5a6382, #9099b6);
+  --mute: light-dark(#575f80, #98a0bd);
   /* Decoration only — placeholders, empty beads. Never body text. */
   --faint: light-dark(#8890aa, #6b7493);
-  --line: light-dark(rgba(20, 26, 51, .09), rgba(239, 232, 218, .08));
-  --line2: light-dark(rgba(20, 26, 51, .16), rgba(239, 232, 218, .15));
-  --track: light-dark(rgba(20, 26, 51, .07), rgba(239, 232, 218, .07));
+  --line: light-dark(rgba(20, 26, 51, .08), rgba(239, 232, 218, .08));
+  --line2: light-dark(rgba(20, 26, 51, .15), rgba(239, 232, 218, .15));
+  --track: light-dark(rgba(20, 26, 51, .065), rgba(239, 232, 218, .075));
   --bead: light-dark(rgba(20, 26, 51, .14), rgba(239, 232, 218, .15));
 
   /* Gold: 5.3:1 on white, 8.9:1 on night panels, so it may carry text. */
   --gold: light-dark(#8c6414, #ddb46a);
   --gold2: light-dark(#c4962f, #f2d08e);
   --goldwash: light-dark(rgba(140, 100, 20, .08), rgba(221, 180, 106, .1));
+  --goldglow: light-dark(rgba(196, 150, 47, .28), rgba(221, 180, 106, .22));
   --danger: light-dark(#b3261e, #ff8a7a);
 
-  --shadow: light-dark(0 1px 2px rgba(20, 26, 51, .05), inset 0 1px 0 rgba(255, 255, 255, .025));
-  --lift: light-dark(0 1px 2px rgba(20, 26, 51, .04), inset 0 1px 0 rgba(255, 255, 255, .035)),
-          light-dark(0 22px 44px -30px rgba(20, 26, 51, .3), 0 30px 60px -36px rgba(0, 0, 0, .9));
+  /* Two soft layers in light — a contact shadow and a long, faint fall — and
+     in dark a lit top edge over a deep fall. */
+  --edge: light-dark(0 0 0 1px rgba(20, 26, 51, .045), inset 0 1px 0 rgba(255, 255, 255, .055), 0 0 0 1px rgba(239, 232, 218, .045));
+  --shadow: light-dark(0 1px 2px rgba(20, 26, 51, .05), inset 0 1px 0 rgba(255, 255, 255, .04));
+  --lift: var(--edge),
+          light-dark(0 1px 3px rgba(20, 26, 51, .05), 0 1px 0 rgba(0, 0, 0, .2)),
+          light-dark(0 18px 40px -24px rgba(20, 26, 51, .22), 0 26px 56px -32px rgba(0, 0, 0, .85));
+  --float: var(--edge),
+           light-dark(0 2px 6px rgba(20, 26, 51, .06), 0 2px 6px rgba(0, 0, 0, .3)),
+           light-dark(0 30px 60px -28px rgba(20, 26, 51, .32), 0 34px 70px -30px rgba(0, 0, 0, .9));
+
+  /* Radius follows rank. */
+  --r-hero: 28px;
+  --r-card: 20px;
+  --r-in: 14px;
+
+  /* One type scale, from the smallest note to the figure read across a room. */
+  --t-1: 12px;
+  --t-2: 13.5px;
+  --t-3: 15px;
+  --t-4: 17px;
+  --t-5: 21px;
+  --t-6: 28px;
+  --t-7: 40px;
+  --t-8: 56px;
+  --t-9: 80px;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.3, 1.3, .4, 1);
 
   /* Categories. Searched for, then measured with the dataviz validator, all
      pairs, against both night surfaces and both porcelain ones: every pair
@@ -92,7 +126,7 @@
 
   /* The seven sādhana components, in the order they stack. Japa, hearing,
      reading and sevā borrow their category's neighbours; the program takes a
-     gold and bedtime an indigo, both stepped to sit inside the lightness band
+     gold and bedtime a night lapis, both stepped to sit inside the lightness band
      in dark mode. Run as a set through the palette validator: adjacent pairs
      clear ΔE 8 for colour-blind readers and 15 for everyone else. */
   --k-japa: var(--s);
@@ -105,12 +139,14 @@
   --k-read: var(--p);
   --k-seva: var(--f);
   --k-wake: var(--b);
-  --k-sleep: light-dark(#5a4fcf, #8f86f0);
+  /* Sleep is lapis by night: deeper and quieter than hearing's lapis, and
+     run through the validator beside the other six in both themes. */
+  --k-sleep: light-dark(#3b4f8a, #6680cc);
 
   --serif: "Cormorant Garamond", Garamond, Georgia, serif;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --rail: 88px;
+  --rail: 104px;
   --pad: clamp(20px, 4.6vw, 60px);
   --wrap: 1140px;
 }
@@ -184,21 +220,28 @@ button, .btn {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.2;
-  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .12s ease, opacity .18s ease;
+  transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease),
+              box-shadow .2s var(--ease), transform .14s var(--ease), opacity .2s var(--ease), filter .14s var(--ease);
+  -webkit-tap-highlight-color: transparent;
 }
 button:hover:not([disabled]), .btn:hover { border-color: color-mix(in srgb, var(--gold) 60%, var(--line2)) }
-button:active:not([disabled]), .btn:active { transform: scale(.97) }
+/* A press is felt: the button gives a little under the thumb. */
+button:active:not([disabled]), .btn:active { transform: scale(.98); filter: brightness(.96) }
 button[disabled] { opacity: .38; cursor: default }
 
 /* The one thing a screen wants done: gold, the colour of the silk. */
 .go {
-  background: var(--gold);
-  border-color: var(--gold);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold2) 30%, var(--gold)), var(--gold));
+  border-color: transparent;
   color: light-dark(#ffffff, #0a0f1e);
   font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 10px 22px -12px var(--goldglow);
 }
-.go[disabled] { background: transparent; border-color: var(--line2); color: var(--faint); opacity: 1 }
-.go:hover:not([disabled]), .btn.go:hover { background: color-mix(in srgb, var(--gold) 86%, var(--ink)); border-color: transparent }
+.go[disabled] { background: transparent; border-color: var(--line2); color: var(--faint); opacity: 1; box-shadow: none }
+.go:hover:not([disabled]), .btn.go:hover {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--gold2) 40%, var(--gold)), color-mix(in srgb, var(--gold) 90%, var(--ink)));
+  border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 28px -12px var(--goldglow);
+}
 
 .ghost { background: transparent }
 .quiet { border-color: transparent; color: var(--mute); padding: 0 12px }
@@ -220,28 +263,56 @@ button[disabled] { opacity: .38; cursor: default }
 .icon:hover:not([disabled]) { color: var(--ink); background: var(--track) }
 .icon[aria-pressed=true] { color: var(--gold) }
 
-:is(button, input, select, textarea, a, [tabindex]):focus-visible {
+:is(button, input, select, textarea, a, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
 
 input[type=number], input[type=time], input[type=date], input[type=text], input[type=search],
 input:not([type]), select, textarea, .inp {
-  min-height: 42px;
+  min-height: 44px;
   width: 100%;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line2);
+  padding: 0 14px;
+  border-radius: var(--r-in);
+  border: 1px solid var(--line);
   background: var(--panel2);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
   color-scheme: inherit;
-  transition: border-color .18s ease, background-color .18s ease;
+  transition: border-color .2s var(--ease), background-color .2s var(--ease), box-shadow .2s var(--ease);
 }
-:is(input, select, textarea):hover { border-color: color-mix(in srgb, var(--ink) 22%, transparent) }
+:is(input, select, textarea):hover { border-color: var(--line2) }
+:is(input:not([type=checkbox]), select, textarea):focus-visible {
+  outline: none; border-color: color-mix(in srgb, var(--gold) 70%, transparent);
+  background: var(--panel); box-shadow: 0 0 0 4px var(--goldwash);
+}
 textarea { padding: 12px 14px; line-height: 1.55 }
-select { padding-right: 8px }
-input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--gold) }
+/* A dropdown wears a drawn chevron rather than the browser's own. */
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 38px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--mute) 50%),
+    linear-gradient(135deg, var(--mute) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 15px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+/* A checkbox is a switch: a track and a knob that slides to gold. */
+input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; margin: 0;
+  width: 38px; height: 22px; min-height: 0; padding: 0; border-radius: 999px; cursor: pointer;
+  background: var(--track); border: 0; box-shadow: inset 0 0 0 1px var(--line2);
+  transition: background-color .22s var(--ease), box-shadow .22s var(--ease);
+}
+input[type=checkbox]::before {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: light-dark(#ffffff, #c9cbd6); box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform .26s var(--spring), background-color .22s var(--ease);
+}
+input[type=checkbox]:checked { background: var(--gold); box-shadow: inset 0 0 0 1px transparent }
+input[type=checkbox]:checked::before { transform: translateX(16px); background: light-dark(#ffffff, #0a0f1e) }
+input[type=checkbox]:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 60%, var(--line2)) }
+input[type=checkbox]:checked:hover { box-shadow: inset 0 0 0 1px transparent }
 input[type=number] { -moz-appearance: textfield; appearance: textfield }
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0 }
@@ -251,7 +322,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .lab { color: var(--mute); font-size: 13px; font-weight: 500 }
 .lab a { text-decoration-thickness: 1px }
-.hint { color: var(--mute); font-size: 12.5px; line-height: 1.45 }
+.hint { color: var(--mute); font-size: var(--t-2); line-height: 1.45 }
 .cap { color: var(--mute); font-size: 14px; line-height: 1.55; margin: 0; max-width: 68ch }
 .sub { color: var(--mute); font-size: 16px; margin: 12px 0 0; max-width: 62ch }
 .gold { color: var(--gold) }
@@ -268,17 +339,18 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .pills {
   width: max-content; max-width: 100%;
   display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px;
-  border-radius: 999px; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 999px; background: var(--track); border: 0;
 }
 .pills button {
-  min-height: 34px; padding: 0 14px; border: 0; background: transparent;
-  color: var(--mute); font-size: 13.5px; white-space: nowrap;
+  min-height: 34px; padding: 0 15px; border: 0; background: transparent;
+  color: var(--mute); font-size: var(--t-2); font-weight: 500; white-space: nowrap;
 }
 .pills button:hover:not([disabled]) { color: var(--ink); border: 0 }
 .pills button[aria-pressed=true] {
-  background: var(--panel); color: var(--ink);
-  box-shadow: 0 0 0 1px var(--line2), 0 2px 6px -2px light-dark(rgba(20, 26, 51, .18), rgba(0, 0, 0, .5));
+  background: var(--s2); color: var(--ink);
+  box-shadow: var(--edge), 0 2px 8px -3px light-dark(rgba(20, 26, 51, .22), rgba(0, 0, 0, .6));
 }
+.pills button:active:not([disabled]) { transform: scale(.96) }
 
 /* A choice of view, as words with a gold rule under the chosen one. */
 .tabs {
@@ -301,34 +373,37 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 
 /* One switch, one name. */
 .toggle {
-  min-height: 38px; padding: 0 14px 0 10px; gap: 10px;
-  color: var(--mute); font-size: 13.5px;
+  min-height: 42px; padding: 0 16px 0 8px; gap: 10px;
+  color: var(--mute); font-size: var(--t-2);
+  background: color-mix(in srgb, var(--s1) 70%, transparent); border-color: var(--line);
 }
 .toggle .sw {
-  position: relative; width: 28px; height: 16px; border-radius: 999px;
+  position: relative; width: 36px; height: 22px; border-radius: 999px;
   background: var(--track); box-shadow: inset 0 0 0 1px var(--line2);
-  transition: background-color .2s ease;
+  transition: background-color .22s var(--ease);
 }
 .toggle .sw::after {
-  content: ''; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px;
-  border-radius: 50%; background: var(--mute); transition: transform .22s cubic-bezier(.3, .7, .2, 1), background-color .2s ease;
+  content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  border-radius: 50%; background: light-dark(#ffffff, #c9cbd6); box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform .26s var(--spring), background-color .22s var(--ease);
 }
 .toggle[aria-pressed=true] {
   color: var(--ink); background: var(--goldwash);
-  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+  border-color: color-mix(in srgb, var(--gold) 45%, transparent);
 }
 .toggle[aria-pressed=true] .sw { background: var(--gold); box-shadow: none }
-.toggle[aria-pressed=true] .sw::after { transform: translateX(12px); background: var(--bg) }
+.toggle[aria-pressed=true] .sw::after { transform: translateX(14px); background: light-dark(#ffffff, #0a0f1e) }
 
 /* − 12 + */
 .stepper {
   display: inline-flex; align-items: center; gap: 2px; padding: 4px;
-  border-radius: 999px; background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 999px; background: var(--track); border: 0;
 }
 .stepper button {
-  width: 34px; min-height: 34px; height: 34px; padding: 0; border-radius: 50%;
-  background: var(--panel); border-color: var(--line);
+  width: 38px; min-height: 38px; height: 38px; padding: 0; border-radius: 50%;
+  background: var(--s2); border: 0; box-shadow: var(--edge), 0 2px 6px -3px light-dark(rgba(20, 26, 51, .25), rgba(0, 0, 0, .6));
 }
+.stepper button:hover:not([disabled]) { color: var(--gold) }
 .stepper button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round }
 .stepper .val { display: inline-flex; align-items: baseline; gap: 4px; padding: 0 8px }
 .stepper input {
@@ -369,11 +444,127 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 
 .panel {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 28px;
+  border: 0;
+  border-radius: var(--r-hero);
   padding: clamp(20px, 2.6vw, 32px);
   box-shadow: var(--lift);
 }
+
+/* ─────────────────────────────── pieces ────────────────────────────── */
+
+/* The sky at this hour. Light theme: a pale wash under ink. Dark theme: the
+   same hour, deep, under moonlit text, with stars once the sun is down. */
+.sky {
+  position: relative; isolation: isolate; overflow: hidden;
+  border-radius: var(--r-hero);
+  padding: clamp(24px, 3.6vw, 48px);
+  background: var(--sky);
+  box-shadow: var(--lift);
+  --glow: transparent;
+}
+.sky[data-phase=dawn] {
+  --sky: linear-gradient(168deg, light-dark(#e9e3f6, #1a1d3e) 0%, light-dark(#f7e9ec, #2b2443) 48%, light-dark(#fde6cc, #4a2f3a) 100%);
+  --glow: light-dark(rgba(240, 168, 92, .42), rgba(236, 150, 82, .34));
+}
+.sky[data-phase=day] {
+  --sky: linear-gradient(168deg, light-dark(#dfe9ff, #1c2f62) 0%, light-dark(#eef3fd, #17254f) 55%, light-dark(#fbf4e6, #131c40) 100%);
+  --glow: light-dark(rgba(255, 214, 140, .45), rgba(221, 180, 106, .18));
+}
+.sky[data-phase=dusk] {
+  --sky: linear-gradient(168deg, light-dark(#e2e4f6, #1b1c40) 0%, light-dark(#efdff0, #33213f) 50%, light-dark(#f9dccf, #4b2733) 100%);
+  --glow: light-dark(rgba(232, 128, 104, .34), rgba(219, 96, 84, .3));
+}
+.sky[data-phase=night] {
+  --sky: linear-gradient(172deg, light-dark(#dde2f3, #050916) 0%, light-dark(#e8eaf6, #0c1330) 62%, light-dark(#f0eee8, #16204a) 100%);
+  --glow: light-dark(rgba(170, 184, 232, .4), rgba(200, 210, 255, .1));
+}
+/* The light of the hour: a sun low on the horizon at dawn and dusk, high by
+   day, a moon at night. */
+.sky .skyGlow {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 70% at 88% 100%, var(--glow), transparent 70%);
+}
+.sky[data-phase=day] .skyGlow { background: radial-gradient(50% 60% at 90% -5%, var(--glow), transparent 70%) }
+.sky[data-phase=night] .skyGlow {
+  background:
+    radial-gradient(40px 40px at 86% 22%, var(--glow), transparent 70%),
+    radial-gradient(1.2px 1.2px at 12% 18%, light-dark(transparent, rgba(255, 255, 255, .85)), transparent),
+    radial-gradient(1px 1px at 22% 62%, light-dark(transparent, rgba(255, 255, 255, .6)), transparent),
+    radial-gradient(1.4px 1.4px at 34% 30%, light-dark(transparent, rgba(255, 246, 220, .8)), transparent),
+    radial-gradient(1px 1px at 48% 12%, light-dark(transparent, rgba(255, 255, 255, .55)), transparent),
+    radial-gradient(1.2px 1.2px at 58% 44%, light-dark(transparent, rgba(255, 255, 255, .7)), transparent),
+    radial-gradient(1px 1px at 66% 8%, light-dark(transparent, rgba(255, 255, 255, .6)), transparent),
+    radial-gradient(1.3px 1.3px at 74% 58%, light-dark(transparent, rgba(255, 246, 220, .7)), transparent),
+    radial-gradient(1px 1px at 92% 70%, light-dark(transparent, rgba(255, 255, 255, .5)), transparent),
+    radial-gradient(1px 1px at 6% 84%, light-dark(transparent, rgba(255, 255, 255, .45)), transparent),
+    radial-gradient(1.1px 1.1px at 41% 80%, light-dark(transparent, rgba(255, 255, 255, .5)), transparent);
+}
+
+/* (i): a quiet mark that opens a note. */
+.info { display: inline-flex; vertical-align: middle }
+.infoBtn {
+  width: 28px; height: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 50%;
+  color: var(--mute); background: transparent;
+}
+.infoBtn:hover:not([disabled]), .infoBtn[aria-expanded=true] { color: var(--gold); background: var(--goldwash); border: 0 }
+.infoPop {
+  position: fixed; z-index: 60; display: block;
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--s2); color: var(--ink); box-shadow: var(--float);
+  font-family: var(--sans); font-size: var(--t-2); font-weight: 400; line-height: 1.5;
+  letter-spacing: 0; text-align: left; white-space: normal;
+  animation: riseBox .2s var(--ease);
+}
+.infoPop[hidden] { display: none }
+
+/* A fold: one line that opens what is worth having but not worth seeing. */
+.reveal { border-radius: var(--r-card) }
+.reveal > summary {
+  list-style: none; cursor: pointer; user-select: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 48px; padding: 0 4px;
+  color: var(--mute); font-size: var(--t-2); font-weight: 500;
+  border-radius: 12px; -webkit-tap-highlight-color: transparent;
+  transition: color .2s var(--ease);
+}
+.reveal > summary::-webkit-details-marker { display: none }
+.reveal > summary:hover { color: var(--ink) }
+.reveal > summary .revealSum { display: inline-flex; align-items: center; gap: 8px }
+.reveal .revealChev { color: var(--gold); transition: transform .3s var(--ease) }
+.reveal[open] > summary { color: var(--ink) }
+.reveal[open] > summary .revealChev { transform: rotate(180deg) }
+.reveal .revealBody { padding: 6px 0 4px }
+/* A fold that stands on its own in a column is a soft tray. */
+.reveal.tray { background: var(--track); padding: 0 18px }
+.reveal.tray > summary { min-height: 54px }
+.reveal.tray .revealBody { padding: 4px 0 20px }
+@media (prefers-reduced-motion: no-preference) {
+  :root { interpolate-size: allow-keywords }
+  .reveal::details-content {
+    height: 0; overflow: clip;
+    transition: height .36s var(--ease), content-visibility .36s allow-discrete;
+  }
+  .reveal[open]::details-content { height: auto }
+}
+
+/* A date as a pill; the browser's field lies over it, unseen, to be tapped. */
+.dateField {
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 16px 0 14px; border-radius: 999px;
+  background: var(--panel2); box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink); font-size: var(--t-2); font-weight: 500; font-variant-numeric: tabular-nums;
+  white-space: nowrap; cursor: pointer;
+  transition: box-shadow .2s var(--ease), background-color .2s var(--ease);
+}
+.dateField svg { color: var(--gold) }
+.dateField.unset { color: var(--mute) }
+.dateField:hover { box-shadow: inset 0 0 0 1px var(--line2) }
+.dateField:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px }
+.dateField input {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
+  opacity: 0; cursor: pointer; padding: 0; border: 0; border-radius: inherit;
+}
+.dateField input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer }
 
 /* ─────────────────────────────── shell ─────────────────────────────── */
 
@@ -381,42 +572,42 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 
 .rail {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: 14px auto 14px 14px;
   z-index: 10;
-  width: var(--rail);
+  width: calc(var(--rail) - 22px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 22px 0 18px;
-  border-right: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 78%, transparent);
-  backdrop-filter: blur(16px) saturate(1.2);
+  gap: 4px;
+  padding: 18px 0 12px;
+  border-radius: var(--r-hero);
+  background: color-mix(in srgb, var(--s1) 74%, transparent);
+  box-shadow: var(--lift);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
 }
-.rail .brand { display: grid; place-items: center; width: 52px; height: 52px; margin-bottom: 20px; color: var(--gold) }
+.rail .brand { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 18px; color: var(--gold) }
 .rail .spacer { flex: 1 }
 .rail a {
   position: relative;
   display: grid;
   justify-items: center;
   gap: 5px;
-  width: 70px;
+  width: 58px;
   padding: 10px 0 8px;
   border-radius: 18px;
   color: var(--mute);
   text-decoration: none;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
-  transition: color .2s ease, background-color .2s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .2s var(--ease), background-color .25s var(--ease), transform .14s var(--ease);
 }
 .rail a:hover { color: var(--ink); background: var(--track) }
-.rail a[aria-current=page] { color: var(--ink) }
+.rail a:active { transform: scale(.95) }
+/* The page you are on sits in a pill of gold light. */
+.rail a[aria-current=page] { color: var(--ink); background: var(--goldwash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 22%, transparent) }
 .rail a[aria-current=page] .navIcon { color: var(--gold) }
-/* The bead beside the page you are on. */
-.rail a[aria-current=page]::before {
-  content: ''; position: absolute; left: -9px; top: 50%; width: 5px; height: 5px;
-  border-radius: 50%; background: var(--gold); transform: translateY(-50%);
-}
 .navIcon { width: 22px; height: 22px; stroke-width: 1.6 }
 svg.navIcon:not(.lucide) circle { fill: currentColor }
 .rail a[aria-current=page] svg.navIcon .head { fill: var(--gold2) }
@@ -962,20 +1153,23 @@ input.eIn:hover { background: var(--track) }
 
 /* ─────────────────────────────── home ──────────────────────────────── */
 
-.homeHead { margin-bottom: clamp(22px, 3.4vw, 40px) }
-.homeHead h1 { font-size: clamp(44px, 6vw, 72px) }
-.home h2 { font-size: clamp(24px, 2.4vw, 30px); font-weight: 500 }
+.homeHead { margin-bottom: 18px }
+.homeHead h1 { font-size: clamp(48px, 6.4vw, 84px) }
+.home h2 { font-size: clamp(26px, 2.6vw, 34px); font-weight: 500 }
+.home > section, .home > .carousel, .home > .homeBar + .carousel { margin-bottom: clamp(44px, 6vw, 80px) }
 
-/* The one bold piece: today's ring, and the way into it. */
-.homeHero {
-  display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+/* The one bold piece: the sky at this hour, today's ring on it, and the way in. */
+.homeSky {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
   gap: clamp(26px, 5vw, 72px); align-items: center;
-  margin-bottom: clamp(40px, 5.6vw, 76px);
+  padding: clamp(28px, 4.6vw, 60px);
+  margin-bottom: clamp(44px, 6vw, 80px);
 }
+.homeSky .dayRing { filter: drop-shadow(0 18px 30px light-dark(rgba(20, 26, 51, .12), rgba(0, 0, 0, .45))) }
 .ringLink { display: block; border-radius: 50%; text-decoration: none; color: inherit }
 .ringLink:hover .dayRing svg { transform: scale(1.015) }
 .dayRing { position: relative; width: 100%; aspect-ratio: 1 }
-.dayRing svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform .3s ease }
+.dayRing svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform .4s var(--ease) }
 .dayRing .restTrack { fill: none; stroke: var(--track); stroke-width: 22 }
 .dayRing .track { fill: none; stroke-width: 22; stroke-opacity: .2 }
 .dayRing .fill { fill: none; stroke-width: 22 }
@@ -986,199 +1180,258 @@ input.eIn:hover { background: var(--track) }
 }
 .ringMid b {
   font-family: var(--serif); font-weight: 500; line-height: .9; letter-spacing: -.02em;
-  font-size: clamp(50px, 6vw, 72px); font-variant-numeric: lining-nums tabular-nums;
+  font-size: clamp(56px, 6.4vw, 80px); font-variant-numeric: lining-nums tabular-nums;
 }
-.ringMid span { font-size: 13px; color: var(--mute); max-width: 11em }
-.homeNow { display: grid; gap: 22px; align-content: center; justify-items: start }
+.ringMid span { font-size: var(--t-2); color: var(--mute); max-width: 11em }
+.homeNow { display: grid; gap: 20px; align-content: center; justify-items: start }
+.homeNow .homeHead { margin-bottom: 4px }
 .homeLead {
   margin: 0; font-family: var(--serif); font-weight: 500; line-height: 1;
-  font-size: clamp(34px, 4.2vw, 54px); letter-spacing: -.015em;
+  font-size: clamp(30px, 3.4vw, 44px); letter-spacing: -.015em;
 }
-.homeNow .stats { width: 100% }
-.homeNow .go { min-height: 50px; padding: 0 28px; font-size: 15.5px }
+.homeAhead { margin: -8px 0 0; color: var(--mute); font-size: var(--t-4) }
+.homeNow .stats { width: 100%; max-width: 520px; border: 0; background: color-mix(in srgb, var(--s1) 55%, transparent); border-radius: 20px; padding: 4px 6px; backdrop-filter: blur(6px) }
+.homeNow .stats > div { padding: 12px 16px }
+.homeNow .stats > div:first-child { padding-left: 16px }
+.homeNow .stats > div + div { border-left-color: var(--line) }
+.homeNow .go { min-height: 52px; padding: 0 30px; font-size: var(--t-3) }
+.homeSky .ghost { background: color-mix(in srgb, var(--s1) 55%, transparent); border-color: var(--line) }
 
-.homeBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 16px }
+.homeBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 18px }
 
-/* The figures that matter, set against the stretch before. */
+/* The figures that matter, on one surface rather than five boxes: three read
+   from across the room, two said quietly beneath them. */
+.carousel {
+  margin: 0 0 clamp(44px, 6vw, 80px);
+  background: var(--s1); border-radius: var(--r-hero); box-shadow: var(--lift); overflow: hidden;
+}
 .kpis {
-  list-style: none; margin: 0 0 clamp(40px, 5vw, 64px); padding: 0;
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px;
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
 }
+.kpis > li { grid-column: span 2; min-width: 0 }
+.kpis > li:nth-child(n+4) { grid-column: span 3; border-top: 1px solid var(--line) }
+.kpis > li:nth-child(2), .kpis > li:nth-child(3), .kpis > li:nth-child(5) { border-left: 1px solid var(--line) }
 .kpi {
   height: 100%; display: grid; grid-template-rows: auto auto auto 1fr auto; gap: 6px;
-  padding: 18px 18px 14px; border-radius: 22px; text-decoration: none; color: inherit;
-  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--lift);
-  transition: border-color .2s ease;
+  padding: clamp(22px, 2.4vw, 30px); text-decoration: none; color: inherit;
+  transition: background-color .25s var(--ease);
 }
-.kpi:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--line2)) }
-.kpi .kl { font-size: 13px; color: var(--mute); font-weight: 500 }
-.kpi .kv { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap }
+.kpi:hover { background: var(--goldwash) }
+.kpi .kl { font-size: var(--t-2); color: var(--mute); font-weight: 500 }
+.kpi .kv { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
 .kpi .kv b {
   font-family: var(--serif); font-weight: 500; line-height: 1; letter-spacing: -.02em;
-  font-size: clamp(36px, 3.4vw, 44px); font-variant-numeric: lining-nums tabular-nums;
+  font-size: clamp(44px, 4.4vw, 60px); font-variant-numeric: lining-nums tabular-nums;
 }
-.kpi .kv small { font-size: 13px; color: var(--mute) }
-.kpi .ks { font-size: 13px; color: var(--ink) }
-.kpi .kd { align-self: end; display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; color: var(--mute) }
-.kpi .kd svg { width: 10px; height: 10px; margin-top: 3px; flex: none; fill: currentColor }
+.kpi .kv small { font-size: var(--t-2); color: var(--mute) }
+.kpi .ks { font-size: var(--t-2); color: var(--ink) }
+.kpi .kd { align-self: end; display: flex; gap: 6px; align-items: flex-start; font-size: var(--t-2); line-height: 1.35; color: var(--mute) }
+.kpi .kd svg { width: 10px; height: 10px; margin-top: 4px; flex: none; fill: currentColor }
 .kpi .kd.up svg { fill: var(--gold) }
 .kpi .kd.down svg { fill: var(--danger) }
-.kpi.alarm { border-color: color-mix(in srgb, var(--danger) 55%, transparent) }
+/* The two quieter figures: name, figure and what it means on one line. */
+.kpis > li:nth-child(n+4) .kpi {
+  grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: baseline;
+  column-gap: 16px; row-gap: 2px; padding-block: 18px 20px;
+}
+.kpis > li:nth-child(n+4) .kpi .kl { grid-column: 1; grid-row: 1 / 3; align-self: center; min-width: 8em }
+.kpis > li:nth-child(n+4) .kpi .kv { grid-column: 2; grid-row: 1 / 3; align-self: center }
+.kpis > li:nth-child(n+4) .kpi .kv b { font-size: clamp(30px, 2.6vw, 36px) }
+.kpis > li:nth-child(n+4) .kpi .ks { grid-column: 3; grid-row: 1 }
+.kpis > li:nth-child(n+4) .kpi .kd { grid-column: 3; grid-row: 2; align-self: start }
+.kpis > li:nth-child(n+4) .spark { display: none }
+.kpi.alarm { background: color-mix(in srgb, var(--danger) 7%, transparent) }
 .kpi.alarm .ks { color: var(--danger); font-weight: 600 }
-.carousel { margin: 0 0 clamp(40px, 5vw, 64px) }
-.carousel .kpis { margin: 0 }
 .dots { display: none }
 
-/* Where the day goes. */
-.overview { margin-bottom: clamp(40px, 5vw, 64px) }
+/* Where the day goes: one surface, the day cut by kind, then box by box. */
+.overview { margin-bottom: clamp(44px, 6vw, 80px) }
 .overview .homeBar { align-items: baseline }
-.overview .homeBar .cap { font-size: 13.5px }
-.overMain { display: grid; gap: 22px }
+.overview .homeBar .cap { font-size: var(--t-2) }
+.overMain { display: grid; gap: 24px; padding: clamp(24px, 3vw, 40px) }
 .overTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 32px }
 .overBig { margin: 0; display: grid; gap: 4px }
 .overBig b {
   font-family: var(--serif); font-weight: 500; line-height: .9; letter-spacing: -.02em;
-  font-size: clamp(52px, 6vw, 76px); font-variant-numeric: lining-nums tabular-nums;
+  font-size: clamp(56px, 6.4vw, 80px); font-variant-numeric: lining-nums tabular-nums;
 }
-.overBig span { color: var(--mute); font-size: 14px }
+.overBig span { color: var(--mute); font-size: var(--t-2) }
 .overStats { display: flex; gap: 0; margin: 0 }
 .overStats > div { display: grid; gap: 2px; padding: 0 22px; border-left: 1px solid var(--line) }
 .overStats > div:first-child { padding-left: 0; border-left: 0 }
-.overStats dt { font-size: 12.5px; color: var(--mute) }
+.overStats dt { font-size: var(--t-2); color: var(--mute) }
 .overStats dd { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums }
-/* One bar, the day cut by kind, a hairline of surface between the parts. */
-.split { display: flex; gap: 2px; height: 18px; border-radius: 999px; overflow: hidden; background: var(--track) }
-.split i { display: block; min-width: 4px; flex-basis: 0 }
-.splitKey { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 20px }
+/* One bar, the day cut by kind, a sliver of surface between the parts. */
+.split { display: flex; gap: 3px; height: 22px; border-radius: 999px; overflow: hidden; background: var(--track) }
+.split i { display: block; min-width: 4px; flex-basis: 0; border-radius: 4px }
+.split i:first-child { border-radius: 999px 4px 4px 999px }
+.split i:last-child { border-radius: 4px 999px 999px 4px }
+.splitKey { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 20px }
 .splitKey li { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'dot name' '. val'; column-gap: 0; row-gap: 2px; align-items: center }
 .splitKey .dot { grid-area: dot }
-.splitKey .sk { grid-area: name; font-size: 13px; color: var(--mute) }
+.splitKey .sk { grid-area: name; font-size: var(--t-2); color: var(--mute) }
 .splitKey b { grid-column: 2; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; display: inline-flex; gap: 8px; align-items: baseline }
 .splitKey li .chg { grid-column: 2 }
-.chg { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--mute); font-variant-numeric: tabular-nums }
+.chg { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-1); color: var(--mute); font-variant-numeric: tabular-nums }
 .chg svg { width: 9px; height: 9px; fill: currentColor }
 .chg.up svg { fill: var(--gold) }
 .chg.down svg { fill: var(--danger) }
-.overPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; align-items: start }
-.boxList h3 { font-size: clamp(22px, 2vw, 26px); font-weight: 500; margin-bottom: 16px }
-.boxList ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px }
-.boxList li { display: grid; gap: 6px }
+.overPair {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); align-items: start;
+  padding-top: 26px; border-top: 1px solid var(--line);
+}
+.overPair.one { grid-template-columns: minmax(0, 1fr) }
+.boxList h3 { font-size: clamp(21px, 1.9vw, 24px); font-weight: 500; margin-bottom: 18px }
+.boxList ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px }
+.boxList li { display: grid; gap: 7px }
 .bl1 { display: flex; align-items: baseline; gap: 10px }
-.bl1 .bn { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 500 }
-.bl1 b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums }
+.bl1 .bn { flex: 1; min-width: 0; font-size: var(--t-3); font-weight: 500 }
+.bl1 b { font-size: var(--t-3); font-weight: 600; font-variant-numeric: tabular-nums }
 .bl1 .chg { min-width: 58px; justify-content: flex-end }
-.bar { position: relative; display: block; height: 8px; border-radius: 999px; background: var(--track) }
+.bar { position: relative; display: block; height: 10px; border-radius: 999px; background: var(--track) }
 .bar i { display: block; height: 100%; border-radius: inherit; min-width: 2px }
 .bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); opacity: .55 }
-.bl2 { font-size: 12px; color: var(--mute) }
-.boxNote { margin-top: 16px; font-size: 12.5px }
-.boxList .more { margin: 12px 0 0 -12px; font-size: 13px }
+.bl2 { font-size: var(--t-1); color: var(--mute) }
+.boxNote { font-size: var(--t-1) }
+.boxList .more { margin: 12px 0 0 -12px; font-size: var(--t-2) }
 
-.spark { display: block; width: 100%; height: 28px; margin-top: 4px; overflow: visible }
-.spark path { fill: none; stroke: var(--gold); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round }
-.spark path.end { stroke-width: 6 }
+.spark { display: block; width: 100%; height: 34px; margin-top: 8px; overflow: visible }
+.spark path { fill: none; stroke: var(--gold); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round }
+.spark path.end { stroke-width: 8 }
 
-/* A few sentences, only when there is something worth saying. */
-.standouts { margin-bottom: clamp(40px, 5vw, 64px) }
-.standouts h2 { margin-bottom: 10px }
-.standouts ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line) }
-.standouts li { border-bottom: 1px solid var(--line) }
+/* A few sentences, only when there is something worth saying: a soft list. */
+.standouts h2 { margin-bottom: 18px }
+.standouts ul { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; background: var(--s1); border-radius: var(--r-card); box-shadow: var(--lift) }
 .standouts a {
-  display: flex; align-items: center; gap: 14px; padding: 16px 4px;
-  font-size: 16px; line-height: 1.4; text-decoration: none;
+  display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 15px;
+  font-size: var(--t-3); line-height: 1.45; text-decoration: none;
+  transition: background-color .2s var(--ease);
 }
 .standouts a:hover { background: var(--track) }
 .standouts b { font-weight: 600 }
-.sd { flex: none; width: 10px; height: 10px; border-radius: 50% }
-.sd.up { background: var(--gold) }
-.sd.down { background: var(--danger) }
+.sd { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 0%, transparent) }
+.sd.up { background: var(--gold); box-shadow: 0 0 0 5px var(--goldwash) }
+.sd.down { background: var(--danger); box-shadow: 0 0 0 5px color-mix(in srgb, var(--danger) 12%, transparent) }
 .sd.still { border: 2px solid var(--mute) }
-.sd.ek { background: var(--s) }
+.sd.ek { background: var(--s); box-shadow: 0 0 0 5px color-mix(in srgb, var(--s) 14%, transparent) }
 
-/* The week, one tap from catching up. */
-.weekSec { margin-bottom: clamp(40px, 5vw, 64px) }
-.weekSec h2 { margin-bottom: 14px }
-.week { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px }
-.wd {
-  display: grid; justify-items: center; gap: 4px; padding: 14px 4px 12px; border-radius: 18px;
-  text-decoration: none; color: inherit; background: var(--panel); border: 1px solid var(--line);
-  min-height: 100%;
+/* The week as one strip: seven days, each a small ring of its score. */
+.weekSec h2 { margin-bottom: 18px }
+.week {
+  list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;
+  background: var(--s1); border-radius: var(--r-hero); box-shadow: var(--lift);
 }
-.wd:hover { border-color: color-mix(in srgb, var(--gold) 55%, var(--line2)) }
-.wd .dn { font-size: 12.5px; color: var(--mute) }
-.wd b { font-family: var(--serif); font-weight: 500; font-size: 30px; line-height: 1; font-variant-numeric: lining-nums tabular-nums }
-.wd.gap { background: transparent; border-style: dashed }
+.wd {
+  display: grid; justify-items: center; gap: 8px; padding: 14px 4px 12px; border-radius: 20px;
+  text-decoration: none; color: inherit; min-height: 100%;
+  transition: background-color .2s var(--ease), transform .14s var(--ease);
+}
+.wd:hover { background: var(--track) }
+.wd:active { transform: scale(.97) }
+.wd .dn { font-size: var(--t-2); color: var(--mute); font-weight: 500 }
+.wd .wr { position: relative; display: grid; place-items: center; width: clamp(44px, 5.4vw, 64px); aspect-ratio: 1 }
+.wd .wr > * { grid-area: 1 / 1 }
+.wd b { font-family: var(--serif); font-weight: 500; font-size: clamp(19px, 2vw, 24px); line-height: 1; font-variant-numeric: lining-nums tabular-nums }
+.miniRing { width: 100%; height: 100%; transform: rotate(-90deg) }
+.miniRing circle { fill: none; stroke-width: 3.5 }
+.miniRing .mrTrack { stroke: var(--track) }
+.miniRing .mrFill { stroke: var(--gold); stroke-linecap: round }
 .wd.gap b { color: var(--faint) }
-.wd.now { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold) }
-.wd .wm { display: flex; gap: 4px; align-items: center; min-height: 16px; font-size: 11.5px; color: var(--gold) }
+.wd.gap .mrTrack { stroke-dasharray: 2 4.2; stroke: var(--line2) }
+.wd.now { background: var(--goldwash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent) }
+.wd.now .dn { color: var(--gold); font-weight: 600 }
+.wd .wm { display: flex; gap: 4px; align-items: center; min-height: 14px; font-size: var(--t-1); color: var(--gold) }
 .wd .wm i { width: 7px; height: 7px; border-radius: 50% }
 .wd .wm .bl { background: var(--danger) }
 .wd .wm .ek { background: var(--s) }
-/* What the dots mean, said once under the week; the tiles say it aloud. */
-.weekKey { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 12px 0 0; font-size: 12.5px; color: var(--mute) }
+/* What the dots mean, said once under the week; the days say it aloud. */
+.weekKey { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0 0 8px; font-size: var(--t-1); color: var(--mute) }
 .weekKey span { display: inline-flex; align-items: center; gap: 7px }
 .weekKey i { width: 7px; height: 7px; border-radius: 50% }
 .weekKey .bl { background: var(--danger) }
 .weekKey .ek { background: var(--s) }
 
-.homePair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px }
-.homePair .card2 { display: flex; flex-direction: column; gap: 16px; align-items: flex-start }
-.homePair h2 { font-size: clamp(24px, 2.2vw, 28px) }
-.homePair .more { margin-top: auto; font-size: 14px; color: var(--mute) }
-.sealsNear ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; width: 100% }
+.homePair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px }
+.homePair .card2 { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; padding: clamp(24px, 2.8vw, 34px) }
+.homePair h2 { font-size: clamp(24px, 2.2vw, 30px) }
+.homePair .more { margin-top: auto; font-size: var(--t-2); color: var(--mute) }
+.sealsNear ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; width: 100% }
 .sealsNear li { display: flex; gap: 14px; align-items: center }
 .sealsNear .disc {
-  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-  background: var(--goldwash); font-size: 20px;
+  flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--gold2) 30%, transparent), var(--goldwash) 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 22%, transparent); font-size: 21px;
 }
 .sealsNear .sn { display: grid; gap: 3px; flex: 1; min-width: 0 }
-.sealsNear .sn b { font-weight: 600; font-size: 15px }
-.sealsNear .sn small { font-size: 13px; color: var(--mute) }
-.sbar { display: block; height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 4px }
-.sbar i { display: block; height: 100%; border-radius: inherit; background: var(--gold) }
-.noteLine { display: grid; gap: 6px; text-decoration: none; width: 100% }
-.noteLine small { font-size: 13px; color: var(--mute) }
-.noteLine span { font-family: var(--serif); font-size: 24px; line-height: 1.2; overflow-wrap: anywhere }
-.noteLine:hover span { text-decoration: underline; text-decoration-color: var(--gold) }
+.sealsNear .sn b { font-weight: 600; font-size: var(--t-3) }
+.sealsNear .sn small { font-size: var(--t-2); color: var(--mute) }
+.sbar { display: block; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 6px }
+.sbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold), var(--gold2)) }
+/* The latest note, on a leaf of paper. */
+.lastNote {
+  background:
+    linear-gradient(light-dark(rgba(255, 252, 244, .9), rgba(255, 248, 230, .025)), light-dark(rgba(255, 252, 244, .9), rgba(255, 248, 230, .025))),
+    var(--s1);
+}
+.noteLine { display: grid; gap: 8px; text-decoration: none; width: 100% }
+.noteLine small { font-size: var(--t-2); color: var(--mute) }
+.noteLine span { font-family: var(--serif); font-size: clamp(24px, 2.4vw, 30px); line-height: 1.2; overflow-wrap: anywhere }
+.noteLine:hover span { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 1px }
 .lastNote .btn { margin-top: auto }
 
-/* Before anything is kept: an invitation, not empty charts. */
-.welcome { display: grid; grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); gap: clamp(26px, 5vw, 72px); align-items: center }
-.welcome h2 { font-size: clamp(34px, 4vw, 50px); margin-bottom: 14px }
-.welcome p { color: var(--mute); font-size: 16.5px; line-height: 1.55; max-width: 52ch }
+/* Before anything is kept: an invitation on the sky, not empty charts. */
+.welcome .skyText { display: grid; gap: 14px; justify-items: start }
+.welcome h2 { font-size: clamp(32px, 3.6vw, 46px) }
+.welcome p { color: var(--mute); font-size: var(--t-4); line-height: 1.55; max-width: 52ch; margin: 0 }
 .welcome .acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px }
 
 @media (max-width: 1040px) {
-  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+  .homeSky { grid-template-columns: minmax(0, 1fr) minmax(200px, 260px) }
 }
 @media (max-width: 719px) {
-  .homeHero, .welcome { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center }
-  .homeHero .ringLink, .welcome .dayRing { width: min(72vw, 280px) }
-  .homeNow { justify-items: center; width: 100% }
+  .homeSky { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 26px 20px 28px; gap: 22px }
+  .homeSky .ringLink, .homeSky .dayRing { width: min(68vw, 260px) }
+  .homeSky .ringLink { order: -1 }
+  .homeSky .ringLink .dayRing { width: 100% }
+  .welcome .dayRing { order: -1 }
+  .homeNow, .welcome .skyText { justify-items: center; width: 100% }
+  .homeNow .stats { margin-inline: auto }
+  .homeNow .stats > div { padding: 10px 8px }
+  .homeNow .stats > div:first-child { padding-left: 10px }
+  .homeNow .homeHead { order: -1 }
   .welcome .acts { justify-content: center }
   .welcome p { margin-inline: auto }
   /* The figures as a carousel of whole cards, one to a view, with dots. */
+  .carousel { background: transparent; box-shadow: none; border-radius: 0; overflow: visible }
   .carousel .kpis {
     display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
-    overscroll-behavior-x: contain; padding-bottom: 2px;
+    overscroll-behavior-x: contain; padding: 0 0 6px;
   }
   .carousel .kpis::-webkit-scrollbar { display: none }
-  .carousel .kpis > li { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always }
-  .carousel .kpi { padding: 22px 22px 18px; grid-template-rows: auto auto auto 1fr auto; min-height: 236px }
-  .carousel .kpi .kv b { font-size: 60px }
+  .carousel .kpis > li { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; border: 0 !important }
+  .carousel .kpi, .kpis > li:nth-child(n+4) .kpi {
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto;
+    padding: 24px 24px 20px; min-height: 240px;
+    background: var(--s1); border-radius: var(--r-hero); box-shadow: var(--lift);
+  }
+  .kpis > li:nth-child(n+4) .kpi > * { grid-column: 1 !important; grid-row: auto !important }
+  .carousel .kpi .kv b, .kpis > li:nth-child(n+4) .kpi .kv b { font-size: 64px }
   .carousel .kpi .ks { font-size: 14px }
   .carousel .kpi .kd { font-size: 13px }
-  .carousel .spark { height: 46px; margin-top: 10px }
+  .carousel .spark, .kpis > li:nth-child(n+4) .spark { display: block; height: 50px; margin-top: 10px }
+  .kpi.alarm { background: color-mix(in srgb, var(--danger) 7%, var(--s1)) }
   .dots { display: flex; justify-content: center; gap: 2px; margin-top: 10px }
   .dots button {
     min-height: 28px; width: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent;
   }
   .dots button::after {
     content: ''; display: block; width: 7px; height: 7px; margin: auto; border-radius: 999px;
-    background: var(--line2); transition: width .25s ease, background-color .25s ease;
+    background: var(--line2); transition: width .25s var(--ease), background-color .25s var(--ease);
   }
   .dots button[aria-current=true]::after { width: 20px; background: var(--gold) }
   .dots button:hover:not([disabled]) { border: 0 }
+  .overMain { padding: 22px 20px }
   .overTop { flex-direction: column; align-items: flex-start }
   .overStats { width: 100% }
   .overStats > div { flex: 1; padding: 0 10px; min-width: 0 }
@@ -1186,9 +1439,10 @@ input.eIn:hover { background: var(--track) }
   .overStats dd { font-size: 20px }
   .splitKey { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .overPair { grid-template-columns: minmax(0, 1fr) }
-  .week { gap: 5px }
-  .wd { padding: 10px 2px 8px; border-radius: 14px }
-  .wd b { font-size: 22px }
+  .week { gap: 0; padding: 6px; border-radius: 24px }
+  .wd { padding: 10px 0 8px; border-radius: 16px; gap: 6px }
+  .wd .wr { width: min(10.5vw, 44px) }
+  .wd b { font-size: 16px }
   .wd .dn { font-size: 11.5px }
   .wd .wm span { display: none }
   .homePair { grid-template-columns: minmax(0, 1fr) }
@@ -1203,7 +1457,7 @@ input.eIn:hover { background: var(--track) }
 .ins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
 .ins .wide { grid-column: 1 / -1 }
 .card2 {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 28px;
+  background: var(--panel); border: 0; border-radius: var(--r-hero);
   padding: clamp(20px, 2.6vw, 32px); box-shadow: var(--lift);
 }
 .card2.flex { display: flex; flex-direction: column }
@@ -1559,34 +1813,37 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 @media (max-width: 719px) {
   :root { --rail: 0px }
   body { font-size: 15px }
+  /* A frosted bar that floats above the bottom edge, clear of the home bar. */
   .rail {
-    inset: auto 0 0 0; width: auto; height: calc(64px + env(safe-area-inset-bottom));
-    flex-direction: row; justify-content: space-around; align-items: flex-start; gap: 0;
-    padding: 6px 8px env(safe-area-inset-bottom);
-    border-right: 0; border-top: 1px solid var(--line);
-    background: color-mix(in srgb, var(--bg) 93%, transparent); backdrop-filter: blur(20px) saturate(1.3);
+    inset: auto 10px calc(8px + env(safe-area-inset-bottom)) 10px; width: auto; height: 66px;
+    flex-direction: row; justify-content: space-around; align-items: center; gap: 2px;
+    padding: 6px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--s1) 80%, transparent);
+    backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    box-shadow: var(--float);
   }
   .rail .brand, .rail .spacer, .themeSwitch.inRail { display: none }
   .themeSwitch.onPage {
     display: grid; position: absolute; z-index: 2;
     top: calc(12px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
   }
-  .rail a { flex: 1; width: auto; max-width: 96px; padding: 6px 0 4px; gap: 3px; font-size: 12.5px }
+  .rail a { flex: 1; width: auto; max-width: 96px; height: 100%; padding: 6px 0 4px; gap: 3px; font-size: 11.5px; border-radius: 18px; align-content: center }
   .rail a:hover { background: transparent }
-  .rail a[aria-current=page]::before { left: 50%; top: -4px; transform: translateX(-50%) }
+  .rail a[aria-current=page] { background: var(--goldwash) }
   .main {
-    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
     /* Opened from the home screen, the page starts under the clock and, held
        sideways, beside the notch. */
     padding-top: env(safe-area-inset-top);
     padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
   }
-  .rail { padding-left: calc(8px + env(safe-area-inset-left)); padding-right: calc(8px + env(safe-area-inset-right)) }
+  .rail { left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)) }
   /* iOS zooms into any field set smaller than 16px when it takes focus, and
      stays zoomed; at 16px the page holds still under the thumb. */
   input, select, textarea { font-size: 16px }
   .boxes .ds, .pick select, .tagAdd input { font-size: 16px }
-  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); border-radius: 22px }
+  .toast { bottom: calc(86px + env(safe-area-inset-bottom)); border-radius: 22px }
 
   .page { padding-top: 22px }
   /* Four lenses on one line at 375px, without a hidden fourth. */
