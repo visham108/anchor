@@ -644,9 +644,10 @@ section.band { padding-bottom: 110px }
 
 .secHead {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
-  gap: 6px 28px; margin-bottom: 22px; padding-bottom: 14px; border-bottom: 1px solid var(--line);
+  gap: 6px 28px; margin-bottom: 20px;
 }
-.secHead p { margin: 0; color: var(--mute); font-size: 14px; max-width: 56ch }
+.secHead h2 { display: inline-flex; align-items: center; gap: 8px }
+.secHead p { margin: 0; color: var(--mute); font-size: var(--t-2); max-width: 56ch }
 .secHead p b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums }
 
 /* ─────────────────────────────── today ─────────────────────────────── */
@@ -667,18 +668,25 @@ section.band { padding-bottom: 110px }
 }
 .tithi .keep { white-space: nowrap }
 .tithi svg { width: 15px; height: 15px; fill: currentColor }
-.daynav { display: flex; align-items: center; gap: 8px }
-.daynav input[type=date] {
-  width: auto; min-height: 42px; padding: 0 14px; border-radius: 999px;
-  background: transparent; font-weight: 500;
-}
+.daynav { display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--s1) 55%, transparent); backdrop-filter: blur(6px) }
+.daynav .round { border: 0; background: transparent; width: 40px; min-height: 40px }
+.daynav .round:hover:not([disabled]) { background: var(--track) }
+.daynav .dateField { background: transparent; box-shadow: none }
 
+/* Today opens on the sky: the date, the mālā and the day's figures on it. */
+.todaySky { padding: clamp(24px, 4vw, 52px) }
+.todaySky .masthead { margin-bottom: clamp(18px, 2.6vw, 30px) }
+.todaySky .stats { border: 0; background: color-mix(in srgb, var(--s1) 55%, transparent); border-radius: 20px; padding: 2px 6px; backdrop-filter: blur(6px) }
+.todaySky .stats > div { padding: 12px 14px }
+.todaySky .stats > div:first-child { padding-left: 14px }
+.todaySky .chip { background: color-mix(in srgb, var(--s1) 70%, transparent); border-color: transparent }
+.todaySky .toggle { background: color-mix(in srgb, var(--s1) 55%, transparent) }
+.todaySky .toggle[aria-pressed=true] { background: color-mix(in srgb, var(--gold) 16%, var(--s1)) }
 .hero {
   display: grid;
   grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
   gap: clamp(28px, 5vw, 76px);
   align-items: center;
-  margin-bottom: clamp(48px, 6.4vw, 92px);
 }
 
 .mala { display: grid; gap: 14px; justify-items: center }
@@ -813,14 +821,15 @@ section.band { padding-bottom: 110px }
 }
 .strand::before { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; height: 1px; background: var(--line2) }
 .strand .b {
-  position: relative; justify-self: center; width: 100%; max-width: 22px; aspect-ratio: 1;
+  position: relative; justify-self: center; width: 100%; max-width: 32px; aspect-ratio: 1;
   border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--bead);
-  cursor: pointer; transition: background-color .25s ease, box-shadow .25s ease, transform .15s ease;
+  cursor: pointer; transition: background-color .25s var(--ease), box-shadow .25s var(--ease), transform .2s var(--spring);
 }
-.strand .b:hover { box-shadow: inset 0 0 0 1.5px var(--gold) }
+.strand .b:hover { box-shadow: inset 0 0 0 1.5px var(--gold); transform: scale(1.08) }
+/* A counted round is a gold bead with light on it. */
 .strand .b.on {
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--s) 55%, white), var(--s) 62%);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--s) 70%, transparent);
+  background: radial-gradient(circle at 34% 28%, light-dark(#fff3cf, #fff1c8) 0, var(--gold2) 38%, var(--gold) 92%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 60%, transparent), 0 3px 8px -3px var(--goldglow);
 }
 .japaEntry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
 .japaEntry .of { color: var(--mute); font-size: 14px }
@@ -913,14 +922,36 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .immersion > div { display: grid }
 .immersion .v { font-family: var(--serif); font-size: 38px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums }
 
-.groups { display: grid; gap: clamp(30px, 3.6vw, 44px) }
-.cgroup { scroll-margin-top: 28px }
-.chead { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: 8px 18px; margin-bottom: 14px }
-.chead h3 { display: flex; align-items: center; gap: 12px; font-size: 27px }
-.chead h3 .dot { width: 10px; height: 10px; margin: 0; background: var(--c) }
-.chead .lab { justify-self: end; text-align: right; font-variant-numeric: tabular-nums }
-.cbar { grid-column: 1 / -1; position: relative; height: 2px; border-radius: 2px; background: var(--track); overflow: hidden }
-.cbar i { position: absolute; inset: 0 auto 0 0; background: var(--c); border-radius: 2px; transition: width .5s ease }
+.groups { display: grid; gap: 14px }
+/* Each category is a card that opens and folds; its ring says how far along. */
+.cgroup {
+  scroll-margin-top: 28px; background: var(--s1); border-radius: var(--r-card); box-shadow: var(--lift);
+  padding: 6px clamp(16px, 2.2vw, 28px);
+}
+.chead {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center; gap: 4px 14px; min-height: 68px;
+}
+.chead h3 { font-size: 26px }
+.cToggle {
+  min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  font: inherit; color: inherit; letter-spacing: inherit;
+}
+.cToggle::after { content: ''; position: absolute; inset: 0; border-radius: 14px }
+.cToggle:hover:not([disabled]) { border: 0 }
+.cToggle:active:not([disabled]) { transform: none; filter: none }
+.cToggle:focus-visible { outline: none }
+.cToggle:focus-visible::after { outline: 2px solid var(--gold); outline-offset: 2px }
+.chead .lab { text-align: right; font-variant-numeric: tabular-nums }
+.cChev { color: var(--mute); transition: transform .3s var(--ease) }
+.cgroup.shut .cChev { transform: rotate(-90deg) }
+.chead:hover .cChev { color: var(--gold) }
+.gRing { width: 36px; height: 36px; transform: rotate(-90deg) }
+.gRing circle { fill: none; stroke-width: 4 }
+.gRing .gTrack { stroke: color-mix(in srgb, var(--c) 18%, transparent) }
+.gRing .gFill { stroke: var(--c); stroke-linecap: round; transition: stroke-dasharray .5s var(--ease) }
+.gRing .gTick { fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); transform-origin: 20px 20px }
+.cgroup .ledger { border-top: 1px solid var(--line) }
 
 /* Each box is a line in a ledger. Every row puts its minimum in the same
    place, so the knots stand in one column down the page and a glance shows
@@ -930,7 +961,7 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
   display: grid; align-items: center; column-gap: clamp(14px, 2vw, 28px);
   grid-template-columns: minmax(0, 13em) minmax(0, 1fr) 5.4em minmax(0, 14em) 7.4em;
   grid-template-areas: "name thread val stat acts";
-  padding: 10px 0; border-bottom: 1px solid var(--line);
+  padding: 12px 0; border-bottom: 1px solid var(--line);
 }
 .entry:last-child { border-bottom: 0 }
 .eName { grid-area: name; display: grid; min-width: 0 }
@@ -967,35 +998,41 @@ input.eIn:hover { background: var(--track) }
   touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 .entry .thread i { position: absolute; top: 50%; display: block; pointer-events: none }
-.entry .thread .ln { left: 0; right: 0; height: 2px; margin-top: -1px; border-radius: 2px; background: var(--line2) }
+.entry .thread .ln { left: 0; right: 0; height: 8px; margin-top: -4px; border-radius: 8px; background: color-mix(in srgb, var(--c) 13%, var(--track)) }
 .entry .thread .fl {
-  left: 0; width: calc(var(--to) * 100%); height: 4px; margin-top: -2px; border-radius: 4px; background: var(--c);
+  left: 0; width: calc(var(--to) * 100%); height: 8px; margin-top: -4px; border-radius: 8px;
+  background: var(--c) linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, var(--s1)), var(--c));
   transition: width .35s cubic-bezier(.3, .7, .2, 1);
 }
 .entry .thread .ov {
-  left: calc(var(--k) * 100%); width: calc((var(--at) - var(--k)) * 100%); height: 4px; margin-top: -2px;
-  border-radius: 4px; background: var(--gold); transition: width .35s cubic-bezier(.3, .7, .2, 1);
+  left: calc(var(--k) * 100%); width: calc((var(--at) - var(--k)) * 100%); height: 8px; margin-top: -4px;
+  border-radius: 0 8px 8px 0; background: linear-gradient(90deg, var(--gold), var(--gold2)); transition: width .35s cubic-bezier(.3, .7, .2, 1);
 }
 .entry .thread .kn {
-  left: calc(var(--k) * 100%); width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%;
-  background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--mute);
+  left: calc(var(--k) * 100%); width: 4px; height: 18px; margin: -9px 0 0 -2px; border-radius: 4px;
+  background: var(--s1); box-shadow: 0 0 0 1.5px var(--mute);
 }
-.entry.done .thread .kn { background: var(--c); box-shadow: 0 0 0 2.5px var(--bg) }
+.entry.done .thread .kn { background: var(--c); box-shadow: 0 0 0 2px var(--s1) }
 .entry .thread .bd {
-  left: calc(var(--at) * 100%); width: 17px; height: 17px; margin: -8.5px 0 0 -8.5px; border-radius: 50%;
-  background: var(--c); box-shadow: 0 0 0 3px var(--bg), 0 3px 10px -3px rgba(0, 0, 0, .55);
-  transition: left .35s cubic-bezier(.3, .7, .2, 1), transform .15s ease;
+  left: calc(var(--at) * 100%); width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+  background: light-dark(#ffffff, #eef0f8); box-shadow: inset 0 0 0 6px var(--c), 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent), 0 4px 12px -4px rgba(0, 0, 0, .5);
+  transition: left .35s cubic-bezier(.3, .7, .2, 1), transform .2s var(--spring);
 }
-.entry .thread.past .bd { background: var(--gold2) }
-.entry .thread.zero .bd { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--line2) }
-.entry .thread:hover .bd, .entry .thread.drag .bd { transform: scale(1.15) }
+.entry .thread.past .bd { box-shadow: inset 0 0 0 6px var(--gold2), 0 4px 12px -4px rgba(0, 0, 0, .5) }
+.entry .thread.zero .bd { background: var(--s1); box-shadow: inset 0 0 0 2px var(--line2), 0 2px 6px -3px rgba(0, 0, 0, .3) }
+.entry .thread:hover .bd { transform: scale(1.1) }
+.entry .thread.drag .bd { transform: scale(1.22) }
 .entry .thread.drag .fl, .entry .thread.drag .ov, .entry .thread.drag .bd { transition: none }
 
+/* A leaf of paper to write on: a warmer white, ruled faintly, lifted. */
 .paper {
-  background: var(--panel); border: 1px solid var(--line); border-radius: 26px;
-  padding: 20px 22px 14px; box-shadow: var(--lift); transition: border-color .2s ease;
+  background:
+    linear-gradient(light-dark(rgba(255, 251, 240, .85), rgba(255, 246, 226, .03)), light-dark(rgba(255, 251, 240, .85), rgba(255, 246, 226, .03))),
+    var(--s1);
+  border: 0; border-radius: var(--r-card);
+  padding: 22px 24px 14px; box-shadow: var(--lift); transition: box-shadow .25s var(--ease);
 }
-.paper:focus-within { border-color: color-mix(in srgb, var(--gold) 46%, transparent) }
+.paper:focus-within { box-shadow: var(--lift), 0 0 0 1.5px color-mix(in srgb, var(--gold) 50%, transparent) }
 .compose { display: grid; gap: 8px }
 .compose textarea {
   min-height: 116px; resize: vertical; padding: 0 0 6px; border: 0; border-bottom: 1px solid var(--line2);
@@ -1852,8 +1889,14 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .pills { border-radius: 20px }
   .tabs button { font-size: 18px; min-height: 44px }
   .masthead { align-items: flex-start }
-  .daynav { width: 100% }
-  .daynav input[type=date] { flex: 1 }
+  .daynav { width: 100%; justify-content: space-between }
+  .daynav .dateField { flex: 1; justify-content: center }
+  .todaySky { padding: 22px 16px 24px }
+  .cgroup { padding: 4px 16px }
+  .chead { min-height: 60px; gap: 2px 12px; grid-template-columns: auto minmax(0, 1fr) auto }
+  .chead .lab { grid-column: 2; grid-row: 2; text-align: left; margin-top: -4px; padding-bottom: 6px }
+  .chead .cChev { grid-column: 3; grid-row: 1 / 3 }
+  .chead .gRing { grid-row: 1 / 3 }
 
   .scorePanel { grid-template-columns: minmax(0, 1fr) }
   .immersion { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px }
@@ -1867,9 +1910,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     padding: 12px 0 6px;
   }
   .eActs .mini { min-height: 30px; padding: 0 11px }
-  .chead { grid-template-columns: minmax(0, 1fr); gap: 2px }
-  .chead h3 { font-size: 24px }
-  .chead .lab { justify-self: start; text-align: left; margin-bottom: 8px }
+  .chead h3 { font-size: 23px }
   input.eIn { font-size: 34px }
   .entry.japa input.eIn { font-size: 26px }
 

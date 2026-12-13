@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
   Immersion, JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
 } from '../components/sadhana'
-import { NumberField, Toggle } from '../components/ui'
+import { DateField, Info, NumberField, SkyBand, Toggle } from '../components/ui'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { Thread } from '../components/Thread'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
@@ -93,10 +93,15 @@ export function Today() {
   const focusBox = useCallback((id: string) => {
     const el = listRef.current?.querySelector<HTMLInputElement>(`#box-${id}`)
     if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    el.focus({ preventScroll: true })
+    const group = el.closest<HTMLElement>('.cgroup')?.dataset.cat
+    if (group) setShut((s) => (s.has(group) ? new Set([...s].filter((k) => k !== group)) : s))
+    requestAnimationFrame(() => {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      el.focus({ preventScroll: true })
+    })
   }, [])
   const focusCategory = useCallback((key: CategoryKey) => {
+    setShut((s) => (s.has(key) ? new Set([...s].filter((k) => k !== key)) : s))
     listRef.current?.querySelector(`#cat-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
@@ -105,7 +110,14 @@ export function Today() {
   const nextBox = useCallback((id: string) => {
     const inputs = [...(listRef.current?.querySelectorAll<HTMLInputElement>('input.eIn') ?? [])]
     const here = inputs.findIndex((el) => el.id === `box-${id}`)
-    if (here >= 0) inputs[here + 1]?.focus()
+    const next = here >= 0 ? inputs[here + 1] : undefined
+    if (!next) return
+    const group = next.closest<HTMLElement>('.cgroup')?.dataset.cat
+    if (group) {
+      // A folded group opens first, so the field can take the cursor.
+      setShut((s) => (s.has(group) ? new Set([...s].filter((k) => k !== group)) : s))
+      requestAnimationFrame(() => next.focus())
+    } else next.focus()
   }, [])
 
   /* The boxes, kept in their own order but gathered under their category.
@@ -114,6 +126,25 @@ export function Today() {
     const tallies = tallyCategories(boxes, day, config)
     return tallies.map((t) => ({ ...t, items: boxes.filter((a) => a.category === t.key) }))
   }, [boxes, day, config])
+
+  /* A group whose minimums are already met, or that rests today, starts
+     folded, so the page opens on what is left to do. It is decided once per
+     day shown, never while a thread is being drawn. */
+  const [shutFor, setShutFor] = useState(date)
+  const [shut, setShut] = useState<Set<string>>(
+    () => new Set(groups.filter((g) => g.want === 0 || g.got >= g.want).map((g) => g.key)),
+  )
+  if (shutFor !== date) {
+    setShutFor(date)
+    setShut(new Set(groups.filter((g) => g.want === 0 || g.got >= g.want).map((g) => g.key)))
+  }
+  const toggleGroup = (key: string) =>
+    setShut((s) => {
+      const n = new Set(s)
+      if (n.has(key)) n.delete(key)
+      else n.add(key)
+      return n
+    })
 
   /* Not every unmet box, which at the start of a day is every box there is —
      the five asking for the most. The whole list is a scroll away. */
@@ -127,142 +158,145 @@ export function Today() {
 
   return (
     <div className="page today">
-      <header className="masthead">
-        <div className="dateline">
-          <p className="weekday">{weekday}</p>
-          <h1>
-            {dayMonth}
-            {!thisYear && <span className="yr"> {date.slice(0, 4)}</span>}
-          </h1>
-          {ek && (
-            <p className="tithi">
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 10.4A5 5 0 0 1 5.6 4.4a5 5 0 1 0 6 6z" /></svg>
-              <span>
-                {ek.name ? `${ek.name} Mahādvādaśī` : 'Ekādaśī'}
-                {ek.parana && <>, <span className="keep">{paranaLabel(ek.parana)}</span></>}
-              </span>
-            </p>
-          )}
-        </div>
-
-        <nav className="daynav" aria-label="Choose a day">
-          <button
-            type="button"
-            className="round"
-            aria-label="Previous day"
-            onClick={() => navigate(`/day/${addDays(date, -1)}`)}
-          >
-            <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <input
-            type="date"
-            aria-label="Date"
-            value={date}
-            max={today}
-            onChange={(e) => {
-              if (isDayKey(e.target.value)) navigate(`/day/${e.target.value}`)
-            }}
-          />
-          <button
-            type="button"
-            className="round"
-            aria-label="Next day"
-            disabled={date >= today}
-            onClick={() => navigate(`/day/${addDays(date, 1)}`)}
-          >
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
-          {!isToday && (
-            <button type="button" className="quiet" onClick={() => navigate('/today')}>
-              <span className="full">Back to today</span>
-              <span className="short">Today</span>
-            </button>
-          )}
-        </nav>
-      </header>
-
-      <section className="hero" aria-label="The day at a glance">
-        <Mala activities={boxes} day={day} config={config} isToday={isToday} onPick={focusCategory} onPickBox={(a) => focusBox(a.id)} />
-
-        <div className="state">
-          <p className="statement">
-            <b>{hm(engaged)}</b>
-            <span>{isToday ? 'given today' : 'given that day'}, the time beyond the minimums included</span>
-          </p>
-
-          <Given toward={towardMin} beyond={beyond} open={open} />
-
-          <dl className="stats">
-            <div>
-              <dt>Toward minimums</dt>
-              <dd>{hm(towardMin)}</dd>
-            </div>
-            <div className={beyond > 0 ? 'gold' : undefined}>
-              <dt>Beyond minimums</dt>
-              <dd>{hm(beyond)}</dd>
-            </div>
-            <div className={open === 0 && asked.length ? 'done' : undefined}>
-              <dt>{isToday ? 'Still open' : 'Left open'}</dt>
-              <dd>{asked.length ? (open > 0 ? hm(open) : 'None') : '—'}</dd>
-            </div>
-          </dl>
-
-          {(!asked.length || open === 0) && (
-            <p className="verdict">
-              {!asked.length ? 'A day of rest: nothing is asked of it.' : 'Complete. Every minimum met.'}
-            </p>
-          )}
-
-          <div className="modes" role="group" aria-label="This day">
-            <Toggle
-              pressed={day.type === 'ek'}
-              onChange={(on) => change((d) => ({ ...d, type: on ? 'ek' : 'reg' }))}
-              title="Japa asks for the Ekādaśī rounds"
-            >
-              Ekādaśī
-            </Toggle>
-            <Toggle
-              pressed={off}
-              onChange={(on) => change((d) => ({ ...d, off: on }))}
-              title="The boxes ask for their non-work minimums"
-            >
-              Non-work day
-            </Toggle>
-            <Toggle
-              pressed={day.gymOff}
-              onChange={(on) => change((d) => ({ ...d, gymOff: on }))}
-              title="The gym box is not asked for"
-            >
-              Gym rest
-            </Toggle>
+      <SkyBand label="The day at a glance" className="todaySky">
+        <header className="masthead">
+          <div className="dateline">
+            <p className="weekday">{weekday}</p>
+            <h1>
+              {dayMonth}
+              {!thisYear && <span className="yr"> {date.slice(0, 4)}</span>}
+            </h1>
+            {ek && (
+              <p className="tithi">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 10.4A5 5 0 0 1 5.6 4.4a5 5 0 1 0 6 6z" /></svg>
+                <span>
+                  {ek.name ? `${ek.name} Mahādvādaśī` : 'Ekādaśī'}
+                  {ek.parana && <>, <span className="keep">{paranaLabel(ek.parana)}</span></>}
+                </span>
+              </p>
+            )}
           </div>
 
-          {asking.length > 0 && (
-            <div className="asking">
-              <h2>Asking for you</h2>
-              <div className="chips">
-                {asking.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="chip"
-                    style={{ ['--c' as string]: `var(--${a.category})` }}
-                    onClick={() => focusBox(a.id)}
-                  >
-                    {a.name}
-                    <b>{hm(target(a, day, config) - mins(a, day))}</b>
-                  </button>
-                ))}
+          <nav className="daynav" aria-label="Choose a day">
+            <button
+              type="button"
+              className="round"
+              aria-label="Previous day"
+              onClick={() => navigate(`/day/${addDays(date, -1)}`)}
+            >
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <DateField
+              label="Date"
+              value={date}
+              max={today}
+              onChange={(v) => {
+                if (isDayKey(v)) navigate(`/day/${v}`)
+              }}
+            />
+            <button
+              type="button"
+              className="round"
+              aria-label="Next day"
+              disabled={date >= today}
+              onClick={() => navigate(`/day/${addDays(date, 1)}`)}
+            >
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+            {!isToday && (
+              <button type="button" className="quiet" onClick={() => navigate('/today')}>
+                <span className="full">Back to today</span>
+                <span className="short">Today</span>
+              </button>
+            )}
+          </nav>
+        </header>
+
+        <div className="hero">
+          <Mala activities={boxes} day={day} config={config} isToday={isToday} onPick={focusCategory} onPickBox={(a) => focusBox(a.id)} />
+
+          <div className="state">
+            <p className="statement">
+              <b>{hm(engaged)}</b>
+              <span>{isToday ? 'given today' : 'given that day'}, the time beyond the minimums included</span>
+            </p>
+
+            <Given toward={towardMin} beyond={beyond} open={open} />
+
+            <dl className="stats">
+              <div>
+                <dt>Toward minimums</dt>
+                <dd>{hm(towardMin)}</dd>
               </div>
+              <div className={beyond > 0 ? 'gold' : undefined}>
+                <dt>Beyond minimums</dt>
+                <dd>{hm(beyond)}</dd>
+              </div>
+              <div className={open === 0 && asked.length ? 'done' : undefined}>
+                <dt>{isToday ? 'Still open' : 'Left open'}</dt>
+                <dd>{asked.length ? (open > 0 ? hm(open) : 'None') : '—'}</dd>
+              </div>
+            </dl>
+
+            {(!asked.length || open === 0) && (
+              <p className="verdict">
+                {!asked.length ? 'A day of rest: nothing is asked of it.' : 'Complete. Every minimum met.'}
+              </p>
+            )}
+
+            <div className="modes" role="group" aria-label="This day">
+              <Toggle
+                pressed={day.type === 'ek'}
+                onChange={(on) => change((d) => ({ ...d, type: on ? 'ek' : 'reg' }))}
+                title="Japa asks for the Ekādaśī rounds"
+              >
+                Ekādaśī
+              </Toggle>
+              <Toggle
+                pressed={off}
+                onChange={(on) => change((d) => ({ ...d, off: on }))}
+                title="The boxes ask for their non-work minimums"
+              >
+                Non-work day
+              </Toggle>
+              <Toggle
+                pressed={day.gymOff}
+                onChange={(on) => change((d) => ({ ...d, gymOff: on }))}
+                title="The gym box is not asked for"
+              >
+                Gym rest
+              </Toggle>
             </div>
-          )}
+
+            {asking.length > 0 && (
+              <div className="asking">
+                <h2>Asking for you</h2>
+                <div className="chips">
+                  {asking.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      className="chip"
+                      style={{ ['--c' as string]: `var(--${a.category})` }}
+                      onClick={() => focusBox(a.id)}
+                    >
+                      {a.name}
+                      <b>{hm(target(a, day, config) - mins(a, day))}</b>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </section>
+      </SkyBand>
 
       <section className="sadhana" aria-labelledby="sadhana-h">
         <div className="secHead">
-          <h2 id="sadhana-h">Sādhana</h2>
-          <p>The morning, the rounds and the score. Scores live here and nowhere else.</p>
+          <h2 id="sadhana-h">
+            Sādhana
+            <Info label="the sādhana section">The morning, the rounds and the score. Scores live here and nowhere else.</Info>
+          </h2>
         </div>
         <div className="sadGrid">
           <div className="panel instruments">
@@ -290,10 +324,12 @@ export function Today() {
 
       <section className="boxesSec" aria-labelledby="boxes-h">
         <div className="secHead">
-          <h2 id="boxes-h">Time boxes</h2>
+          <h2 id="boxes-h">
+            Time boxes
+            <Info label="the time boxes">Drag a thread, or type the minutes. A group whose minimums are met folds away; tap its name to open it.</Info>
+          </h2>
           <p>
-            <b>{hm(engaged)}</b> given, <b>{hm(open)}</b> still open.
-            Drag a thread, or type the minutes.
+            <b>{hm(engaged)}</b> given, <b>{hm(open)}</b> still open
           </p>
         </div>
 
@@ -302,24 +338,31 @@ export function Today() {
             <section
               key={g.key}
               id={`cat-${g.key}`}
-              className="cgroup"
+              data-cat={g.key}
+              className={shut.has(g.key) ? 'cgroup shut' : 'cgroup'}
               aria-labelledby={`cat-${g.key}-h`}
               style={{ ['--c' as string]: `var(--${g.key})` }}
             >
               <header className="chead">
+                <GroupRing got={g.got} want={g.want} />
                 <h3 id={`cat-${g.key}-h`}>
-                  <span className="dot" aria-hidden="true" />
-                  {g.name}
+                  <button
+                    type="button"
+                    className="cToggle"
+                    aria-expanded={!shut.has(g.key)}
+                    aria-controls={`cat-${g.key}-list`}
+                    onClick={() => toggleGroup(g.key)}
+                  >
+                    {g.name}
+                  </button>
                 </h3>
                 <span className="lab">
                   {g.want === 0 ? 'Resting today' : g.got >= g.want ? `${hm(g.got)}, every minimum met` : `${hm(g.got)} of ${hm(g.want)}`}
                 </span>
-                <span className="cbar" aria-hidden="true">
-                  <i style={{ width: `${g.want ? (g.got / g.want) * 100 : 0}%` }} />
-                </span>
+                <ChevronDown className="cChev" size={20} aria-hidden="true" />
               </header>
 
-              <ul className="ledger">
+              <ul className="ledger" id={`cat-${g.key}-list`} hidden={shut.has(g.key)}>
                 {g.items.map((a) => (
                   <Entry
                     key={a.id}
@@ -339,6 +382,20 @@ export function Today() {
 
       <NoteBand key={date} date={date} isToday={isToday} />
     </div>
+  )
+}
+
+/** A group's minimums as a small ring in its own colour, closed when met. */
+function GroupRing({ got, want }: { got: number; want: number }) {
+  const r = 15
+  const c = 2 * Math.PI * r
+  const k = want ? Math.min(1, got / want) : 0
+  return (
+    <svg className="gRing" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r={r} className="gTrack" />
+      {k > 0 && <circle cx="20" cy="20" r={r} className="gFill" strokeDasharray={`${(k * c).toFixed(2)} ${c.toFixed(2)}`} />}
+      {want > 0 && got >= want && <path d="M14.5 20.5l3.6 3.4 7.4-7.6" className="gTick" />}
+    </svg>
   )
 }
 
