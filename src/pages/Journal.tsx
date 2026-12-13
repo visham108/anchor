@@ -5,7 +5,7 @@ import { PhotoStrip } from '../components/Photos'
 import { addDays, formatDay, formatDayLong, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
 import {
   extractTags, groupByDay, highlight, longestWritingRun, newEntry, readingBody, searchEntries,
-  tagCounts, wordCount, writingHeat, writingStreak,
+  tagCounts, tagsAtoZ, tagsMatching, wordCount, writingHeat, writingStreak,
 } from '../lib/journal'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { useStore } from '../state/store'
@@ -17,6 +17,8 @@ import { usePageTitle } from '../lib/title'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
 const HEAT_WEEKS = 26
+/** How many tags the row under the search shows before "Show all". */
+const TAGS_FOLDED = 20
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 function clock(iso: string): string {
@@ -62,6 +64,18 @@ export function Journal() {
   )
   const days = useMemo(() => groupByDay(found), [found])
   const allTags = useMemo(() => tagCounts(journal), [journal])
+  const [allShown, setAllShown] = useState(false)
+  const tagRow = useMemo(() => {
+    const byName = tagsAtoZ(allTags)
+    // Typing narrows the row to the tags that match, all of them.
+    if (query.trim()) {
+      const hits = tagsMatching(byName, query)
+      return [...byName.filter((t) => tags.includes(t.tag) && !hits.includes(t)), ...hits]
+    }
+    if (allShown || byName.length <= TAGS_FOLDED) return byName
+    // Folded: the first few by name, and any picked tag further on.
+    return byName.filter((t, i) => i < TAGS_FOLDED || tags.includes(t.tag))
+  }, [allTags, query, tags, allShown])
   const streak = useMemo(() => writingStreak(journal, today), [journal, today])
   const words = useMemo(() => journal.reduce((s, e) => s + wordCount(e.body), 0), [journal])
 
@@ -183,21 +197,38 @@ export function Journal() {
         </div>
 
         {allTags.length > 0 && (
-          <div className="tagbar">
-            {allTags.slice(0, 24).map(({ tag, count }) => (
-              <button
-                key={tag}
-                type="button"
-                className="tag"
-                aria-pressed={tags.includes(tag)}
-                onClick={() =>
-                  setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
-                }
-              >
-                #{tag}
-                <span className="n">{count}</span>
-              </button>
-            ))}
+          <div className="tags">
+            <p className="cap tagsHead">
+              {plural(allTags.length, 'tag')}
+              {query.trim() && `, ${tagsMatching(allTags, query).length} matching`}
+            </p>
+            <div className="tagbar" id="tagbar">
+              {tagRow.map(({ tag, count }) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className="tag"
+                  aria-pressed={tags.includes(tag)}
+                  onClick={() =>
+                    setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]))
+                  }
+                >
+                  #{tag}
+                  <span className="n">{count}</span>
+                </button>
+              ))}
+              {!query.trim() && allTags.length > TAGS_FOLDED && (
+                <button
+                  type="button"
+                  className="quiet tagsMore"
+                  aria-expanded={allShown}
+                  aria-controls="tagbar"
+                  onClick={() => setAllShown((v) => !v)}
+                >
+                  {allShown ? 'Show fewer' : `Show all ${allTags.length} tags`}
+                </button>
+              )}
+            </div>
           </div>
         )}
 

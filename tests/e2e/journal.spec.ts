@@ -144,3 +144,38 @@ test('a tag can be picked, typed in its own field, and taken off without editing
   await expect(page.locator('.jcard')).toHaveCount(1)
   await expect(page.locator('.jcard')).toContainText('Bhāgavatam')
 })
+
+test('every tag is under the search, by name, folded until asked', async ({ page }) => {
+  // Two notes, 30 tags between them: t01 to t30, written out of order.
+  const names = Array.from({ length: 30 }, (_, i) => `t${String(i + 1).padStart(2, '0')}`)
+  await write(page, `First. ${names.slice(15).reverse().map((t) => `#${t}`).join(' ')}`)
+  await write(page, `Second. ${names.slice(0, 15).map((t) => `#${t}`).join(' ')} #t30`)
+
+  const bar = page.locator('.tagbar')
+  const chips = bar.locator('button.tag')
+  await expect(page.locator('.tagsHead')).toHaveText('30 tags')
+  // Folded: the first 20 by name.
+  await expect(chips).toHaveCount(20)
+  await expect(chips.first()).toHaveText(/^#t01/)
+  await expect(chips.nth(19)).toHaveText(/^#t20/)
+
+  const more = bar.getByRole('button', { name: 'Show all 30 tags' })
+  await expect(more).toHaveAttribute('aria-expanded', 'false')
+  await more.click()
+  await expect(chips).toHaveCount(30)
+  await expect(chips.last()).toHaveText(/^#t30\s*2$/)
+
+  // A tag picked from beyond the fold stays in sight once folded again.
+  await bar.getByRole('button', { name: /^#t30/ }).click()
+  await expect(page.locator('.jcard')).toHaveCount(2)
+  await bar.getByRole('button', { name: 'Show fewer' }).click()
+  await expect(chips).toHaveCount(21)
+  await expect(bar.getByRole('button', { name: /^#t30/ })).toHaveAttribute('aria-pressed', 'true')
+  await bar.getByRole('button', { name: /^#t30/ }).click()
+
+  // Typing narrows the tags with the notes, and the fold gives way.
+  await page.getByLabel('Search the journal').fill('t2')
+  await expect(chips).toHaveCount(10)
+  await expect(page.locator('.tagsHead')).toHaveText('30 tags, 10 matching')
+  await expect(bar.getByRole('button', { name: /^Show all/ })).toHaveCount(0)
+})

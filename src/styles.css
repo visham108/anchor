@@ -843,7 +843,10 @@ input.eIn:hover { background: var(--track) }
 .search input { min-height: 50px; border: 0; background: transparent; padding: 0; font-size: 16px }
 .search input:hover { border: 0 }
 .search input:focus-visible { outline: none }
+.tags { display: grid; gap: 8px }
+.tagsHead { font-size: 13px }
 .tagbar { display: flex; flex-wrap: wrap; gap: 6px }
+.tagsMore { min-height: 32px; font-size: 13px; color: var(--gold); text-decoration: underline; text-underline-offset: 3px }
 .tag { min-height: 32px; padding: 0 12px; gap: 6px; font-size: 13px; color: var(--ink) }
 .tag .n { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums }
 .tag[aria-pressed=true] { background: var(--goldwash); border-color: color-mix(in srgb, var(--gold) 50%, transparent); color: var(--gold) }

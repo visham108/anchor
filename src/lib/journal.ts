@@ -59,6 +59,24 @@ export function tagCounts(entries: JournalEntry[]): Array<{ tag: string; count: 
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
+/** The same tags with their counts, by name. */
+export function tagsAtoZ(counts: Array<{ tag: string; count: number }>): Array<{ tag: string; count: number }> {
+  return [...counts].sort((a, b) => a.tag.localeCompare(b.tag))
+}
+
+/**
+ * The tags that hold any word of a search, accents and case aside, so typing
+ * "seva" in the search box also brings up #sevaandsadhana. No words, all tags.
+ */
+export function tagsMatching<T extends { tag: string }>(list: T[], query: string): T[] {
+  const words = fold(query).split(/[\s#]+/).filter(Boolean)
+  if (words.length === 0) return list
+  return list.filter((t) => {
+    const name = fold(t.tag)
+    return words.some((w) => name.includes(w))
+  })
+}
+
 export interface SearchOptions {
   text?: string
   tags?: string[]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addTag, cleanTag, dropTag, extractTags, groupByDay, highlight, longestWritingRun, newEntry,
-  searchEntries, tagCounts, wordCount, writingHeat, writingStreak,
+  searchEntries, tagCounts, tagsAtoZ, tagsMatching, wordCount, writingHeat, writingStreak,
 } from '../../src/lib/journal'
 import type { JournalEntry } from '../../src/lib/types'
 
@@ -39,6 +39,24 @@ describe('tags', () => {
       { tag: 'japa', count: 2 },
       { tag: 'seva', count: 2 },
     ])
+  })
+
+  it('lists every tag by name, counts kept', () => {
+    const list = [entry('2026-01-01', '#zen #arati'), entry('2026-01-02', '#zen #japa'), entry('2026-01-03', '#zen')]
+    expect(tagsAtoZ(tagCounts(list))).toEqual([
+      { tag: 'arati', count: 1 },
+      { tag: 'japa', count: 1 },
+      { tag: 'zen', count: 3 },
+    ])
+  })
+
+  it('narrows tags to those holding any word of the search, accents and case aside', () => {
+    const tags = [{ tag: 'sevā-notes' }, { tag: 'japa' }, { tag: 'reading' }, { tag: 'sevaandsadhana' }]
+    expect(tagsMatching(tags, 'SEVA')).toEqual([{ tag: 'sevā-notes' }, { tag: 'sevaandsadhana' }])
+    expect(tagsMatching(tags, 'japa read')).toEqual([{ tag: 'japa' }, { tag: 'reading' }])
+    expect(tagsMatching(tags, '#japa')).toEqual([{ tag: 'japa' }])
+    expect(tagsMatching(tags, '  ')).toBe(tags)
+    expect(tagsMatching(tags, 'kirtan')).toEqual([])
   })
 })
 
