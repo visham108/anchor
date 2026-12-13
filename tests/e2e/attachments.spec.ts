@@ -56,7 +56,7 @@ test('tapping a file saves it under its own name', async ({ page }) => {
   await composer(page).getByLabel('Files to attach').setInputFiles([pdf])
   await page.getByRole('button', { name: 'Save note' }).click()
 
-  const chip = page.locator('.jcard').getByRole('button', { name: /^Save Reading plan\.pdf \(PDF, / })
+  const chip = page.locator('.jcard').getByRole('button', { name: /^Save Reading plan\.pdf \d+ B \(PDF\) from the note of / })
   const [download] = await Promise.all([page.waitForEvent('download'), chip.click()])
   expect(download.suggestedFilename()).toBe('Reading plan.pdf')
 })

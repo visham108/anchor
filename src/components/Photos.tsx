@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ImageOff, X } from 'lucide-react'
 import { useStore } from '../state/store'
 import { ChipText } from './Attach'
-import { describeSize, fileNameFor, isPicture, kindOf } from '../lib/attachments'
+import { fileNameFor, isPicture, kindOf } from '../lib/attachments'
 import type { Backend } from '../lib/backends/types'
 import type { PhotoRef } from '../lib/types'
 
@@ -181,18 +181,19 @@ function FileChip({ file, about }: { file: PhotoRef; about: string }) {
     setState('idle')
   }
 
-  const said = [kindOf(file), describeSize(file.size)].filter(Boolean).join(', ')
   return (
     <li>
       <button
         type="button"
         className={state === 'missing' ? 'fchip miss' : 'fchip'}
-        aria-label={`Save ${name} (${said}) from ${about}`}
         aria-busy={state === 'opening'}
         onClick={() => void save()}
       >
+        {/* The name read out starts with what is shown, then says what it is and whose. */}
+        <span className="sr">Save </span>
         <ChipText file={file} />
-        {state === 'missing' && <span className="fsize">Not on this device yet</span>}
+        <span className="sr">{`(${kindOf(file)}) from ${about}`}</span>
+        {state === 'missing' && <>{' '}<span className="fsize">Not on this device yet</span></>}
       </button>
     </li>
   )

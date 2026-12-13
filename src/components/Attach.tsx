@@ -175,7 +175,7 @@ export function ChipText({ file }: { file: PhotoRef }) {
     <>
       <FileGlyph type={file.type} />
       <span className="fname">{file.name || kindOf(file)}</span>
-      {file.size != null && <span className="fsize">{describeSize(file.size)}</span>}
+      {file.size != null && <>{' '}<span className="fsize">{describeSize(file.size)}</span></>}
     </>
   )
 }
