@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CloudSun, MapPin, Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide-react'
-import { PhotoStrip } from '../components/Photos'
+import { NoteAttachments } from '../components/Photos'
+import { AttachButton, AttachmentList, useAttachments, useDropFiles } from '../components/Attach'
 import { addDays, formatDay, formatDayLong, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
 import {
   extractTags, groupByDay, highlight, longestWritingRun, monthDay, newEntry, quickRanges, readingBody,
@@ -404,8 +405,8 @@ export function Journal() {
                       </div>
                     )}
 
-                    {e.photos && e.photos.length > 0 && (
-                      <PhotoStrip photos={e.photos} about={`the note of ${formatDay(date)}, ${clock(e.at)}`} />
+                    {e.photos && e.photos.length > 0 && editing !== e.id && (
+                      <NoteAttachments files={e.photos} about={`the note of ${formatDay(date)}, ${clock(e.at)}`} />
                     )}
 
                     {e.tags.length > 0 && (
@@ -447,6 +448,10 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
   const [draft, setDraft, clearDraft] = useDraft(`edit:${entry.id}`, entry.body)
   const box = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(box, draft, setDraft)
+  // What the note holds now, less any taken off here; and what is added.
+  const [held, setHeld] = useState(entry.photos ?? [])
+  const attachments = useAttachments(held.length)
+  const drop = useDropFiles(attachments)
 
   // Opening a note to rewrite it puts the caret after the last word, where
   // more is most often added, rather than before the first.
@@ -455,16 +460,23 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
     if (el && document.activeElement === el) el.setSelectionRange(el.value.length, el.value.length)
   }, [])
 
-  function commit() {
-    const body = dictation.finish().trim()
+  async function commit() {
+    const said = dictation.finish().trim()
+    const added = await attachments.keep()
+    if (!added) return
+    const files = [...held, ...added]
+    // Emptied text is kept only when the note still carries something.
+    const body = said || (files.length ? '' : entry.body)
+    const filesChanged = added.length > 0 || held.length !== (entry.photos?.length ?? 0)
     clearDraft()
     onDone()
-    if (!body || body === entry.body) return
+    if (body === entry.body && !filesChanged) return
     updateEntry(entry.id, (old) => ({
       ...old,
       body,
       tags: extractTags(body),
       updatedAt: new Date().toISOString(),
+      ...(filesChanged ? { photos: files } : {}),
     }))
   }
 
@@ -475,28 +487,36 @@ function EntryEditor({ entry, onDone }: { entry: JournalEntry; onDone: () => voi
   }
 
   return (
-    <div className="compose">
+    <div className={drop.over ? 'compose dropping' : 'compose'} {...drop.handlers}>
       <textarea
         ref={box}
         autoFocus
         aria-label="Edit this note"
         value={draft}
         onChange={(ev) => setDraft(ev.target.value)}
+        onPaste={drop.onPaste}
         onKeyDown={(ev) => {
           if (ev.key === 'Escape') discard()
           if (isSaveKey(ev)) {
             ev.preventDefault()
-            commit()
+            void commit()
           }
         }}
+      />
+      <AttachmentList
+        pending={attachments.items}
+        held={held}
+        onDropHeld={(id) => setHeld((h) => h.filter((r) => r.id !== id))}
+        onDropPending={attachments.remove}
       />
       <TagPicker text={draft} setText={setDraft} />
       <div className="foot">
         <DictationHint dictation={dictation}>{['Esc discards.', saveHint()].filter(Boolean).join(' ')}</DictationHint>
         <div className="row">
+          <AttachButton attachments={attachments} />
           <DictateButton dictation={dictation} />
           <button type="button" className="ghost" onClick={discard}>Cancel</button>
-          <button type="button" className="go" onClick={commit}>Save</button>
+          <button type="button" className="go" onClick={() => void commit()}>Save</button>
         </div>
       </div>
     </div>
@@ -508,19 +528,28 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
   const [text, setText, clearText] = useDraft('new')
   const box = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(box, text, setText)
+  const attachments = useAttachments()
+  const drop = useDropFiles(attachments)
+  const [saving, setSaving] = useState(false)
 
-  function save() {
+  async function save() {
+    if (saving) return
     const body = dictation.finish().trim()
-    if (!body) return
-    const entry = newEntry(new Date(), body, { date: todayKey() })
+    if (!body && !attachments.items.length) return
+    setSaving(true)
+    const files = await attachments.keep()
+    setSaving(false)
+    if (!files) return
+    const entry = newEntry(new Date(), body, { date: todayKey(), ...(files.length ? { photos: files } : {}) })
     addEntry(entry)
+    attachments.clear()
     clearText()
     onSaved(entry)
     box.current?.focus()
   }
 
   return (
-    <div className="compose">
+    <div className={drop.over ? 'compose dropping' : 'compose'} {...drop.handlers}>
       <textarea
         ref={box}
         id="journal-new"
@@ -528,22 +557,30 @@ function Composer({ onSaved }: { onSaved: (e: JournalEntry) => void }) {
         placeholder="Write. #tags file it; the search finds the rest."
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onPaste={drop.onPaste}
         onKeyDown={(e) => {
           if (isSaveKey(e)) {
             e.preventDefault()
-            save()
+            void save()
           }
           if (e.key === 'Escape' && dictation.listening) dictation.stop()
         }}
       />
+      <AttachmentList pending={attachments.items} onDropPending={attachments.remove} />
       <TagPicker text={text} setText={setText} />
       <div className="foot">
         <DictationHint dictation={dictation}>
           {['A #tag files it.', saveHint()].filter(Boolean).join(' ')}
         </DictationHint>
         <div className="row">
+          <AttachButton attachments={attachments} />
           <DictateButton dictation={dictation} />
-          <button type="button" className="go" disabled={!text.trim() && !dictation.heard} onClick={save}>
+          <button
+            type="button"
+            className="go"
+            disabled={saving || (!text.trim() && !dictation.heard && !attachments.items.length)}
+            onClick={() => void save()}
+          >
             Save note
           </button>
         </div>

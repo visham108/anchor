@@ -1175,6 +1175,32 @@ input.eIn:hover { background: var(--track) }
 .jwhere mark { background: color-mix(in srgb, var(--gold) 32%, transparent); color: inherit; border-radius: 3px; padding: 0 2px }
 
 /* A note's photos: a tight grid of small copies, or one at its own shape. */
+/* Attachments: files as chips, pictures as small squares before saving. */
+.attach { gap: 7px }
+.compose.dropping { box-shadow: var(--lift), 0 0 0 2px color-mix(in srgb, var(--gold) 60%, transparent); border-radius: var(--r-card) }
+.fileChips, .pending { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px }
+.fchip {
+  display: inline-flex; align-items: center; gap: 8px; max-width: min(100%, 22em); min-height: 38px;
+  padding: 0 12px; border: 0; border-radius: var(--r-in); background: var(--track); color: var(--ink);
+  font-size: var(--t-2); font-weight: 500; text-align: left;
+}
+.fchip svg { flex: none; color: var(--gold) }
+.fchip .fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.fchip .fsize { flex: none; color: var(--mute); font-size: var(--t-1); font-weight: 400 }
+button.fchip:hover:not([disabled]) { background: color-mix(in srgb, var(--gold) 12%, var(--track)); border: 0 }
+button.fchip[aria-busy=true] { opacity: .7 }
+.fchip.miss svg { color: var(--mute) }
+.pending .fchip { padding-right: 4px }
+.pending .icon { width: 30px; min-height: 30px; padding: 0; border: 0; background: transparent; color: var(--mute) }
+.pending .icon:hover:not([disabled]) { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); border: 0 }
+.pthumb { position: relative; width: 76px; height: 76px; border-radius: var(--r-in); overflow: hidden; background: var(--track); box-shadow: var(--edge) }
+.pthumb img { display: block; width: 100%; height: 100%; object-fit: cover }
+.pthumb .icon {
+  position: absolute; top: 4px; right: 4px; width: 26px; min-height: 26px; border-radius: 50%;
+  background: color-mix(in srgb, var(--s2) 88%, transparent); color: var(--ink); box-shadow: var(--edge);
+}
+.pthumb .icon:hover:not([disabled]) { background: var(--s2) }
+.jcard .fileChips { margin-top: 2px }
 .jphotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px }
 .jphotos .ph {
   position: relative; display: block; min-height: 0; padding: 0; border: 1px solid var(--line);

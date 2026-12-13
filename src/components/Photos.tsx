@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ImageOff, X } from 'lucide-react'
 import { useStore } from '../state/store'
+import { ChipText } from './Attach'
+import { describeSize, fileNameFor, isPicture, kindOf } from '../lib/attachments'
 import type { Backend } from '../lib/backends/types'
 import type { PhotoRef } from '../lib/types'
 
@@ -148,6 +150,66 @@ export function PhotoStrip({ photos, about }: { photos: PhotoRef[]; about: strin
           </>
         )}
       </dialog>
+    </>
+  )
+}
+
+/**
+ * A file on a note, as a chip. Tapping it saves it to the device, where the
+ * phone or computer opens it in its own viewer: the page's security policy
+ * shows no PDF or document inside it, and need not.
+ */
+function FileChip({ file, about }: { file: PhotoRef; about: string }) {
+  const { backend } = useStore()
+  const [state, setState] = useState<'idle' | 'opening' | 'missing'>('idle')
+  const name = fileNameFor(file)
+
+  async function save() {
+    setState('opening')
+    const blob = await backend.photo(file.id).catch(() => null)
+    if (!blob) return setState('missing')
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = name
+    a.rel = 'noopener'
+    document.body.append(a)
+    a.click()
+    a.remove()
+    // Long enough for the browser to have read it.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    setState('idle')
+  }
+
+  const said = [kindOf(file), describeSize(file.size)].filter(Boolean).join(', ')
+  return (
+    <li>
+      <button
+        type="button"
+        className={state === 'missing' ? 'fchip miss' : 'fchip'}
+        aria-label={`Save ${name} (${said}) from ${about}`}
+        aria-busy={state === 'opening'}
+        onClick={() => void save()}
+      >
+        <ChipText file={file} />
+        {state === 'missing' && <span className="fsize">Not on this device yet</span>}
+      </button>
+    </li>
+  )
+}
+
+/** Everything attached to a note: its pictures as a strip, its other files as chips. */
+export function NoteAttachments({ files, about }: { files: PhotoRef[]; about: string }) {
+  const pictures = files.filter(isPicture)
+  const others = files.filter((f) => !isPicture(f))
+  return (
+    <>
+      {pictures.length > 0 && <PhotoStrip photos={pictures} about={about} />}
+      {others.length > 0 && (
+        <ul className="fileChips" aria-label={`Files on ${about}`}>
+          {others.map((f) => <FileChip key={f.id} file={f} about={about} />)}
+        </ul>
+      )}
     </>
   )
 }

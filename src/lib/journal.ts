@@ -132,7 +132,8 @@ export function searchEntries(entries: JournalEntry[], opts: SearchOptions): Jou
     if (opts.monthDay && monthDay(e.date) !== opts.monthDay) return false
     if (tags.length && !tags.every((t) => e.tags.some((x) => normalTag(x) === t))) return false
     if (!need.length) return true
-    const hay = fold(`${e.title}\n${e.body}\n${e.tags.join(' ')}\n${e.place ?? ''}\n${e.weather ?? ''}`)
+    const files = (e.photos ?? []).map((p) => p.name ?? '').join(' ')
+    const hay = fold(`${e.title}\n${e.body}\n${e.tags.join(' ')}\n${e.place ?? ''}\n${e.weather ?? ''}\n${files}`)
     return need.every((t) => hay.includes(t))
   })
 }

@@ -936,8 +936,8 @@ function Take({ snapshot }: { snapshot: Snapshot }) {
       <p className="big">{describeExport(snapshot)}</p>
       {snapshot.journal.some((e) => e.photos?.length) && (
         <p className="cap">
-          The backup names each note's photos but does not hold them; they are kept on this device, and in
-          your account when you are signed in. Keep the export you brought them from as well.
+          The backup names each note's pictures and files but does not hold them; they are kept on this
+          device, and in your account when you are signed in. Keep the originals somewhere too.
         </p>
       )}
       <div className="row">

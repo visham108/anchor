@@ -9,6 +9,7 @@ import { openDb } from '../../src/lib/backends/idb'
 import { blankDay } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG } from '../../src/lib/types'
 import { withMinutes } from '../../src/lib/day'
+import { newEntry } from '../../src/lib/journal'
 
 /**
  * The sync layer is the one place in Anchor where a bug costs someone their
@@ -50,9 +51,26 @@ class FakeServer {
   /** Every write that reached the server, in the order it arrived. */
   log: string[] = []
 
+  /** What reached the file store: each upload's path and the type it was sent as. */
+  uploads: Array<{ path: string; type: string | undefined }> = []
+  removed: string[] = []
+
   asClient(uid: string): SupabaseClient {
     return {
       from: (table: string) => new FakeQuery(this, table),
+      storage: {
+        from: () => ({
+          upload: (path: string, _blob: Blob, opts: { contentType?: string }) => {
+            if (this.offline) return Promise.resolve({ data: null, error: { message: 'network', statusCode: '0' } })
+            this.uploads.push({ path, type: opts.contentType })
+            return Promise.resolve({ data: { path }, error: null })
+          },
+          remove: (paths: string[]) => {
+            this.removed.push(...paths)
+            return Promise.resolve({ data: [], error: null })
+          },
+        }),
+      },
       rpc: (name: string, args: { snap: Snap }) => Promise.resolve(this.rpc(uid, name, args)),
     } as unknown as SupabaseClient
   }
@@ -706,5 +724,44 @@ describe('the record on this device', () => {
 
     const snap = await local.load()
     expect(Object.keys(snap.days)).toEqual(['2026-10-01'])
+  })
+})
+
+describe('files on a note reach the account as what they are', () => {
+  beforeEach(() => {
+    stubWindow()
+  })
+
+  it('sends a PDF and a document under their own types, and keeps their names', async () => {
+    const server = new FakeServer()
+    const user = freshUser()
+    const b = new SupabaseBackend(server.asClient(user), user, 'someone@example.com')
+    server.tables.settings.push({ user_id: user, config: DEFAULT_CONFIG })
+
+    const pdf = { id: crypto.randomUUID(), type: 'application/pdf', name: 'Reading plan.pdf', size: 12 }
+    const doc = {
+      id: crypto.randomUUID(),
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      name: 'Letter.docx',
+      size: 9,
+    }
+    await b.savePhotos([
+      { id: pdf.id, blob: new Blob(['%PDF-1.4 made up'], { type: 'application/pdf' }) },
+      // As some systems hand a Word file over: with no type of its own.
+      { id: doc.id, blob: new Blob(['made up']) },
+    ])
+    await b.saveEntry(newEntry(new Date('2026-12-08T09:00:00Z'), 'With files.', { photos: [pdf, doc] }))
+
+    expect(server.uploads).toEqual(expect.arrayContaining([
+      { path: `${user}/${pdf.id}`, type: 'application/pdf' },
+      { path: `${user}/${doc.id}`, type: doc.type },
+    ]))
+    const row = server.tables.journal_entries[0] as { photos: unknown }
+    expect(row.photos).toEqual([pdf, doc])
+
+    // Taking one off the note takes it out of the account.
+    const saved = (await b.load()).journal[0]
+    await b.saveEntry({ ...saved, photos: [pdf], updatedAt: new Date().toISOString() })
+    expect(server.removed).toEqual([`${user}/${doc.id}`])
   })
 })
