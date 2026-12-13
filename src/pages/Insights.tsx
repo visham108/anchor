@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Seg } from '../components/ui'
+import { DateField, Seg } from '../components/ui'
 import { PRESETS, resolveRange, type RangePreset } from '../lib/insights/range'
 import { useStore } from '../state/store'
 import { SadhanaLens } from './insights/SadhanaLens'
@@ -100,63 +100,62 @@ export function Insights() {
       <header className="pageHead">
         <h1>Insights</h1>
         <p className="sub">What the record shows over {range.label}.</p>
-
-        <div className="controls">
-          <Seg
-            label="Lens"
-            look="tabs"
-            value={state.lens}
-            options={LENSES}
-            onChange={(lens) => setState((s) => ({ ...s, lens }))}
-          />
-          <div className="rangeRow">
-            <Seg
-              label="Range"
-              value={state.preset}
-              options={PRESETS}
-              onChange={(preset) => setState((s) => ({ ...s, preset }))}
-            />
-            {state.preset === 'custom' && (
-              <div className="dates">
-                {/*
-                  Neither field bounds the other. They used to: the start's
-                  `max` was the end and the end's `min` was the start, which
-                  reads as careful and behaves badly — a half-typed end year
-                  put the start out of its own range and the browser cleared
-                  the date the person had already chosen. The only bound that
-                  is always true is that neither can be in the future; a start
-                  later than the end is read as the pair in the other order.
-                */}
-                <label>
-                  From{' '}
-                  <input
-                    type="date"
-                    aria-label="Range start"
-                    max={today}
-                    value={state.from ?? range.from}
-                    onChange={(e) => setState((s) => ({ ...s, from: e.target.value }))}
-                  />
-                </label>
-                <label>
-                  to{' '}
-                  <input
-                    type="date"
-                    aria-label="Range end"
-                    max={today}
-                    value={state.to ?? range.to}
-                    onChange={(e) => setState((s) => ({ ...s, to: e.target.value }))}
-                  />
-                </label>
-              </div>
-            )}
-          </div>
-          <p className="lensNote">
-            {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
-            {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
-            {state.lens === 'journal' && 'What was written, and what it was about.'}
-          </p>
-        </div>
       </header>
+
+      {/* One bar that stays at the top while the page moves: which lens, and over how long. */}
+      <div className="controls">
+        <Seg
+          label="Lens"
+          look="tabs"
+          value={state.lens}
+          options={LENSES}
+          onChange={(lens) => setState((s) => ({ ...s, lens }))}
+        />
+        <div className="rangeRow">
+          <Seg
+            label="Range"
+            value={state.preset}
+            options={PRESETS}
+            onChange={(preset) => setState((s) => ({ ...s, preset }))}
+          />
+        </div>
+      </div>
+      <div className="underBar">
+        {state.preset === 'custom' && (
+          <div className="dates">
+            {/*
+              Neither field bounds the other. They used to: the start's
+              `max` was the end and the end's `min` was the start, which
+              reads as careful and behaves badly — a half-typed end year
+              put the start out of its own range and the browser cleared
+              the date the person had already chosen. The only bound that
+              is always true is that neither can be in the future; a start
+              later than the end is read as the pair in the other order.
+            */}
+            <span className="between">
+              From
+              <DateField
+                label="Range start"
+                max={today}
+                value={state.from ?? range.from}
+                onChange={(v) => setState((s) => ({ ...s, from: v }))}
+              />
+              to
+              <DateField
+                label="Range end"
+                max={today}
+                value={state.to ?? range.to}
+                onChange={(v) => setState((s) => ({ ...s, to: v }))}
+              />
+            </span>
+          </div>
+        )}
+        <p className="lensNote">
+          {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
+          {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
+          {state.lens === 'journal' && 'What was written, and what it was about.'}
+        </p>
+      </div>
 
       {!anything ? (
         <p className="empty">

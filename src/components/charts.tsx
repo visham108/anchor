@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { formatDay } from '../lib/date'
+import { Info, Reveal } from './ui'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
 import { extremes } from '../lib/insights/trend'
 import { shares } from '../lib/percent'
@@ -112,27 +113,37 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
   children: ReactNode
   aside?: ReactNode
 }) {
-  const [showTable, setShowTable] = useState(false)
+  // A long note keeps its first sentence in view and folds the rest under (i),
+  // so a chart is read before its small print.
+  const [lead, more] = typeof note === 'string' ? splitNote(note) : [note, null]
   return (
     <section className={`card2${wide ? ' wide' : ''}${flex ? ' flex' : ''}`}>
       <div className="hd3">
         <div>
           <h3>{title}</h3>
-          {note && <p className="cap">{note}</p>}
-        </div>
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
-          {aside}
-          {table && (
-            <button type="button" className="swap" aria-pressed={showTable} onClick={() => setShowTable((v) => !v)}>
-              Table
-            </button>
+          {lead && (
+            <p className="cap">
+              {lead}
+              {more && <Info label={title}>{more}</Info>}
+            </p>
           )}
         </div>
+        {aside && <div className="row" style={{ flexWrap: 'nowrap' }}>{aside}</div>}
       </div>
       {/* One body under one header: a pair of cards side by side shares both rows. */}
-      <div className="fbody">{showTable && table ? table : children}</div>
+      <div className="fbody">
+        {children}
+        {table && <Reveal className="numbers" summary="Show the numbers">{table}</Reveal>}
+      </div>
     </section>
   )
+}
+
+/** The first sentence of a note, and what follows it. */
+export function splitNote(note: string): [string, string | null] {
+  const at = note.search(/\.\s(?=[A-Z0-9])/)
+  if (at < 0 || at > note.length - 12) return [note, null]
+  return [note.slice(0, at + 1).trim(), note.slice(at + 1).trim()]
 }
 
 export interface Series {

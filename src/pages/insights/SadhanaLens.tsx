@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Columns, DataTable, Figure, TimeLine } from '../../components/charts'
-import { Donut, Gauge, NightBars, Radar, Tiles, type Night, type Slice } from '../../components/figures'
-import { Seg } from '../../components/ui'
+import { Donut, Gauge, NightBars, Tiles, type Night, type Slice } from '../../components/figures'
+import { Reveal, Seg } from '../../components/ui'
 import { formatDay, fromMinutes, hm, WEEKDAY_NAMES } from '../../lib/date'
 import { badgeHistory, evaluateBadges } from '../../lib/sadhana/badges'
 import { barometerTier, type ScoreComponent } from '../../lib/sadhana/scoring'
@@ -151,6 +151,13 @@ export function SadhanaLens({ range }: { range: Range }) {
 
   return (
     <>
+      <div className="insBar wide">
+        <p className="lab">Lines and bars over time, by</p>
+        <Seg label="Indicators by" value={grain} options={GRAINS} onChange={setGrain} />
+      </div>
+
+      <h2 className="chapter wide">How the practice is going</h2>
+
       <Figure
         wide
         title={`${summary.meanScore == null ? '—' : summary.meanScore.toFixed(1)} on average over ${range.label}`}
@@ -178,6 +185,105 @@ export function SadhanaLens({ range }: { range: Range }) {
           </div>
         </div>
       </Figure>
+
+      <Reveal className="wide tray" summary="More on the score">
+        <div className="ins inner">
+          <Figure
+            title="Score"
+            note={`The sādhana score, ${grainWord}, with its highest, lowest and average marked. A day with nothing recorded counts as zero in the average and is a gap in the line; the hollow point is today, still being written.`}
+            table={
+              <DataTable
+                columns={[{ key: 'd', label: 'Period', lead: true }, { key: 's', label: 'Score' }, { key: 'n', label: 'Days logged' }]}
+                rows={buckets.map((b) => ({ d: tip(b.key), s: b.score.toFixed(1), n: `${b.loggedDays} of ${b.days}` }))}
+              />
+            }
+          >
+            <TimeLine
+              format={(v) => v.toFixed(0)}
+              max={100}
+              xLabel={axis}
+              tipLabel={tip}
+              marks="score"
+              series={[{ id: 'score', name: 'Sādhana score', colour: 'var(--s)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.score })) }]}
+            />
+          </Figure>
+
+          <Figure
+            title={weekdayTitle(weekdays)}
+            note="The average score on each day of the week, over the past days in range."
+            table={
+              <DataTable
+                columns={[{ key: 'd', label: 'Day', lead: true }, { key: 's', label: 'Average score' }, { key: 'n', label: 'Days' }]}
+                rows={weekdays.map((w) => ({ d: WEEKDAY_NAMES[w.weekday], s: w.score.toFixed(1), n: w.days }))}
+              />
+            }
+          >
+            <Columns
+              format={(v) => v.toFixed(0)}
+              colour="var(--gold)"
+              empty="No past day in range to set the weekdays against."
+              bars={weekdays.map((w) => ({
+                key: String(w.weekday),
+                label: WEEKDAY_NAMES[w.weekday],
+                value: w.score,
+                title: `${WEEKDAY_NAMES[w.weekday]}: ${w.score.toFixed(1)} over ${w.days} ${w.days === 1 ? 'day' : 'days'}`,
+              }))}
+            />
+          </Figure>
+
+          <Figure
+            title={bhaktiTitle(summary.component, bhaktiTotal)}
+            note="Each part's share of the bhakti points scored in range: japa, hearing, the morning program, reading and sevā."
+            table={
+              <DataTable
+                columns={[{ key: 'c', label: 'Part', lead: true }, { key: 'v', label: 'Average score' }, { key: 's', label: 'Share' }]}
+                rows={BHAKTI.map((k, i) => ({ c: LABELS[k], v: summary.component[k].toFixed(1), s: bhaktiTotal ? `${shares(BHAKTI.map((x) => summary.component[x]))[i]}%` : '—' }))}
+              />
+            }
+          >
+            <Donut
+              label="Bhakti contribution"
+              format={(v) => v.toFixed(1)}
+              size={176}
+              centre={<><b>{(bhaktiTotal / BHAKTI.length).toFixed(0)}</b><span>bhakti average</span></>}
+              slices={BHAKTI.map((k) => ({ key: k, name: LABELS[k], value: summary.component[k], colour: COLOUR[k] }))}
+            />
+          </Figure>
+
+          <Figure
+            wide
+            title={`The period at a glance, as ${measure === 'average' ? 'an average' : 'a median'}`}
+            note={measure === 'average'
+              ? 'Minutes and the morning program are averaged over every past day, an unlogged one as zero; clock times and rounds over the days that hold them. A bedtime after midnight is the night of the day before.'
+              : 'The middle value of the logged days, which a few missing or unusual days do not move.'}
+            aside={<Seg label="Measure" value={measure} options={[{ value: 'average', label: 'Average' }, { value: 'median', label: 'Median' }]} onChange={setMeasure} />}
+          >
+            <Tiles
+              items={[
+                { key: 'wake', value: figures.wake == null ? '—' : fromMinutes(Math.round(figures.wake)), label: 'Wake-up' },
+                { key: 'sleep', value: figures.sleep == null ? '—' : clockOf(figures.sleep), label: 'In bed', note: figures.sleep != null && Math.round(figures.sleep) >= 1440 ? 'after midnight' : undefined },
+                { key: 'rounds', value: figures.rounds == null ? '—' : figures.rounds.toFixed(1).replace(/\.0$/, ''), label: 'Japa rounds' },
+                { key: 'program', value: pct(figures.program, 0), label: 'Morning program' },
+                { key: 'hear', value: figures.hearing == null ? '—' : hm(figures.hearing), label: 'Hearing' },
+                { key: 'read', value: figures.reading == null ? '—' : hm(figures.reading), label: 'Reading' },
+                { key: 'seva', value: figures.seva == null ? '—' : hm(figures.seva), label: 'Sevā' },
+                ...unscored.map((p) => {
+                  const v = figures.practice[p.id]
+                  return { key: p.id, value: v == null ? '—' : hm(v), label: p.name, note: 'in immersion, not the score' }
+                }),
+                { key: 'bloops', value: String(figures.bloops), label: 'Bloops', note: `in ${summary.loggedDays} logged days` },
+                { key: 'free', value: String(bloopFree), label: 'Bloop-free days', note: `${summary.bloopFreeRun} in a row now`, lit: figures.bloops === 0 },
+                { key: 'rate', value: pct(figures.bloopRate), label: 'Bloop rate' },
+                { key: 'freeRun', value: runs.longestFree ? dayCount(runs.longestFree.length) : '—', label: 'Longest bloop-free run', note: runs.longestFree ? runSpan(runs.longestFree) : undefined, lit: runs.longestFree != null && runs.longestFree.length === summary.bloopFreeRun },
+                { key: 'bloopRun', value: runs.longestBloop ? dayCount(runs.longestBloop.length) : '—', label: 'Longest run of bloops', note: runs.longestBloop ? runSpan(runs.longestBloop) : 'none in range' },
+                { key: 'slip', value: runs.typicalSlip == null ? '—' : dayCount(runs.typicalSlip), label: 'A slip usually lasts', note: runs.afterBloop == null || runs.afterClear == null ? undefined : `${Math.round(runs.afterBloop)}% of bloops are followed by another, against ${Math.round(runs.afterClear)}% of clear days` },
+              ]}
+            />
+          </Figure>
+        </div>
+      </Reveal>
+
+      <h2 className="chapter wide">Time and immersion</h2>
 
       <Figure
         wide
@@ -218,85 +324,77 @@ export function SadhanaLens({ range }: { range: Range }) {
         </div>
       </Figure>
 
+      <Reveal className="wide tray" summary="More on time: immersion and each practice, over the range">
+        <div className="ins inner">
+          <Figure
+            title="Immersion"
+            note={`Total and sādhana immersion, ${grainWord}. The marks name the highest and lowest sādhana immersion; the dotted line is its average.`}
+            table={
+              <DataTable
+                columns={[{ key: 'd', label: 'Period', lead: true }, { key: 't', label: 'Total' }, { key: 's', label: 'Sādhana' }]}
+                rows={buckets.map((b) => ({ d: tip(b.key), t: pct(b.totalImmersion), s: pct(b.immersion) }))}
+              />
+            }
+          >
+            <TimeLine
+              format={(v) => (Number.isInteger(v) ? `${v}%` : `${v.toFixed(1)}%`)}
+              xLabel={axis}
+              tipLabel={tip}
+              marks="sadhana"
+              series={[
+                { id: 'total', name: 'Total immersion', colour: 'var(--m)', ...line, points: buckets.map((b) => ({ x: b.key, y: b.totalImmersion })) },
+                { id: 'sadhana', name: 'Sādhana immersion', colour: 'var(--s)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.immersion })) },
+              ]}
+            />
+          </Figure>
+
+          <Figure
+            wide
+            title={practiceTitle(practices, figures.practice)}
+            note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}. Pick a name below to bring its line forward. A day with nothing recorded counts as zero and is a gap in the line; a practice's line begins on its first day. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
+            table={
+              <DataTable
+                columns={[{ key: 'd', label: 'Period', lead: true }, ...practices.map((p) => ({ key: p.id, label: p.name }))]}
+                rows={buckets.map((b) => ({ d: tip(b.key), ...Object.fromEntries(practices.map((p) => [p.id, hm(b.practice[p.id] ?? 0)])) }))}
+              />
+            }
+          >
+            <TimeLine
+              format={hm}
+              minutes
+              xLabel={axis}
+              tipLabel={tip}
+              series={practices.map((p) => ({ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', ...line, points: practicePoints(p.id) }))}
+            />
+          </Figure>
+        </div>
+      </Reveal>
+
+      <h2 className="chapter wide">Rhythm</h2>
+
       <Figure
         wide
-        title={`The period at a glance, as ${measure === 'average' ? 'an average' : 'a median'}`}
-        note={measure === 'average'
-          ? 'Minutes and the morning program are averaged over every past day, an unlogged one as zero; clock times and rounds over the days that hold them. A bedtime after midnight is the night of the day before.'
-          : 'The middle value of the logged days, which a few missing or unusual days do not move.'}
-        aside={<Seg label="Measure" value={measure} options={[{ value: 'average', label: 'Average' }, { value: 'median', label: 'Median' }]} onChange={setMeasure} />}
-      >
-        <Tiles
-          items={[
-            { key: 'wake', value: figures.wake == null ? '—' : fromMinutes(Math.round(figures.wake)), label: 'Wake-up' },
-            { key: 'sleep', value: figures.sleep == null ? '—' : clockOf(figures.sleep), label: 'In bed', note: figures.sleep != null && Math.round(figures.sleep) >= 1440 ? 'after midnight' : undefined },
-            { key: 'rounds', value: figures.rounds == null ? '—' : figures.rounds.toFixed(1).replace(/\.0$/, ''), label: 'Japa rounds' },
-            { key: 'program', value: pct(figures.program, 0), label: 'Morning program' },
-            { key: 'hear', value: figures.hearing == null ? '—' : hm(figures.hearing), label: 'Hearing' },
-            { key: 'read', value: figures.reading == null ? '—' : hm(figures.reading), label: 'Reading' },
-            { key: 'seva', value: figures.seva == null ? '—' : hm(figures.seva), label: 'Sevā' },
-            ...unscored.map((p) => {
-              const v = figures.practice[p.id]
-              return { key: p.id, value: v == null ? '—' : hm(v), label: p.name, note: 'in immersion, not the score' }
-            }),
-            { key: 'bloops', value: String(figures.bloops), label: 'Bloops', note: `in ${summary.loggedDays} logged days` },
-            { key: 'free', value: String(bloopFree), label: 'Bloop-free days', note: `${summary.bloopFreeRun} in a row now`, lit: figures.bloops === 0 },
-            { key: 'rate', value: pct(figures.bloopRate), label: 'Bloop rate' },
-            { key: 'freeRun', value: runs.longestFree ? dayCount(runs.longestFree.length) : '—', label: 'Longest bloop-free run', note: runs.longestFree ? runSpan(runs.longestFree) : undefined, lit: runs.longestFree != null && runs.longestFree.length === summary.bloopFreeRun },
-            { key: 'bloopRun', value: runs.longestBloop ? dayCount(runs.longestBloop.length) : '—', label: 'Longest run of bloops', note: runs.longestBloop ? runSpan(runs.longestBloop) : 'none in range' },
-            { key: 'slip', value: runs.typicalSlip == null ? '—' : dayCount(runs.typicalSlip), label: 'A slip usually lasts', note: runs.afterBloop == null || runs.afterClear == null ? undefined : `${Math.round(runs.afterBloop)}% of bloops are followed by another, against ${Math.round(runs.afterClear)}% of clear days` },
-          ]}
-        />
-      </Figure>
-
-      <div className="insBar wide">
-        <h2>Indicators</h2>
-        <Seg label="Indicators by" value={grain} options={GRAINS} onChange={setGrain} />
-      </div>
-
-      <Figure
-        title="Immersion"
-        note={`Total and sādhana immersion, ${grainWord}. The marks name the highest and lowest sādhana immersion; the dotted line is its average.`}
+        title={nightTitle(nights)}
+        note={`Each bar hangs from bedtime down to the next morning's waking, ${grainWord}${grain === 'day' ? '' : ' on average'}; its length is the night's sleep.`}
         table={
           <DataTable
-            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 't', label: 'Total' }, { key: 's', label: 'Sādhana' }]}
-            rows={buckets.map((b) => ({ d: tip(b.key), t: pct(b.totalImmersion), s: pct(b.immersion) }))}
+            columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Asleep' }]}
+            rows={nights.map((n) => ({
+              d: tip(n.key),
+              b: n.bed == null ? '—' : clockOf(n.bed),
+              w: n.wake == null ? '—' : clockOf(n.wake),
+              l: n.bed != null && n.wake != null && n.wake > n.bed ? hm(n.wake - n.bed) : '—',
+            }))}
           />
         }
       >
-        <TimeLine
-          format={(v) => (Number.isInteger(v) ? `${v}%` : `${v.toFixed(1)}%`)}
-          xLabel={axis}
-          tipLabel={tip}
-          marks="sadhana"
-          series={[
-            { id: 'total', name: 'Total immersion', colour: 'var(--m)', ...line, points: buckets.map((b) => ({ x: b.key, y: b.totalImmersion })) },
-            { id: 'sadhana', name: 'Sādhana immersion', colour: 'var(--s)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.immersion })) },
-          ]}
-        />
+        <NightBars clock={clockOf} nights={nights.map((n) => ({ ...n, label: axis(n.key) }))} />
       </Figure>
 
-      <Figure
-        title="Score"
-        note={`The sādhana score, ${grainWord}, with its highest, lowest and average marked. A day with nothing recorded counts as zero in the average and is a gap in the line; the hollow point is today, still being written.`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 's', label: 'Score' }, { key: 'n', label: 'Days logged' }]}
-            rows={buckets.map((b) => ({ d: tip(b.key), s: b.score.toFixed(1), n: `${b.loggedDays} of ${b.days}` }))}
-          />
-        }
-      >
-        <TimeLine
-          format={(v) => v.toFixed(0)}
-          max={100}
-          xLabel={axis}
-          tipLabel={tip}
-          marks="score"
-          series={[{ id: 'score', name: 'Sādhana score', colour: 'var(--s)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.score })) }]}
-        />
-      </Figure>
+      <h2 className="chapter wide">Japa</h2>
 
       <Figure
+        wide
         title={roundsTitle(logged)}
         note={`Rounds chanted, ${grainWord}${grain === 'day' ? '' : ' on average'}; the dashed line is the target, which rises on Ekādaśī.`}
         table={
@@ -319,64 +417,7 @@ export function SadhanaLens({ range }: { range: Range }) {
         />
       </Figure>
 
-      <Figure
-        title={bhaktiTitle(summary.component, bhaktiTotal)}
-        note="Each part's share of the bhakti points scored in range: japa, hearing, the morning program, reading and sevā."
-        table={
-          <DataTable
-            columns={[{ key: 'c', label: 'Part', lead: true }, { key: 'v', label: 'Average score' }, { key: 's', label: 'Share' }]}
-            rows={BHAKTI.map((k, i) => ({ c: LABELS[k], v: summary.component[k].toFixed(1), s: bhaktiTotal ? `${shares(BHAKTI.map((x) => summary.component[x]))[i]}%` : '—' }))}
-          />
-        }
-      >
-        <Donut
-          label="Bhakti contribution"
-          format={(v) => v.toFixed(1)}
-          size={176}
-          centre={<><b>{(bhaktiTotal / BHAKTI.length).toFixed(0)}</b><span>bhakti average</span></>}
-          slices={BHAKTI.map((k) => ({ key: k, name: LABELS[k], value: summary.component[k], colour: COLOUR[k] }))}
-        />
-      </Figure>
-
-      <Figure
-        title={weekdayTitle(weekdays)}
-        note="The average score on each day of the week, over the past days in range."
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Day', lead: true }, { key: 's', label: 'Average score' }, { key: 'n', label: 'Days' }]}
-            rows={weekdays.map((w) => ({ d: WEEKDAY_NAMES[w.weekday], s: w.score.toFixed(1), n: w.days }))}
-          />
-        }
-      >
-        <Radar
-          format={(v) => v.toFixed(0)}
-          points={weekdays.map((w) => ({
-            key: String(w.weekday),
-            label: WEEKDAY_NAMES[w.weekday],
-            value: w.score,
-            title: `${WEEKDAY_NAMES[w.weekday]}: ${w.score.toFixed(1)} over ${w.days} ${w.days === 1 ? 'day' : 'days'}`,
-          }))}
-        />
-      </Figure>
-
-      <Figure
-        title={practiceTitle(practices, figures.practice)}
-        note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}. Pick a name below to bring its line forward. A day with nothing recorded counts as zero and is a gap in the line; a practice's line begins on its first day. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Period', lead: true }, ...practices.map((p) => ({ key: p.id, label: p.name }))]}
-            rows={buckets.map((b) => ({ d: tip(b.key), ...Object.fromEntries(practices.map((p) => [p.id, hm(b.practice[p.id] ?? 0)])) }))}
-          />
-        }
-      >
-        <TimeLine
-          format={hm}
-          minutes
-          xLabel={axis}
-          tipLabel={tip}
-          series={practices.map((p) => ({ id: p.id, name: p.name, colour: PRACTICE_COLOUR[p.id] ?? 'var(--ink)', ...line, points: practicePoints(p.id) }))}
-        />
-      </Figure>
+      <h2 className="chapter wide">Bloops</h2>
 
       <Figure
         title={figures.bloops === 0 ? 'No bloops in range' : `${pct(100 - (figures.bloopRate ?? 0), 0)} of the logged days were bloop-free`}
@@ -388,16 +429,19 @@ export function SadhanaLens({ range }: { range: Range }) {
           />
         }
       >
-        <Donut
-          label="Bloop proportion"
-          format={(v) => `${v} ${v === 1 ? 'day' : 'days'}`}
-          size={176}
-          centre={<><b>{bloopFree}</b><span>bloop-free</span></>}
-          slices={[
-            { key: 'free', name: 'Bloop-free days', value: bloopFree, colour: 'var(--b)' },
-            { key: 'bloop', name: 'Days with a bloop', value: figures.bloops, colour: 'var(--f)' },
-          ]}
-        />
+        <div className="bigFig">
+          <p>
+            <b>{bloopFree}</b>
+            <span>bloop-free {bloopFree === 1 ? 'day' : 'days'} of {summary.loggedDays} logged</span>
+          </p>
+          <span
+            className="thinBar"
+            role="img"
+            aria-label={`${bloopFree} bloop-free and ${figures.bloops} with a bloop`}
+          >
+            <i style={{ width: `${summary.loggedDays ? (bloopFree / summary.loggedDays) * 100 : 0}%` }} />
+          </span>
+        </div>
       </Figure>
 
       <Figure
@@ -419,34 +463,11 @@ export function SadhanaLens({ range }: { range: Range }) {
         />
       </Figure>
 
-      <Figure
-        wide
-        title={nightTitle(nights)}
-        note={`Each bar hangs from bedtime down to the next morning's waking, ${grainWord}${grain === 'day' ? '' : ' on average'}; its length is the night's sleep.`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Asleep' }]}
-            rows={nights.map((n) => ({
-              d: tip(n.key),
-              b: n.bed == null ? '—' : clockOf(n.bed),
-              w: n.wake == null ? '—' : clockOf(n.wake),
-              l: n.bed != null && n.wake != null && n.wake > n.bed ? hm(n.wake - n.bed) : '—',
-            }))}
-          />
-        }
-      >
-        <NightBars clock={clockOf} nights={nights.map((n) => ({ ...n, label: axis(n.key) }))} />
-      </Figure>
-
-      <Figure
-        wide
-        title="Daily entries"
-        note="Newest first. A date opens that day."
-      >
-        <EntriesTable rows={newestFirst} extra={unscored} />
-      </Figure>
+      <h2 className="chapter wide">Habits</h2>
 
       <HabitsFigure habits={kept} from={range.from} rangeLabel={range.label} what="spiritual" />
+
+      <h2 className="chapter wide">Seals</h2>
 
       <Figure
         wide
@@ -490,6 +511,17 @@ export function SadhanaLens({ range }: { range: Range }) {
           ))}
         </div>
       </Figure>
+      <Reveal className="wide tray" summary="Every day, entry by entry">
+        <div className="ins inner">
+          <Figure
+            wide
+            title="Daily entries"
+            note="Newest first. A date opens that day."
+          >
+            <EntriesTable rows={newestFirst} extra={unscored} />
+          </Figure>
+        </div>
+      </Reveal>
     </>
   )
 }

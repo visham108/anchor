@@ -117,21 +117,20 @@ test('on a wide screen, two charts side by side start their plots on one line', 
   await expect(page.locator('.prev')).toHaveCount(0)
 
   await openInsights(page, 'Sādhana')
-  // Immersion's caption runs a line shorter than the Score's beside it.
-  const plot = (title: string) =>
-    page.locator('.card2', { has: page.getByRole('heading', { name: title, exact: true }) }).locator('.fig2').first()
-  const [a, b] = [await plot('Immersion').boundingBox(), await plot('Score').boundingBox()]
+  await page.getByText('More on the score').click()
+  // The Score's caption runs longer than the weekdays' beside it.
+  const score = page.locator('.card2', { has: page.getByRole('heading', { name: 'Score', exact: true }) })
+  const weekdays = page.locator('.card2', { hasText: 'scores highest' })
+  const [a, b] = [await score.locator('.fig2').first().boundingBox(), await weekdays.locator('.fig2').first().boundingBox()]
   expect(a && b).toBeTruthy()
   expect(Math.abs(a!.y - b!.y)).toBeLessThan(1.5)
   expect(Math.abs(a!.height - b!.height)).toBeLessThan(1.5)
 
-  // The weekday radar and the practices chart share a row, half each.
-  const radar = await page.locator('.card2', { hasText: 'scores highest' }).boundingBox()
-  const practices = await page.locator('.card2', { hasText: 'took the most time' }).boundingBox()
-  expect(radar && practices).toBeTruthy()
-  expect(Math.abs(radar!.y - practices!.y)).toBeLessThan(1.5)
-  expect(Math.abs(radar!.width - practices!.width)).toBeLessThan(1.5)
-  expect(practices!.x).toBeGreaterThan(radar!.x + radar!.width)
+  // And the two cards share their row, half each.
+  const [c, d] = [await score.boundingBox(), await weekdays.boundingBox()]
+  expect(Math.abs(c!.y - d!.y)).toBeLessThan(1.5)
+  expect(Math.abs(c!.width - d!.width)).toBeLessThan(1.5)
+  expect(d!.x).toBeGreaterThan(c!.x + c!.width)
 })
 
 test('the Day lens sets a period against the one before', async ({ page }) => {
@@ -156,16 +155,18 @@ test('every chart offers the numbers behind it', async ({ page }) => {
   await openInsights(page, 'Day')
 
   const figure = page.locator('.card2', { hasText: 'Sādhana and the rest, day by day' })
-  await expect(figure.locator('svg')).toBeVisible()
-  await figure.getByRole('button', { name: 'Table' }).click()
+  await expect(figure.locator('.fig2 svg')).toBeVisible()
+  // The numbers are folded under the chart, which stays in view.
+  await expect(figure.getByRole('table')).toBeHidden()
+  await figure.getByText('Show the numbers').click()
   await expect(figure.getByRole('table')).toBeVisible()
+  await expect(figure.locator('.fig2 svg')).toBeVisible()
   await expect(figure.getByRole('columnheader', { name: 'Sādhana', exact: true })).toBeVisible()
   await expect(figure.getByRole('cell', { name: '45m' })).toBeVisible()
 
-  // And back, so the toggle is a view and not a one-way door.
-  await expect(figure.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true')
-  await figure.getByRole('button', { name: 'Table' }).click()
-  await expect(figure.getByRole('table')).toHaveCount(0)
+  // And back, so the fold is a view and not a one-way door.
+  await figure.getByText('Show the numbers').click()
+  await expect(figure.getByRole('table')).toBeHidden()
 })
 
 test('no axis prints the same label twice', async ({ page }) => {
@@ -187,14 +188,16 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
   const tile = page.locator('.tile', { hasText: 'Ārati and kīrtana' })
   await expect(tile).toContainText('in immersion, not the score')
   // Every practice is a line on one chart, and any one can be brought forward.
-  const card = page.locator('.card2', { has: page.getByRole('button', { name: 'Ārati and kīrtana' }) })
+  await page.getByText('More on time').click()
+  const card = page.locator('.card2', { has: page.getByRole('button', { name: 'Ārati and kīrtana', exact: true }) })
   await expect(card.locator('.fig2 svg')).toHaveCount(1)
-  const pick = card.getByRole('button', { name: 'Ārati and kīrtana' })
+  const pick = card.getByRole('button', { name: 'Ārati and kīrtana', exact: true })
   await pick.click()
   await expect(pick).toHaveAttribute('aria-pressed', 'true')
   await expect(card.getByRole('button', { name: 'Japa' })).toHaveClass(/\bdim\b/)
   await expect(page.locator('.barometer')).not.toContainText('Ārati')
   // A bedtime after midnight is written as the clock reads, and said so.
+  await page.getByText('Every day, entry by entry').click()
   const row = page.locator('.entries tr', { hasText: '12 Nov' })
   await expect(row).toContainText('00:30')
   await expect(row).toContainText('after midnight')
@@ -309,6 +312,7 @@ test('the period summary switches between the average and the median', async ({ 
   await page.goto(`/#/day/${DAY}`)
   await page.getByLabel('Japa rounds').fill('16')
   await openInsights(page, 'Sādhana')
+  await page.getByText('More on the score').click()
 
   const card = page.locator('.card2', { hasText: 'The period at a glance' })
   await expect(card.getByRole('heading')).toHaveText('The period at a glance, as an average')
@@ -325,11 +329,13 @@ test('the indicators can be read by day, week, month or year', async ({ page }) 
 
   const grain = page.getByRole('group', { name: 'Indicators by' })
   await expect(grain.getByRole('button', { name: 'Daily' })).toHaveAttribute('aria-pressed', 'true')
+  // The score's line is folded under the summary; opening it draws the line.
+  await page.getByText('More on the score').click()
   const score = page.locator('.card2', { has: page.getByRole('heading', { name: 'Score', exact: true }) })
   await expect(score.locator('svg text', { hasText: /^Highest / })).toHaveCount(1)
 
   await grain.getByRole('button', { name: 'Monthly' }).click()
-  await score.getByRole('button', { name: 'Table' }).click()
+  await score.getByText('Show the numbers').click()
   await expect(score.getByRole('rowheader', { name: 'November 2026' })).toBeVisible()
 })
 
@@ -338,6 +344,7 @@ test('the daily entries open the day they stand for', async ({ page }) => {
   await page.getByLabel('Japa rounds').fill('17')
   await openInsights(page, 'Sādhana')
 
+  await page.getByText('Every day, entry by entry').click()
   const row = page.locator('.entries tr', { hasText: '12 Nov' })
   await expect(row).toContainText('17/16')
   await row.getByRole('link').click()
