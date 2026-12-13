@@ -14,7 +14,7 @@ import { useToast } from '../state/toasts'
 import type { JournalEntry } from '../lib/types'
 import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
-import { Seg } from '../components/ui'
+import { DateField, Seg } from '../components/ui'
 import type { NoteOrder } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
@@ -294,33 +294,31 @@ export function Journal() {
         </div>
 
         <div className="dates">
-          <label>
-            From{' '}
-            <input
-              type="date"
-              aria-label="From date"
+          <span className="between">
+            From
+            <DateField
+              label="From date"
+              empty="the start"
               max={to || today}
               value={from}
-              onChange={(e) => {
+              onChange={(v) => {
                 setOnThisDay(false)
-                setFrom(e.target.value)
+                setFrom(v)
               }}
             />
-          </label>
-          <label>
-            to{' '}
-            <input
-              type="date"
-              aria-label="To date"
+            to
+            <DateField
+              label="To date"
+              empty="today"
               min={from || undefined}
               max={today}
               value={to}
-              onChange={(e) => {
+              onChange={(v) => {
                 setOnThisDay(false)
-                setTo(e.target.value)
+                setTo(v)
               }}
             />
-          </label>
+          </span>
           {narrowed && (
             <span>
               {found.length} of {journal.length} shown

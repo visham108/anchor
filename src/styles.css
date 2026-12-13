@@ -66,6 +66,8 @@
   --s0: var(--bg);
   --s1: var(--panel);
   --s2: light-dark(#ffffff, #1b2650);
+  /* Writing paper: a white with the least warmth in it, never cream. */
+  --paper: light-dark(#fffefb, #131b37);
   --ink: light-dark(#141a33, #efe8da);
   --mute: light-dark(#575f80, #98a0bd);
   /* Decoration only — placeholders, empty beads. Never body text. */
@@ -1026,9 +1028,7 @@ input.eIn:hover { background: var(--track) }
 
 /* A leaf of paper to write on: a warmer white, ruled faintly, lifted. */
 .paper {
-  background:
-    linear-gradient(light-dark(rgba(255, 251, 240, .85), rgba(255, 246, 226, .03)), light-dark(rgba(255, 251, 240, .85), rgba(255, 246, 226, .03))),
-    var(--s1);
+  background: var(--paper);
   border: 0; border-radius: var(--r-card);
   padding: 22px 24px 14px; box-shadow: var(--lift); transition: box-shadow .25s var(--ease);
 }
@@ -1061,12 +1061,18 @@ input.eIn:hover { background: var(--track) }
 /* ────────────────────────────── journal ────────────────────────────── */
 
 .journalTop { display: grid; gap: 18px; margin-bottom: clamp(30px, 4vw, 48px) }
-.finder { display: grid; gap: 14px; margin-bottom: 26px }
+/* Search, tags, order, stretch and dates: one surface, not five rows of controls. */
+.finder {
+  display: grid; gap: 16px; margin-bottom: clamp(30px, 4vw, 48px);
+  padding: clamp(16px, 2vw, 22px); border-radius: var(--r-hero); background: var(--s1); box-shadow: var(--lift);
+}
 .search {
   display: flex; align-items: center; gap: 10px; padding: 0 8px 0 18px;
-  border-radius: 999px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+  border-radius: 999px; background: var(--panel2); border: 0; box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow .2s var(--ease);
 }
-.search:focus-within { border-color: color-mix(in srgb, var(--gold) 50%, transparent) }
+.search:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gold) 60%, transparent), 0 0 0 4px var(--goldwash) }
+.search input:focus-visible { box-shadow: none; background: transparent }
 .search > svg { color: var(--mute) }
 .search input { min-height: 50px; border: 0; background: transparent; padding: 0; font-size: 16px }
 .search input:hover { border: 0 }
@@ -1075,9 +1081,10 @@ input.eIn:hover { background: var(--track) }
 .tagsHead { font-size: 13px }
 .tagbar { display: flex; flex-wrap: wrap; gap: 6px }
 .tagsMore { min-height: 32px; font-size: 13px; color: var(--gold); text-decoration: underline; text-underline-offset: 3px }
-.tag { min-height: 32px; padding: 0 12px; gap: 6px; font-size: 13px; color: var(--ink) }
+.tag { min-height: 34px; padding: 0 13px; gap: 6px; font-size: var(--t-2); color: var(--ink); border-color: transparent; background: var(--track) }
+.tag:hover:not([disabled]) { border-color: transparent; background: color-mix(in srgb, var(--gold) 12%, var(--track)) }
 .tag .n { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums }
-.tag[aria-pressed=true] { background: var(--goldwash); border-color: color-mix(in srgb, var(--gold) 50%, transparent); color: var(--gold) }
+.tag[aria-pressed=true], .tag[aria-pressed=true]:hover:not([disabled]) { background: var(--goldwash); border-color: color-mix(in srgb, var(--gold) 50%, transparent); color: var(--gold) }
 .tag[aria-pressed=true] .n { color: var(--gold) }
 
 /* A note's tags, under the words: its own lit, the usual ones offered. */
@@ -1096,9 +1103,12 @@ input.eIn:hover { background: var(--track) }
 .tagAdd .mini { width: 26px; min-height: 26px; padding: 0; border-radius: 50% }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px }
 .picks { display: flex; flex-wrap: wrap; gap: 6px }
-.dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--mute); font-size: 13.5px }
+.dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--mute); font-size: var(--t-2) }
 .dates label { display: inline-flex; align-items: center; gap: 8px }
-.dates input { width: auto; min-height: 40px; border-radius: 999px; padding: 0 14px; background: var(--panel) }
+.dates .between { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.dates > span:last-child:not(.between) { margin-left: auto; color: var(--ink); font-weight: 500 }
+.finder > * + * { padding-top: 16px; border-top: 1px solid var(--line) }
+.finder > .search + * { border-top: 0; padding-top: 0 }
 
 .heatCard { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: clamp(22px, 4vw, 56px) }
 .heatCard h2 { font-size: 30px; margin-bottom: 6px }
@@ -1122,27 +1132,33 @@ input.eIn:hover { background: var(--track) }
 .timeline { display: grid; gap: 34px }
 .jday { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); gap: 30px; align-items: start }
 .jday > .when {
-  position: sticky; top: 24px; text-align: right;
+  position: sticky; top: 24px; align-self: start; text-align: right; padding-top: 14px;
   font-size: 32px; font-weight: 500; line-height: 1;
 }
 .jday > .when span { display: block; margin-top: 4px; font-family: var(--sans); font-size: 12.5px; font-weight: 400; color: var(--mute); letter-spacing: 0 }
 .jentries { display: grid; gap: 14px; padding-left: 30px; border-left: 1px solid var(--line2) }
 .jcard {
   position: relative; display: grid; gap: 10px;
-  padding: 18px 22px; border-radius: 22px;
-  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+  padding: 20px 24px; border-radius: var(--r-card);
+  background: var(--s1); border: 0; box-shadow: var(--edge), 0 1px 2px light-dark(rgba(20, 26, 51, .04), rgba(0, 0, 0, .2));
+  transition: box-shadow .25s var(--ease);
 }
+.jcard:hover { box-shadow: var(--lift) }
 /* Each note is a bead on the day's thread. */
 .jentries .jcard::before {
-  content: ''; position: absolute; left: -36px; top: 26px; width: 11px; height: 11px; border-radius: 50%;
+  content: ''; position: absolute; left: -36px; top: 28px; width: 11px; height: 11px; border-radius: 50%;
   background: var(--bg); box-shadow: 0 0 0 1.5px var(--line2);
 }
 .jentries .jcard.pin::before { background: var(--gold); box-shadow: 0 0 0 3px var(--goldwash) }
-.jcard.pin { border-color: color-mix(in srgb, var(--gold) 36%, transparent) }
+.jcard.pin { box-shadow: var(--edge), 0 0 0 1.5px color-mix(in srgb, var(--gold) 36%, transparent) }
 .jcard .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--mute); font-size: 12.5px }
 .jcard .meta time { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums }
 .jcard .meta .tags { color: var(--gold) }
 .jcard .meta .jacts { margin-left: auto; display: flex; gap: 2px }
+@media (hover: hover) and (pointer: fine) {
+  .jcard .meta .jacts { opacity: .35; transition: opacity .2s var(--ease) }
+  .jcard:hover .meta .jacts, .jcard:focus-within .meta .jacts { opacity: 1 }
+}
 .jbody {
   font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.55;
   max-width: 66ch; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -1162,7 +1178,7 @@ input.eIn:hover { background: var(--track) }
 .jphotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px }
 .jphotos .ph {
   position: relative; display: block; min-height: 0; padding: 0; border: 1px solid var(--line);
-  border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--track); cursor: zoom-in;
+  border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--track); cursor: zoom-in;
 }
 .jphotos .ph img { display: block; width: 100%; height: 100%; object-fit: cover }
 .jphotos .ph:hover:not([disabled]) { border-color: var(--line2) }
@@ -1406,11 +1422,7 @@ input.eIn:hover { background: var(--track) }
 .sbar { display: block; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 6px }
 .sbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold), var(--gold2)) }
 /* The latest note, on a leaf of paper. */
-.lastNote {
-  background:
-    linear-gradient(light-dark(rgba(255, 252, 244, .9), rgba(255, 248, 230, .025)), light-dark(rgba(255, 252, 244, .9), rgba(255, 248, 230, .025))),
-    var(--s1);
-}
+.lastNote { background: var(--paper) }
 .noteLine { display: grid; gap: 8px; text-decoration: none; width: 100% }
 .noteLine small { font-size: var(--t-2); color: var(--mute) }
 .noteLine span { font-family: var(--serif); font-size: clamp(24px, 2.4vw, 30px); line-height: 1.2; overflow-wrap: anywhere }
