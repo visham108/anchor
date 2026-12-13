@@ -124,3 +124,54 @@ test('a ZIP that is not from Journey is named as such', async ({ page }) => {
   await page.getByLabel('A file to bring in').setInputFiles({ name: 'other.zip', mimeType: 'application/zip', buffer })
   await expect(page.getByRole('alert')).toHaveText(/other\.zip is a ZIP, but not a Journey export/)
 })
+
+test('the journal runs either way, and a stretch of it is one tap away', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 13, 10, 0))
+  await bring(page, ZIP)
+  await page.getByRole('button', { name: 'Bring it in' }).click()
+  await expect(page.getByText('Brought in your Journey export')).toBeVisible()
+  await journal(page)
+
+  const days = page.locator('.jday .when')
+  const order = page.getByRole('group', { name: 'Order of notes' })
+  const picks = page.getByRole('group', { name: 'Which stretch of the journal' })
+  const pick = (name: string) => picks.getByRole('button', { name: new RegExp(`^${name}`) })
+
+  // Newest first by default.
+  await expect(order.getByRole('button', { name: 'Newest first' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(days.first()).toContainText('1 Dec')
+
+  // Oldest first, and it is remembered.
+  await order.getByRole('button', { name: 'Oldest first' }).click()
+  await expect(days.first()).toContainText('2 Nov')
+  await expect(days.last()).toContainText('1 Dec')
+  await page.reload()
+  await expect(page.locator('.jday .when').first()).toContainText('2 Nov')
+  await expect(order.getByRole('button', { name: 'Oldest first' })).toHaveAttribute('aria-pressed', 'true')
+
+  // Each stretch says how many notes it holds.
+  await expect(pick('Any time')).toHaveText(/Any time\s*3/)
+  await expect(pick('Past 7 days')).toHaveText(/0$/)
+  await expect(pick('Past 30 days')).toHaveText(/2$/)
+  await expect(pick('2026')).toHaveText(/2026\s*3/)
+
+  await pick('Past 30 days').click()
+  await expect(pick('Past 30 days')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.jcard')).toHaveCount(2)
+  await expect(page.getByLabel('From date')).toHaveValue('2026-11-14')
+  await expect(page.locator('.dates')).toContainText('2 of 3 shown')
+
+  // Typing a date of one's own unlights the pick.
+  await page.getByLabel('From date').fill('2026-11-25')
+  await expect(pick('Past 30 days')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.jcard')).toHaveCount(1)
+
+  // On this day: nothing on 13 December in any year.
+  await pick('On this day').click()
+  await expect(page.getByLabel('From date')).toHaveValue('')
+  await expect(page.locator('.jcard')).toHaveCount(0)
+
+  await pick('Any time').click()
+  await expect(pick('Any time')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.jcard')).toHaveCount(3)
+})

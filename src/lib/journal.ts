@@ -82,6 +82,8 @@ export interface SearchOptions {
   tags?: string[]
   from?: string
   to?: string
+  /** Only notes written on this month and day, any year: "12-13". */
+  monthDay?: string
 }
 
 /** Lower case with the accents taken off, so "seva" finds "sevā". */
@@ -127,6 +129,7 @@ export function searchEntries(entries: JournalEntry[], opts: SearchOptions): Jou
   return entries.filter((e) => {
     if (opts.from && e.date < opts.from) return false
     if (opts.to && e.date > opts.to) return false
+    if (opts.monthDay && monthDay(e.date) !== opts.monthDay) return false
     if (tags.length && !tags.every((t) => e.tags.some((x) => normalTag(x) === t))) return false
     if (!need.length) return true
     const hay = fold(`${e.title}\n${e.body}\n${e.tags.join(' ')}\n${e.place ?? ''}\n${e.weather ?? ''}`)
@@ -172,19 +175,65 @@ export function highlight(text: string, query: string): Segment[] {
   return out
 }
 
-export function groupByDay(entries: JournalEntry[]): Array<{ date: string; entries: JournalEntry[] }> {
+/** Which way the journal runs: the latest note first, or the first note first. */
+export type NoteOrder = 'newest' | 'oldest'
+
+export function groupByDay(
+  entries: JournalEntry[],
+  order: NoteOrder = 'newest',
+): Array<{ date: string; entries: JournalEntry[] }> {
   const map = new Map<string, JournalEntry[]>()
   for (const e of entries) {
     const list = map.get(e.date)
     if (list) list.push(e)
     else map.set(e.date, [e])
   }
+  const way = order === 'newest' ? -1 : 1
   return [...map]
-    .sort((a, b) => b[0].localeCompare(a[0]))
+    .sort((a, b) => way * a[0].localeCompare(b[0]))
     .map(([date, list]) => ({
       date,
-      entries: list.sort((a, b) => b.at.localeCompare(a.at)),
+      entries: list.sort((a, b) => way * a.at.localeCompare(b.at)),
     }))
+}
+
+/** A stretch of the journal one tap away, and how many notes it holds. */
+export interface QuickRange {
+  id: string
+  label: string
+  /** Inclusive dates; empty for "Any time" and "On this day". */
+  from: string
+  to: string
+  count: number
+}
+
+/** Month and day of a date key, for "On this day": "12-13". */
+export function monthDay(key: string): string {
+  return key.slice(5, 10)
+}
+
+/**
+ * The stretches offered beside the date boxes: any time, the past week and
+ * month, this date in every year, and each year that has a note, latest first.
+ */
+export function quickRanges(entries: JournalEntry[], today: string): QuickRange[] {
+  const within = (from: string, to: string) => entries.filter((e) => e.date >= from && e.date <= to).length
+  const week = addDays(today, -6)
+  const month = addDays(today, -29)
+  const md = monthDay(today)
+  const years = [...new Set(entries.map((e) => e.date.slice(0, 4)))].sort().reverse()
+  return [
+    { id: 'any', label: 'Any time', from: '', to: '', count: entries.length },
+    { id: 'week', label: 'Past 7 days', from: week, to: today, count: within(week, today) },
+    { id: 'month', label: 'Past 30 days', from: month, to: today, count: within(month, today) },
+    { id: 'thisday', label: 'On this day', from: '', to: '', count: entries.filter((e) => monthDay(e.date) === md).length },
+    ...years.map((y) => {
+      const from = `${y}-01-01`
+      const end = `${y}-12-31`
+      const to = end > today ? today : end
+      return { id: y, label: y, from, to, count: within(from, to) }
+    }),
+  ]
 }
 
 /** Days in a row with at least one entry, counted back from today. */

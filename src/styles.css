@@ -866,6 +866,8 @@ input.eIn:hover { background: var(--track) }
 }
 .tagAdd input:focus, .tagAdd input:focus-visible { outline: none; box-shadow: none }
 .tagAdd .mini { width: 26px; min-height: 26px; padding: 0; border-radius: 50% }
+.when { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px }
+.picks { display: flex; flex-wrap: wrap; gap: 6px }
 .dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--mute); font-size: 13.5px }
 .dates label { display: inline-flex; align-items: center; gap: 8px }
 .dates input { width: auto; min-height: 40px; border-radius: 999px; padding: 0 14px; background: var(--panel) }

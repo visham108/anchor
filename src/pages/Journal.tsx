@@ -4,8 +4,8 @@ import { CloudSun, MapPin, Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide
 import { PhotoStrip } from '../components/Photos'
 import { addDays, formatDay, formatDayLong, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
 import {
-  extractTags, groupByDay, highlight, longestWritingRun, newEntry, readingBody, searchEntries,
-  tagCounts, tagsAtoZ, tagsMatching, wordCount, writingHeat, writingStreak,
+  extractTags, groupByDay, highlight, longestWritingRun, monthDay, newEntry, quickRanges, readingBody,
+  searchEntries, tagCounts, tagsAtoZ, tagsMatching, wordCount, writingHeat, writingStreak,
 } from '../lib/journal'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { useStore } from '../state/store'
@@ -14,11 +14,27 @@ import { useToast } from '../state/toasts'
 import type { JournalEntry } from '../lib/types'
 import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
+import { Seg } from '../components/ui'
+import type { NoteOrder } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
 const HEAT_WEEKS = 26
 /** How many tags the row under the search shows before "Show all". */
 const TAGS_FOLDED = 20
+const ORDER_KEY = 'anchor.journal.order'
+const ORDERS = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+] as const
+
+function rememberedOrder(): NoteOrder {
+  try {
+    return localStorage.getItem(ORDER_KEY) === 'oldest' ? 'oldest' : 'newest'
+  } catch {
+    return 'newest'
+  }
+}
+
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 function clock(iso: string): string {
@@ -48,6 +64,8 @@ export function Journal() {
   const [tags, setTags] = useState<string[]>([])
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [onThisDay, setOnThisDay] = useState(false)
+  const [order, setOrder] = useState<NoteOrder>(rememberedOrder)
   const [editing, setEditing] = useState<string | null>(null)
 
   // A link to one entry opens it, once.
@@ -58,11 +76,31 @@ export function Journal() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [wanted])
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(ORDER_KEY, order)
+    } catch {
+      /* nothing to do if the browser will not keep it */
+    }
+  }, [order])
+
   const found = useMemo(
-    () => searchEntries(journal, { text: query, tags, from: from || undefined, to: to || undefined }),
-    [journal, query, tags, from, to],
+    () =>
+      searchEntries(journal, {
+        text: query,
+        tags,
+        from: from || undefined,
+        to: to || undefined,
+        monthDay: onThisDay ? monthDay(today) : undefined,
+      }),
+    [journal, query, tags, from, to, onThisDay, today],
   )
-  const days = useMemo(() => groupByDay(found), [found])
+  const days = useMemo(() => groupByDay(found, order), [found, order])
+  const ranges = useMemo(() => quickRanges(journal, today), [journal, today])
+  // The pick that is lit follows the dates, so typing a date unlights it.
+  const picked = onThisDay
+    ? 'thisday'
+    : ranges.find((r) => r.id !== 'thisday' && r.from === from && r.to === to)?.id ?? null
   const allTags = useMemo(() => tagCounts(journal), [journal])
   const [allShown, setAllShown] = useState(false)
   const tagRow = useMemo(() => {
@@ -89,7 +127,7 @@ export function Journal() {
   const longest = useMemo(() => longestWritingRun(journal), [journal])
   const written = heat.filter((d) => d.count > 0).length
 
-  const narrowed = Boolean(query || tags.length || from || to)
+  const narrowed = Boolean(query || tags.length || from || to || onThisDay)
 
 
   return (
@@ -189,6 +227,7 @@ export function Journal() {
                 setTags([])
                 setFrom('')
                 setTo('')
+                setOnThisDay(false)
               }}
             >
               <X size={15} aria-hidden="true" /> Clear
@@ -232,14 +271,55 @@ export function Journal() {
           </div>
         )}
 
+        <div className="when">
+          <Seg label="Order of notes" value={order} options={ORDERS} onChange={setOrder} />
+          <div className="picks" role="group" aria-label="Which stretch of the journal">
+            {ranges.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className="tag"
+                aria-pressed={picked === r.id}
+                onClick={() => {
+                  setOnThisDay(r.id === 'thisday')
+                  setFrom(r.from)
+                  setTo(r.to)
+                }}
+              >
+                {r.label}
+                <span className="n">{r.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="dates">
           <label>
             From{' '}
-            <input type="date" aria-label="From date" max={to || today} value={from} onChange={(e) => setFrom(e.target.value)} />
+            <input
+              type="date"
+              aria-label="From date"
+              max={to || today}
+              value={from}
+              onChange={(e) => {
+                setOnThisDay(false)
+                setFrom(e.target.value)
+              }}
+            />
           </label>
           <label>
             to{' '}
-            <input type="date" aria-label="To date" min={from || undefined} max={today} value={to} onChange={(e) => setTo(e.target.value)} />
+            <input
+              type="date"
+              aria-label="To date"
+              min={from || undefined}
+              max={today}
+              value={to}
+              onChange={(e) => {
+                setOnThisDay(false)
+                setTo(e.target.value)
+              }}
+            />
           </label>
           {narrowed && (
             <span>
@@ -256,7 +336,8 @@ export function Journal() {
           {days.map(({ date, entries }) => (
             <div className="jday" key={date}>
               <h2 className="when">
-                {formatDay(date, { year: undefined })}
+                {/* The year shows once a note is from another year than this one. */}
+                {formatDay(date, date.slice(0, 4) === today.slice(0, 4) ? { year: undefined } : {})}
                 <span>{formatDayLong(date).split(',')[0]}</span>
                 <span>{entries.length} {entries.length === 1 ? 'note' : 'notes'}</span>
               </h2>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addTag, cleanTag, dropTag, extractTags, groupByDay, highlight, longestWritingRun, newEntry,
+  addTag, cleanTag, dropTag, extractTags, groupByDay, highlight, longestWritingRun, newEntry, quickRanges,
   searchEntries, tagCounts, tagsAtoZ, tagsMatching, wordCount, writingHeat, writingStreak,
 } from '../../src/lib/journal'
 import type { JournalEntry } from '../../src/lib/types'
@@ -130,6 +130,17 @@ describe('grouping and runs', () => {
     expect(days[1].entries.map((e) => e.body)).toEqual(['evening', 'morning'])
   })
 
+  it('runs the other way when asked: first day first, first note first', () => {
+    const list = [
+      entry('2026-05-01', 'morning', '2026-05-01T04:00:00.000Z'),
+      entry('2026-05-02', 'later', '2026-05-02T22:00:00.000Z'),
+      entry('2026-05-01', 'evening', '2026-05-01T20:00:00.000Z'),
+    ]
+    const days = groupByDay(list, 'oldest')
+    expect(days.map((d) => d.date)).toEqual(['2026-05-01', '2026-05-02'])
+    expect(days[0].entries.map((e) => e.body)).toEqual(['morning', 'evening'])
+  })
+
   it('counts the current streak back from today, and from yesterday', () => {
     const list = ['2026-06-08', '2026-06-07', '2026-06-06'].map((d) => entry(d, 'x'))
     expect(writingStreak(list, '2026-06-08')).toBe(3)
@@ -229,5 +240,33 @@ describe('tags picked rather than typed', () => {
     expect(cleanTag('#Sevā ')).toBe('sevā')
     expect(cleanTag('kirtan, japa')).toBe('kirtan')
     expect(cleanTag('#')).toBe('')
+  })
+})
+
+describe('quick stretches', () => {
+  const list = [
+    entry('2024-12-13', 'two years back'),
+    entry('2025-03-02', 'spring'),
+    entry('2025-12-13', 'a year back'),
+    entry('2026-11-20', 'last month'),
+    entry('2026-12-08', 'this week'),
+    entry('2026-12-13', 'today'),
+  ]
+  const today = '2026-12-13'
+
+  it('offers any time, the past week and month, this day, and each year, with counts', () => {
+    const r = quickRanges(list, today)
+    expect(r.map((x) => [x.id, x.count])).toEqual([
+      ['any', 6], ['week', 2], ['month', 3], ['thisday', 3], ['2026', 3], ['2025', 2], ['2024', 1],
+    ])
+    expect(r.find((x) => x.id === 'week')).toMatchObject({ from: '2026-12-07', to: today })
+    // This year runs only to today, so the date box never holds a day to come.
+    expect(r.find((x) => x.id === '2026')).toMatchObject({ from: '2026-01-01', to: today })
+    expect(r.find((x) => x.id === '2025')).toMatchObject({ from: '2025-01-01', to: '2025-12-31' })
+  })
+
+  it('finds the notes written on this date in every year', () => {
+    const hit = searchEntries(list, { monthDay: '12-13' }).map((e) => e.body)
+    expect(hit.sort()).toEqual(['a year back', 'today', 'two years back'])
   })
 })
