@@ -1523,7 +1523,7 @@ input.eIn:hover { background: var(--track) }
 /* A lens reads in chapters: a heading, the one figure that answers it, and
    the rest folded beneath. */
 .ins h2.chapter {
-  margin: clamp(30px, 4vw, 52px) 0 -2px; font-size: clamp(28px, 3vw, 38px); font-weight: 500;
+  margin: clamp(30px, 4vw, 52px) 0 8px; font-size: clamp(28px, 3vw, 38px); font-weight: 500;
 }
 .ins > h2.chapter:first-of-type, .ins > .insBar + h2.chapter { margin-top: 8px }
 .ins .reveal.tray { border-radius: var(--r-card) }
@@ -1968,7 +1968,12 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .controls { top: calc(6px + env(safe-area-inset-top)); border-radius: 22px; padding: 4px 6px 6px 16px; margin: 0 -6px }
   .controls .tabs { width: 100% }
   .controls .tabs button { font-size: 19px; min-height: 40px }
-  .controls .rangeRow { width: 100% }
+  /* The row scrolls sideways; its far edge fades so the rest reads as more. */
+  .controls .rangeRow {
+    width: 100%; padding-right: 24px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
   .masthead { align-items: flex-start }
   .daynav { width: 100%; justify-content: space-between }
   .daynav .dateField { flex: 1; justify-content: center }
