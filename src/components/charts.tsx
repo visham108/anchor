@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { formatDay } from '../lib/date'
 import { Info, Reveal } from './ui'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
@@ -68,13 +68,19 @@ export interface Column {
   lead?: boolean
 }
 
-export function DataTable({ columns, rows, caption }: {
+/** The name a table inside a figure is known by: the figure's own title. */
+const TableName = createContext('The numbers')
+
+export function DataTable({ columns, rows, caption, label }: {
   columns: Column[]
   rows: Array<Record<string, ReactNode>>
   caption?: string
+  label?: string
 }) {
+  const fromFigure = useContext(TableName)
   return (
-    <div className="tableWrap">
+    // Focusable, so a table wider than the screen scrolls from the keyboard too.
+    <div className="tableWrap" tabIndex={0} role="region" aria-label={caption ?? label ?? fromFigure}>
       <table className="table">
         {caption && <caption className="lab" style={{ textAlign: 'left', paddingBottom: 8 }}>{caption}</caption>}
         <thead>
@@ -133,7 +139,11 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
       {/* One body under one header: a pair of cards side by side shares both rows. */}
       <div className="fbody">
         {children}
-        {table && <Reveal className="numbers" summary="Show the numbers">{table}</Reveal>}
+        {table && (
+          <Reveal className="numbers" summary="Show the numbers">
+            <TableName.Provider value={`The numbers: ${title}`}>{table}</TableName.Provider>
+          </Reveal>
+        )}
       </div>
     </section>
   )
@@ -589,7 +599,7 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
     <>
       <div
         className="split"
-        role="img"
+        role="group"
         aria-label={live.map((p) => `${p.name} ${format(p.value)}, ${pc.get(p.key)} per cent`).join('; ')}
       >
         {live.map((p) => {

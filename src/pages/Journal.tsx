@@ -152,7 +152,7 @@ export function Journal() {
             <div>
               <h2 id="heat-h">Half a year of writing</h2>
               <p className="cap">{written} of {heat.length} days have something on them.</p>
-              <div className="heatWrap">
+              <div className="heatWrap" tabIndex={0} role="region" aria-labelledby="heat-h">
                 <div className="heatDays" aria-hidden="true">
                   <span />
                   {/* The columns run Monday to Sunday; label Mon, Wed, Fri. */}

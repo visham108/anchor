@@ -529,7 +529,7 @@ export function SadhanaLens({ range }: { range: Range }) {
 /** The old app's entries table: one row a day, every figure that went into the score. */
 function EntriesTable({ rows, extra }: { rows: SadhanaRow[]; extra: Array<Pick<Activity, 'id' | 'name'>> }) {
   return (
-    <div className="tableWrap entries">
+    <div className="tableWrap entries" tabIndex={0} role="region" aria-label="Every day, entry by entry">
       <table className="table">
         <thead>
           <tr>

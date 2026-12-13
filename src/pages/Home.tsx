@@ -147,16 +147,16 @@ export function Home() {
           </dl>
           <Link className="btn go" to="/today">{cta}</Link>
         </div>
-        <Link to="/today" className="ringLink" aria-label={`Open today: ${lead}`}>
+        <Link to="/today" className="ringLink" aria-label={now.state === 'start' ? `${now.roundTarget} rounds ahead today. Open today` : `${pct}% of today's minimums. Open today`}>
           <DayRing activities={live} day={day} config={config}>
             {now.state === 'start' ? (
               <>
-                <b>{now.roundTarget}</b>
+                <b>{now.roundTarget}</b>{' '}
                 <span>rounds ahead today</span>
               </>
             ) : (
               <>
-                <b className={now.state === 'complete' ? 'gold' : undefined}><CountUp to={pct} />%</b>
+                <b className={now.state === 'complete' ? 'gold' : undefined}><CountUp to={pct} />%</b>{' '}
                 <span>of today's minimums</span>
               </>
             )}
@@ -241,14 +241,14 @@ export function Home() {
                 <Link
                   to={d.isToday ? '/today' : `/day/${d.date}`}
                   className={['wd', d.logged ? 'in' : 'gap', d.isToday ? 'now' : ''].filter(Boolean).join(' ')}
-                  aria-label={said}
                 >
-                  <span className="dn">{d.isToday ? 'Today' : formatDay(d.date, { weekday: 'short', month: undefined, day: undefined, year: undefined })}</span>
-                  <span className="wr">
+                  <span className="sr">{said}</span>
+                  <span className="dn" aria-hidden="true">{d.isToday ? 'Today' : formatDay(d.date, { weekday: 'short', month: undefined, day: undefined, year: undefined })}</span>
+                  <span className="wr" aria-hidden="true">
                     <MiniRing value={d.logged && d.score != null ? d.score : null} />
                     <b>{d.logged ? (d.score == null ? '·' : d.score.toFixed(0)) : '—'}</b>
                   </span>
-                  <span className="wm">
+                  <span className="wm" aria-hidden="true">
                     {d.blooped && <i className="bl" title="A bloop" />}
                     {d.ekadasi && <i className="ek" title="Ekādaśī" />}
                     {!d.logged && !d.isToday && <span>Fill in</span>}
