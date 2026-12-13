@@ -15,6 +15,19 @@ export function extractTags(body: string): string[] {
   return [...out]
 }
 
+/**
+ * The text as it is read: a closing line of nothing but #tags is left off,
+ * since the tags are shown under the note already. Editing shows the whole
+ * text, tags line included, so an edit still keeps them.
+ */
+export function readingBody(body: string): string {
+  const lines = body.trimEnd().split('\n')
+  const last = lines[lines.length - 1] ?? ''
+  const words = last.trim().split(/\s+/)
+  if (lines.length < 2 || !last.trim() || !words.every((w) => /^#[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*$/u.test(w))) return body
+  return lines.slice(0, -1).join('\n').trimEnd()
+}
+
 export function newEntry(at: Date, body: string, over: Partial<JournalEntry> = {}): JournalEntry {
   const iso = at.toISOString()
   return {
@@ -98,7 +111,7 @@ export function searchEntries(entries: JournalEntry[], opts: SearchOptions): Jou
     if (opts.to && e.date > opts.to) return false
     if (tags.length && !tags.every((t) => e.tags.some((x) => normalTag(x) === t))) return false
     if (!need.length) return true
-    const hay = fold(`${e.title}\n${e.body}\n${e.tags.join(' ')}`)
+    const hay = fold(`${e.title}\n${e.body}\n${e.tags.join(' ')}\n${e.place ?? ''}\n${e.weather ?? ''}`)
     return need.every((t) => hay.includes(t))
   })
 }

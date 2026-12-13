@@ -112,6 +112,16 @@ function readEntry(raw: unknown): JournalEntry | null {
     pinned: raw.pinned === true,
     createdAt: str(raw.createdAt) || at,
     updatedAt: str(raw.updatedAt) || at,
+    ...(Array.isArray(raw.photos) && raw.photos.length
+      ? {
+          photos: raw.photos
+            .filter(isRecord)
+            .filter((p) => typeof p.id === 'string')
+            .map((p) => ({ id: str(p.id), type: str(p.type) || 'image/jpeg' })),
+        }
+      : {}),
+    ...(str(raw.place) ? { place: str(raw.place) } : {}),
+    ...(str(raw.weather) ? { weather: str(raw.weather) } : {}),
   }
 }
 

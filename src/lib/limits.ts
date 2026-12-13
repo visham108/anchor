@@ -1,4 +1,4 @@
-import type { Activity, Day, JournalEntry } from './types'
+import type { Activity, Day, JournalEntry, PhotoRef } from './types'
 import { isDayKey, toKey } from './date'
 
 /**
@@ -19,6 +19,9 @@ export const LIMITS = {
   tags: 50,
   body: 100_000,
   title: 300,
+  place: 300,
+  weather: 120,
+  photos: 50,
 } as const
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -64,14 +67,37 @@ export function safeTags(tags: string[]): string[] {
   return seen.length > LIMITS.tags ? seen.slice(0, LIMITS.tags) : seen.length === tags.length ? tags : seen
 }
 
+/** Pictures as the database keeps them: real ids, no repeats, at most fifty. */
+export function safePhotos(photos: PhotoRef[] | undefined): PhotoRef[] | undefined {
+  if (!photos) return photos
+  const seen = new Set<string>()
+  const out = photos.filter((p) => {
+    if (!p || !isUuid(p.id) || typeof p.type !== 'string' || seen.has(p.id)) return false
+    seen.add(p.id)
+    return true
+  })
+  if (out.length > LIMITS.photos) out.length = LIMITS.photos
+  return out.length === photos.length ? photos : out
+}
+
+function cut(s: string | undefined, max: number): string | undefined {
+  return s != null && s.length > max ? s.slice(0, max) : s
+}
+
 export function safeEntry(e: JournalEntry): JournalEntry {
   const mood = e.mood != null && e.mood >= 1 && e.mood <= 5 ? Math.round(e.mood) : null
-  const title = e.title.length > LIMITS.title ? e.title.slice(0, LIMITS.title) : e.title
-  const body = e.body.length > LIMITS.body ? e.body.slice(0, LIMITS.body) : e.body
+  const title = cut(e.title, LIMITS.title) ?? ''
+  const body = cut(e.body, LIMITS.body) ?? ''
   const tags = safeTags(e.tags)
   const date = isDayKey(e.date) ? e.date : toKey(new Date(e.at))
-  if (mood === e.mood && title === e.title && body === e.body && tags === e.tags && date === e.date) return e
-  return { ...e, mood, title, body, tags, date }
+  const photos = safePhotos(e.photos)
+  const place = cut(e.place, LIMITS.place)
+  const weather = cut(e.weather, LIMITS.weather)
+  if (
+    mood === e.mood && title === e.title && body === e.body && tags === e.tags && date === e.date
+    && photos === e.photos && place === e.place && weather === e.weather
+  ) return e
+  return { ...e, mood, title, body, tags, date, photos, place, weather }
 }
 
 export function safeActivity(a: Activity): Activity {

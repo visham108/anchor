@@ -2,8 +2,10 @@ import type { Activity, Config, Day, JournalEntry } from '../types'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, readProgram } from '../types'
 import { blankDay } from '../day'
 import { isDayKey } from '../date'
-import type { Backend, Snapshot } from './types'
-import { openDb, idbAll, idbGet, idbPut, idbDelete, idbPutMany, idbReplace } from './idb'
+import type { Backend, PhotoBlob, Snapshot } from './types'
+import { openDb, idbAll, idbGet, idbPut, idbDelete, idbKeys, idbPutMany, idbReplace } from './idb'
+
+const THUMB = ':thumb'
 
 /**
  * On-device storage. No account, no network — which is also how the
@@ -43,12 +45,52 @@ export class LocalBackend implements Backend {
       if (d && isDayKey(d.date)) byDate[d.date] = { ...blankDay(d.date), ...d, morningProgram: readProgram(d.morningProgram) }
     }
 
+    const notes = (journal ?? []).filter((e) => e && typeof e.id === 'string')
+    // Pictures whose note is gone go too, here, where no undo can still want
+    // them: deleting a note keeps its pictures until the app is next opened.
+    await this.prunePhotos(notes).catch(() => undefined)
     return {
       config: { ...DEFAULT_CONFIG, ...(config ?? {}) },
       activities: activities?.length ? activities : DEFAULT_ACTIVITIES.map((a) => ({ ...a })),
       days: byDate,
-      journal: (journal ?? []).filter((e) => e && typeof e.id === 'string'),
+      journal: notes,
     }
+  }
+
+  /** The note as stored here, if it is. */
+  async entry(id: string): Promise<JournalEntry | undefined> {
+    return idbGet<JournalEntry>(await this.open(), 'journal', id)
+  }
+
+  /** Every note as stored here. */
+  async entries(): Promise<JournalEntry[]> {
+    return idbAll<JournalEntry>(await this.open(), 'journal')
+  }
+
+  /** Lets go of pictures no note refers to any more. */
+  async prunePhotos(notes: JournalEntry[]): Promise<void> {
+    const db = await this.open()
+    const held = new Set(notes.flatMap((e) => (e.photos ?? []).map((p) => p.id)))
+    for (const key of await idbKeys(db, 'photos')) {
+      const id = key.endsWith(THUMB) ? key.slice(0, -THUMB.length) : key
+      if (!held.has(id)) await idbDelete(db, 'photos', key)
+    }
+  }
+
+  async savePhotos(photos: PhotoBlob[]): Promise<void> {
+    await idbPutMany(await this.open(), 'photos', photos.map((p) => [p.id, p.blob]))
+  }
+
+  async photo(id: string): Promise<Blob | null> {
+    return (await idbGet<Blob>(await this.open(), 'photos', id)) ?? null
+  }
+
+  async savedThumb(id: string): Promise<Blob | null> {
+    return (await idbGet<Blob>(await this.open(), 'photos', id + THUMB)) ?? null
+  }
+
+  async saveThumb(id: string, blob: Blob): Promise<void> {
+    await idbPut(await this.open(), 'photos', id + THUMB, blob)
   }
 
   async saveConfig(config: Config): Promise<void> {

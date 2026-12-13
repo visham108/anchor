@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide-react'
+import { CloudSun, MapPin, Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide-react'
+import { PhotoStrip } from '../components/Photos'
 import { addDays, formatDay, formatDayLong, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
 import {
-  extractTags, groupByDay, highlight, longestWritingRun, newEntry, searchEntries,
+  extractTags, groupByDay, highlight, longestWritingRun, newEntry, readingBody, searchEntries,
   tagCounts, wordCount, writingHeat, writingStreak,
 } from '../lib/journal'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
@@ -272,14 +273,29 @@ export function Journal() {
                       </div>
                     </div>
 
+                    {(e.place || e.weather) && (
+                      <p className="jwhere">
+                        {e.place && (
+                          <span><MapPin size={13} aria-hidden="true" /><Marked text={e.place} query={query} /></span>
+                        )}
+                        {e.weather && (
+                          <span><CloudSun size={13} aria-hidden="true" /><Marked text={e.weather} query={query} /></span>
+                        )}
+                      </p>
+                    )}
+
                     {editing === e.id ? (
                       <EntryEditor entry={e} onDone={() => setEditing(null)} />
                     ) : (
                       // The note is read as text. A pointer can still open it by clicking
                       // it; the keyboard and screen readers use the pencil above.
                       <div className="jbody" onClick={() => !window.getSelection()?.toString() && setEditing(e.id)}>
-                        <Marked text={e.body} query={query} />
+                        <Marked text={readingBody(e.body)} query={query} />
                       </div>
+                    )}
+
+                    {e.photos && e.photos.length > 0 && (
+                      <PhotoStrip photos={e.photos} about={`the note of ${formatDay(date)}, ${clock(e.at)}`} />
                     )}
 
                     {e.tags.length > 0 && (

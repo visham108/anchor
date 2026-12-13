@@ -4,7 +4,8 @@ import { Download, Upload } from 'lucide-react'
 import { Seg } from '../components/ui'
 import { hm } from '../lib/date'
 import { describeExport, exportFiles } from '../lib/export'
-import { isAnchorSpreadsheet, previewImport, SOURCE_NAMES, type ImportPreview } from '../lib/import/detect'
+import { isAnchorSpreadsheet, previewImport, previewNotes, SOURCE_NAMES, type ImportPreview } from '../lib/import/detect'
+import { isPdf, isZip, looksLikeJourneyFiles, readJourneyFiles, readJourneyPages, unzipJourney } from '../lib/import/journey'
 import { applyPlan } from '../lib/import/merge'
 import { useStore } from '../state/store'
 import { useSession } from '../state/session'
@@ -500,17 +501,50 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
   setConfig: (fn: (c: Config) => Config) => void
 }) {
   const toast = useToast()
-  const { calendar } = useStore()
+  const { calendar, backend, mergeIn } = useStore()
   const [takeSettings, setTakeSettings] = useState(false)
+  const [reading, setReading] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [problem, setProblem] = useState('')
   const [takeBoxes, setTakeBoxes] = useState(false)
 
+  /** A Journey ZIP or PDF: read as bytes, and slowly enough to say so. */
+  async function readJournal(file: File, head: Uint8Array): Promise<boolean> {
+    if (!isZip(head) && !isPdf(head)) return false
+    setReading(`Reading ${file.name}…`)
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      let imp
+      if (isZip(head)) {
+        const files = await unzipJourney(bytes)
+        if (!looksLikeJourneyFiles(files)) {
+          setProblem(`${file.name} is a ZIP, but not a Journey export. Anchor reads Journey's ZIP of entries and photos.`)
+          return true
+        }
+        imp = await readJourneyFiles(files)
+      } else {
+        const { readPdfPages } = await import('../lib/import/journeyPdf')
+        const pages = await readPdfPages(bytes, (n, of) => setReading(`Reading ${file.name}: page ${n} of ${of}…`))
+        imp = await readJourneyPages(pages)
+        if (!imp.entries.length) {
+          setProblem(`${file.name} is a PDF, but Anchor found no dated Journey entries in it.`)
+          return true
+        }
+      }
+      setPreview(previewNotes(file.name, imp, snapshot.journal))
+    } finally {
+      setReading('')
+    }
+    return true
+  }
+
   async function read(file: File) {
     setProblem('')
     setPreview(null)
     try {
+      const head = new Uint8Array(await file.slice(0, 8).arrayBuffer())
+      if (await readJournal(file, head)) return
       const text = await file.text()
       if (isAnchorSpreadsheet(text)) {
         setProblem(`${file.name} is one of Anchor's spreadsheets. They are for reading the record elsewhere and leave out what a restore needs; to bring a record back, use the backup file (anchor-backup-….json).`)
@@ -521,7 +555,7 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
         isEkadasi: auto ? (d) => calendar.isEkadasi(d) : undefined,
       })
       if (!found) {
-        setProblem(`${file.name} is not a file Anchor knows. It reads its own backups, a Sādhana tracker CSV, and a Daily Timebox JSON export.`)
+        setProblem(`${file.name} is not a file Anchor knows. It reads its own backups, a Sādhana tracker CSV, a Daily Timebox JSON export, and Journey's ZIP or PDF export.`)
         return
       }
       setTakeBoxes(false)
@@ -543,7 +577,11 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
 
     const before: Snapshot = { ...snapshot, days: { ...snapshot.days }, activities: snapshot.activities.map((a) => ({ ...a })) }
 
-    if (taking.mode === 'replace' && taking.snapshot) {
+    if (taking.mode === 'notes' && taking.notes) {
+      // The pictures first, so no note is ever shown without its photos.
+      await backend.savePhotos(taking.notes.photos)
+      await mergeIn([], taking.notes.entries)
+    } else if (taking.mode === 'replace' && taking.snapshot) {
       await applySnapshot(taking.snapshot)
     } else if (taking.plan) {
       await applySnapshot({ ...snapshot, days: applyPlan(snapshot.days, taking.plan) })
@@ -582,7 +620,7 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
         <input
           ref={input}
           type="file"
-          accept=".json,.csv,application/json,text/csv"
+          accept=".json,.csv,.zip,.pdf,application/json,text/csv,application/zip,application/pdf"
           aria-label="A file to bring in"
           onChange={(e) => {
             const file = e.target.files?.[0]
@@ -592,12 +630,20 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
         />
       </div>
 
+      {reading && <p className="cap" role="status">{reading}</p>}
       {problem && <p className="warn" role="alert">{problem}</p>}
 
       {preview && (
         <div className="prev">
           <h4>{preview.fileName} is {SOURCE_NAMES[preview.kind]}</h4>
           <p className="big">It {preview.summary}.</p>
+
+          {preview.notes?.source === 'pdf' && preview.notes.photoCount > 0 && (
+            <p className="cap">
+              A PDF holds its photos at the size they were printed. Journey's ZIP export holds the originals;
+              bringing it in afterwards puts them in place of these.
+            </p>
+          )}
 
           {preview.mode === 'replace' && (
             <p className="warn">
@@ -625,7 +671,7 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
 
           {preview.skipped.length > 0 && (
             <p className="cap">
-              {preview.skipped.length} {preview.skipped.length === 1 ? 'row was' : 'rows were'} not usable:{' '}
+              {plural(preview.skipped.length, preview.kind === 'journey' ? 'item was' : 'row was', preview.kind === 'journey' ? 'items were' : 'rows were')} not usable:{' '}
               {preview.skipped.slice(0, 3).map((s) => `${s.what} (${s.reason})`).join(', ')}
               {preview.skipped.length > 3 ? '…' : ''}
             </p>
@@ -733,6 +779,11 @@ function Account() {
   async function carryUp(plan: CarryPlan) {
     setBusy(true)
     try {
+      // Pictures live apart from their notes, in the device's own store.
+      const device = new LocalBackend()
+      const ids = plan.notes.flatMap((n) => (n.photos ?? []).map((p) => p.id))
+      const found = await Promise.all(ids.map(async (id) => ({ id, blob: await device.photo(id) })))
+      await backend.savePhotos(found.filter((f): f is { id: string; blob: Blob } => f.blob !== null))
       await mergeIn(plan.days, plan.notes)
       setOffer(null)
       toast.show(`Added ${plan.days.length} ${plan.days.length === 1 ? 'day' : 'days'} to your account`)
@@ -838,6 +889,8 @@ function refusedLabel(r: Refused): string {
     case 'activities': return 'Your boxes'
     case 'many': return `${plural(p.days.length, 'day')} and ${plural(p.entries.length, 'note')}`
     case 'replaceAll': return 'A restore or import'
+    case 'photo': return 'A picture on a note'
+    case 'dropPhotos': return 'Removing pictures'
   }
 }
 
@@ -871,6 +924,12 @@ function Take({ snapshot }: { snapshot: Snapshot }) {
       note="The backup is the file to keep: it restores everything, on any device, without duplicating a day."
     >
       <p className="big">{describeExport(snapshot)}</p>
+      {snapshot.journal.some((e) => e.photos?.length) && (
+        <p className="cap">
+          The backup names each note's photos but does not hold them; they are kept on this device, and in
+          your account when you are signed in. Keep the export you brought them from as well.
+        </p>
+      )}
       <div className="row">
         <button type="button" onClick={() => save(0)}>
           <Download size={16} aria-hidden="true" /> Backup (JSON)

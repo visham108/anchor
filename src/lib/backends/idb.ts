@@ -3,9 +3,11 @@
 // 2 added `outbox`, where writes wait while the network is away.
 // 3 added `refused`, where a change the server will never take is kept, with
 //   its reason, instead of being thrown away or blocking the queue.
-const VERSION = 3
+// 4 added `photos`, the pictures kept with notes, as Blobs under their id
+//   (and a smaller copy for lists under `<id>:thumb`).
+const VERSION = 4
 
-export const STORES = ['meta', 'days', 'journal', 'outbox', 'refused'] as const
+export const STORES = ['meta', 'days', 'journal', 'outbox', 'refused', 'photos'] as const
 export type StoreName = (typeof STORES)[number]
 
 export function openDb(name = 'anchor'): Promise<IDBDatabase> {

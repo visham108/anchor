@@ -12,15 +12,30 @@ import { planMerge, type MergePlan } from './merge'
 import { importAnchorBackup, looksLikeAnchorBackup, type AnchorImportResult } from './anchor'
 import { headerOf, importSadhanaCsv, looksLikeSadhanaCsv } from './sadhana'
 import { importTimeboxJson, looksLikeTimeboxJson, type TimeboxImportResult } from './timebox'
+import type { JournalImport } from './journey'
 import type { Snapshot } from '../backends/types'
-import type { Activity, Day } from '../types'
+import type { Activity, Day, JournalEntry } from '../types'
 
-export type SourceKind = 'anchor' | 'sadhana' | 'timebox'
+export type SourceKind = 'anchor' | 'sadhana' | 'timebox' | 'journey'
 
 export const SOURCE_NAMES: Record<SourceKind, string> = {
   anchor: 'an Anchor backup',
   sadhana: 'a Sādhana tracker export',
   timebox: 'a Daily Timebox export',
+  journey: 'a Journey export',
+}
+
+/** Notes a journal export would bring, worked out against those held. */
+export interface NotesPlan {
+  source: JournalImport['source']
+  /** What would be written: new notes, and earlier copies brought up to date. */
+  entries: JournalEntry[]
+  photos: JournalImport['photos']
+  added: number
+  updated: number
+  /** Held already and left as they are: edited in Anchor, or met again in a PDF. */
+  kept: number
+  photoCount: number
 }
 
 /** What a file would do, worked out without touching what is stored. */
@@ -31,8 +46,10 @@ export interface ImportPreview {
   read: number
   /** Rows or entries the reader could not use, with its reason. */
   skipped: Array<{ what: string; reason: string }>
-  /** A backup replaces; the two app exports merge. */
-  mode: 'replace' | 'merge'
+  /** A backup replaces; the two app exports merge; a journal export adds notes. */
+  mode: 'replace' | 'merge' | 'notes'
+  /** Set when mode is 'notes'. */
+  notes?: NotesPlan
   /** Set when mode is 'merge'. */
   plan?: MergePlan
   /** Set when mode is 'replace'. */
@@ -152,5 +169,55 @@ export function previewImport(
     plan,
     summary: mergeSummary(plan),
     ekadasiFromCalendar: marked,
+  }
+}
+
+/**
+ * What a journal export would do to the notes held. A note brought in before
+ * is replaced by the file's copy, keeping its pin, unless it has been edited
+ * in Anchor since; then the edit wins. A PDF only ever adds: its text and
+ * photos are printed copies, and its clock carries no time zone, so it can
+ * never be the better copy of a note already here.
+ */
+export function previewNotes(fileName: string, imp: JournalImport, journal: JournalEntry[]): ImportPreview {
+  const held = new Map(journal.map((e) => [e.id, e]))
+  const entries: JournalEntry[] = []
+  let added = 0
+  let updated = 0
+  let kept = 0
+  for (const e of imp.entries) {
+    const mine = held.get(e.id)
+    if (!mine) {
+      entries.push(e)
+      added++
+      continue
+    }
+    // Brought-in notes have one time for both; an edit here moves the second.
+    const editedHere = mine.updatedAt !== mine.createdAt
+    if (editedHere || imp.source === 'pdf') {
+      kept++
+      continue
+    }
+    entries.push(mine.pinned && !e.pinned ? { ...e, pinned: true } : e)
+    updated++
+  }
+  const wanted = new Set(entries.flatMap((e) => (e.photos ?? []).map((p) => p.id)))
+  const photos = imp.photos.filter((p) => wanted.has(p.id))
+
+  const parts: string[] = []
+  if (added) parts.push(`adds ${plural(added, 'note')}`)
+  if (updated) parts.push(`${added ? 'and ' : ''}brings ${plural(updated, 'note')} brought in before up to date`)
+  if (!added && !updated) parts.push('holds nothing that is not here already')
+  const pics = photos.length ? `, with ${plural(photos.length, 'photo')}` : ''
+  const why = imp.source === 'pdf' ? 'here already' : 'edited here since'
+  const left = kept ? `. ${plural(kept, 'note', 'notes')} ${why} ${kept === 1 ? 'stays' : 'stay'} as ${kept === 1 ? 'it is' : 'they are'}` : ''
+  return {
+    kind: 'journey',
+    fileName,
+    read: imp.entries.length,
+    skipped: imp.skipped,
+    mode: 'notes',
+    notes: { source: imp.source, entries, photos, added, updated, kept, photoCount: photos.length },
+    summary: `${parts.join(' ')}${pics}${left}`,
   }
 }

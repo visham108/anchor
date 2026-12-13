@@ -23,7 +23,9 @@ export type Pending = (
   | { op: 'day'; day: Day }
   | { op: 'deleteDay'; date: string }
   | { op: 'entry'; entry: JournalEntry }
-  | { op: 'deleteEntry'; id: string }
+  | { op: 'deleteEntry'; id: string; /** Its pictures, to take out of the account too. */ photos?: string[] }
+  | { op: 'photo'; id: string; type: string }
+  | { op: 'dropPhotos'; ids: string[] }
   | { op: 'many'; days: Day[]; entries: JournalEntry[] }
   | { op: 'replaceAll'; snapshot: Snapshot }
 ) & {
@@ -168,6 +170,10 @@ export function overlay(snap: Snapshot, items: Pending[]): Snapshot {
         break
       case 'replaceAll':
         out = { ...item.snapshot, days: { ...item.snapshot.days }, journal: [...item.snapshot.journal] }
+        break
+      case 'photo':
+      case 'dropPhotos':
+        // Bytes, not record: what the note shows is already in its own change.
         break
     }
   }

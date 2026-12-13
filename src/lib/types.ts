@@ -112,6 +112,23 @@ export interface JournalEntry {
   pinned: boolean
   createdAt: string
   updatedAt: string
+  /** Pictures kept with the note, in the order they were added. */
+  photos?: PhotoRef[]
+  /** Where it was written, as the place was named then. */
+  place?: string
+  /** The weather when it was written, as a short line: "28 °C, haze". */
+  weather?: string
+}
+
+/**
+ * A picture on a note. The bytes are kept apart from the note, on the device
+ * and in the account's private photo store, under this id; the note carries
+ * only the reference, so the record stays small and quick to load.
+ */
+export interface PhotoRef {
+  id: string
+  /** The image type, e.g. image/jpeg. */
+  type: string
 }
 
 export type DevoteeType = 'temple' | 'grhastha'
@@ -184,7 +201,7 @@ export const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'read', name: 'Reading', description: 'Śrīla Prabhupāda’s books', category: 's', minWork: 30, minOff: 60, position: 3, enabled: true },
   { id: 'shloka', name: 'Śloka recitation', description: 'Preferably with the children', category: 's', minWork: 20, minOff: 20, position: 4, enabled: true },
   { id: 'study', name: 'Professional study', description: 'Deep study, phone away', category: 'm', minWork: 120, minOff: 120, position: 5, enabled: true },
-  { id: 'pod', name: 'Podcasts and webinars', description: 'Professional podcasts, webinars, video lessons, articles', category: 'm', minWork: 30, minOff: 30, position: 6, enabled: true },
+  { id: 'pod', name: 'Podcasts, webinars and tech news', description: 'Professional podcasts, webinars, video lessons, articles, tech news', category: 'm', minWork: 30, minOff: 30, position: 6, enabled: true },
   { id: 'work', name: 'Professional work', description: 'Focused work', category: 'm', minWork: 120, minOff: 30, position: 7, enabled: true },
   { id: 'seva', name: 'Sevā', description: 'Serving Guru Mahārāja, Śrīla Prabhupāda and the mission', category: 's', minWork: 30, minOff: 60, position: 8, enabled: true },
   { id: 'idea', name: 'Ideation', description: 'Thought leadership: ideas for the movement, ventures and business', category: 'm', minWork: 30, minOff: 30, position: 9, enabled: true },
@@ -194,3 +211,23 @@ export const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'proj', name: 'Project work', description: 'Building your own: apps, writing, ventures', category: 'p', minWork: 30, minOff: 30, position: 13, enabled: true },
 ]
 
+/**
+ * Default boxes whose name has since changed. A record still holding the old
+ * name takes the new one; a name you chose yourself is left alone.
+ */
+export const RENAMED_DEFAULTS: Array<{ id: string; from: string; fromDescription: string }> = [
+  { id: 'pod', from: 'Podcasts and webinars', fromDescription: 'Professional podcasts, webinars, video lessons, articles' },
+]
+
+/** Old default names brought up to date; a name or description you set yourself stays. */
+export function renameDefaults(activities: Activity[]): Activity[] {
+  let changed = false
+  const out = activities.map((a) => {
+    const rename = RENAMED_DEFAULTS.find((r) => r.id === a.id && r.from === a.name)
+    const now = rename && DEFAULT_ACTIVITIES.find((d) => d.id === a.id)
+    if (!rename || !now) return a
+    changed = true
+    return { ...a, name: now.name, description: a.description === rename.fromDescription ? now.description : a.description }
+  })
+  return changed ? out : activities
+}

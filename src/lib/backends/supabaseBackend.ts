@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Activity, CategoryKey, Config, Day, JournalEntry } from '../types'
+import type { Activity, CategoryKey, Config, Day, JournalEntry, PhotoRef } from '../types'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, readProgram } from '../types'
 import { blankDay, orderActivities } from '../day'
 import { isDayKey } from '../date'
-import type { Backend, Snapshot } from './types'
+import type { Backend, PhotoBlob, Snapshot } from './types'
 import { LocalBackend } from './localBackend'
 import { openDb } from './idb'
 import { Outbox, Permanent, overlay, type Pending, type Refused } from './outbox'
@@ -65,6 +65,10 @@ type EntryRow = {
   pinned: boolean
   created_at: string
   updated_at: string
+  /** Absent until the photos migration has run. */
+  photos?: unknown
+  place?: string | null
+  weather?: string | null
 }
 
 /** Postgres returns a `time` as HH:MM:SS; Anchor reads and writes HH:MM. */
@@ -139,6 +143,20 @@ function fromActivity(a: Activity, userId: string) {
   }
 }
 
+/** Where a picture lives in the account: the account's own folder, then its id. */
+export const PHOTO_BUCKET = 'journal-photos'
+export function photoPath(userId: string, id: string): string {
+  return `${userId}/${id}`
+}
+
+function readPhotos(raw: unknown): PhotoRef[] | undefined {
+  if (!Array.isArray(raw) || !raw.length) return undefined
+  const out = raw
+    .filter((p): p is { id: string; type?: unknown } => Boolean(p) && typeof p.id === 'string')
+    .map((p) => ({ id: p.id, type: typeof p.type === 'string' ? p.type : 'image/jpeg' }))
+  return out.length ? out : undefined
+}
+
 function toEntry(row: EntryRow): JournalEntry {
   return {
     id: row.id,
@@ -151,6 +169,9 @@ function toEntry(row: EntryRow): JournalEntry {
     pinned: row.pinned,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    photos: readPhotos(row.photos),
+    place: row.place || undefined,
+    weather: row.weather || undefined,
   }
 }
 
@@ -168,7 +189,26 @@ function fromEntry(raw: JournalEntry, userId: string) {
     pinned: e.pinned,
     created_at: e.createdAt,
     updated_at: e.updatedAt,
+    photos: e.photos ?? [],
+    place: e.place ?? '',
+    weather: e.weather ?? '',
   }
+}
+
+/**
+ * What the photo store needs when a note goes from `before` to `after`: the
+ * pictures it gained sent up, the ones it lost taken out. Either side may be
+ * missing, for a new note or a note that is gone.
+ */
+function photoOps(after: JournalEntry | undefined, before: JournalEntry | undefined): Pending[] {
+  const had = new Set((before?.photos ?? []).map((p) => p.id))
+  const has = new Set((after?.photos ?? []).map((p) => p.id))
+  const ops: Pending[] = (after?.photos ?? [])
+    .filter((p) => !had.has(p.id))
+    .map((p) => ({ op: 'photo', id: p.id, type: p.type }))
+  const lost = [...had].filter((id) => !has.has(id))
+  if (lost.length) ops.push({ op: 'dropPhotos', ids: lost })
+  return ops
 }
 
 /** Rows come back a page at a time; this walks every page of one table. */
@@ -198,6 +238,21 @@ function check(error: PgError | null, status?: number): void {
   const final = /^(22|23|42)/.test(code) || (s >= 400 && s < 500)
   const text = [error.message, error.details, error.hint].filter(Boolean).join(' — ')
   if (final && !transient) throw new Permanent(text, code)
+  throw new Error(text)
+}
+
+/**
+ * The photo store's refusals, sorted the same way. It reports an HTTP status
+ * rather than a Postgres code: a picture too large or of a type the bucket
+ * refuses will never go, a lapsed sign-in or a busy server may.
+ */
+function checkStorage(error: unknown): void {
+  if (!error) return
+  const e = error as { message?: string; statusCode?: string | number; status?: number }
+  const s = Number(e.statusCode ?? e.status ?? 0)
+  const text = e.message || 'The photo store refused the picture'
+  const transient = !s || s === 401 || s === 408 || s === 429 || s >= 500
+  if (!transient && s >= 400 && s < 500) throw new Permanent(text, String(s))
   throw new Error(text)
 }
 
@@ -312,7 +367,28 @@ export class SupabaseBackend implements Backend {
       }
       case 'deleteEntry': {
         const r = await c.from('journal_entries').delete().eq('user_id', u).eq('id', item.id)
-        return check(r.error, r.status)
+        check(r.error, r.status)
+        if (item.photos?.length) {
+          // Removing a picture that is already gone is not an error here.
+          const gone = await c.storage.from(PHOTO_BUCKET).remove(item.photos.map((id) => photoPath(u, id)))
+          checkStorage(gone.error)
+        }
+        return
+      }
+      case 'photo': {
+        const blob = await this.mirror.photo(item.id)
+        // Gone from this device: its note was deleted before it could be sent.
+        if (!blob) return
+        const r = await c.storage.from(PHOTO_BUCKET).upload(photoPath(u, item.id), blob, {
+          upsert: true,
+          contentType: item.type || blob.type || 'image/jpeg',
+          cacheControl: '31536000',
+        })
+        return checkStorage(r.error)
+      }
+      case 'dropPhotos': {
+        const r = await c.storage.from(PHOTO_BUCKET).remove(item.ids.map((id) => photoPath(u, id)))
+        return checkStorage(r.error)
       }
       case 'many': {
         const days = item.days.map((d) => ({ ...fromDay(d, u), client_at: at }))
@@ -433,6 +509,7 @@ export class SupabaseBackend implements Backend {
       if (left.length) snap = overlay(snap, left)
 
       await this.mirror.replaceAll(snap)
+      await this.mirror.prunePhotos(snap.journal).catch(() => undefined)
       this.note = 'Synced'
       await this.count()
       return snap
@@ -468,27 +545,73 @@ export class SupabaseBackend implements Backend {
   }
 
   async saveEntry(entry: JournalEntry): Promise<void> {
+    const before = await this.mirror.entry(entry.id)
     await this.mirror.saveEntry(entry)
-    await this.send({ op: 'entry', entry })
+    await this.sendAll([{ op: 'entry', entry }, ...photoOps(entry, before)])
   }
 
   async deleteEntry(id: string): Promise<void> {
+    const before = await this.mirror.entry(id)
     await this.mirror.deleteEntry(id)
-    await this.send({ op: 'deleteEntry', id })
+    const photos = (before?.photos ?? []).map((p) => p.id)
+    await this.send(photos.length ? { op: 'deleteEntry', id, photos } : { op: 'deleteEntry', id })
   }
 
   async saveMany(days: Day[], entries: JournalEntry[]): Promise<void> {
+    const before = new Map((await this.mirror.entries()).map((e) => [e.id, e]))
     await this.mirror.saveMany(days, entries)
-    await this.send({ op: 'many', days, entries })
+    await this.sendAll([{ op: 'many', days, entries }, ...entries.flatMap((e) => photoOps(e, before.get(e.id)))])
+  }
+
+  async savePhotos(photos: PhotoBlob[]): Promise<void> {
+    await this.mirror.savePhotos(photos)
+  }
+
+  /** From this device first; otherwise fetched from the account and kept here. */
+  async photo(id: string): Promise<Blob | null> {
+    const held = await this.mirror.photo(id)
+    if (held) return held
+    const { data, error } = await this.client.storage.from(PHOTO_BUCKET).download(photoPath(this.userId, id))
+    if (error || !data) return null
+    await this.mirror.savePhotos([{ id, blob: data }]).catch(() => undefined)
+    return data
+  }
+
+  savedThumb(id: string): Promise<Blob | null> {
+    return this.mirror.savedThumb(id)
+  }
+
+  saveThumb(id: string, blob: Blob): Promise<void> {
+    return this.mirror.saveThumb(id, blob)
+  }
+
+  /** Queues several changes in order, then sends once. */
+  private async sendAll(items: Pending[]): Promise<void> {
+    const q = await this.queue()
+    const at = new Date().toISOString()
+    for (const item of items) await q.add({ ...item, at: item.at ?? at })
+    await this.flush()
   }
 
   async replaceAll(snapshot: Snapshot): Promise<void> {
+    const before = new Map((await this.mirror.entries()).map((e) => [e.id, e]))
     await this.mirror.replaceAll(snapshot)
     // A wholesale replace makes every queued change moot: they were edits to
     // a record that no longer exists. Replaying them afterwards would put
     // deleted days back. A send already running finishes its current change
-    // first, so the replace still lands last.
-    await (await this.queue()).clear()
-    await this.send({ op: 'replaceAll', snapshot })
+    // first, so the replace still lands last. Pictures the replaced record
+    // did not hold go up after it; those it did are already in the account.
+    const q = await this.queue()
+    const unsent = new Set((await q.items()).flatMap((i) => (i.op === 'photo' ? [i.id] : [])))
+    await q.clear()
+    // A picture still waiting to go was in the queue just cleared, so it
+    // counts as one the account does not have yet.
+    const sent = (e: JournalEntry | undefined) => e && { ...e, photos: e.photos?.filter((p) => !unsent.has(p.id)) }
+    const kept = new Set(snapshot.journal.map((e) => e.id))
+    await this.sendAll([
+      { op: 'replaceAll', snapshot },
+      ...snapshot.journal.flatMap((e) => photoOps(e, sent(before.get(e.id)))),
+      ...[...before.values()].filter((e) => !kept.has(e.id)).flatMap((e) => photoOps(undefined, e)),
+    ])
   }
 }

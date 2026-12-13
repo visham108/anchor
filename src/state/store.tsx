@@ -2,7 +2,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react'
 import type { Activity, Config, Day, JournalEntry } from '../lib/types'
-import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG } from '../lib/types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, renameDefaults } from '../lib/types'
 import { blankDay, orderActivities } from '../lib/day'
 import { todayKey } from '../lib/date'
 import type { Backend, Snapshot } from '../lib/backends/types'
@@ -46,7 +46,9 @@ const Ctx = createContext<StoreValue | null>(null)
  * been given — Project work, for records from before it existed. A default
  * already offered and since removed is not brought back.
  */
-function withNewDefaults(snap: Snapshot): { snap: Snapshot; added: string[] } {
+function withNewDefaults(given: Snapshot): { snap: Snapshot; added: string[] } {
+  const renamed = renameDefaults(given.activities)
+  const snap = renamed === given.activities ? given : { ...given, activities: renamed }
   const known = new Set(snap.config.knownBoxes ?? [])
   const held = new Set(snap.activities.map((a) => a.id))
   const missing = DEFAULT_ACTIVITIES.filter((d) => !held.has(d.id) && !known.has(d.id))
@@ -90,7 +92,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
       (loadedSnap) => {
         if (!live) return
         const { snap, added } = withNewDefaults(loadedSnap)
-        if (added.length || snap.config !== loadedSnap.config) {
+        if (added.length || snap.config !== loadedSnap.config || snap.activities !== loadedSnap.activities) {
           void be.saveActivities(snap.activities).then(() => be.saveConfig(snap.config)).catch(() => undefined)
           setAddedBoxes(added)
         }
