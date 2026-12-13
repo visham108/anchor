@@ -121,14 +121,20 @@ export interface JournalEntry {
 }
 
 /**
- * A picture on a note. The bytes are kept apart from the note, on the device
- * and in the account's private photo store, under this id; the note carries
- * only the reference, so the record stays small and quick to load.
+ * An attachment on a note: a picture, a PDF or a document. The bytes are kept
+ * apart from the note, on the device and in the account's private store,
+ * under this id; the note carries only the reference, so the record stays
+ * small and quick to load. (Called a photo where it began, and still kept in
+ * a note's `photos`, so older notes and backups read unchanged.)
  */
 export interface PhotoRef {
   id: string
-  /** The image type, e.g. image/jpeg. */
+  /** The file's type, e.g. image/jpeg or application/pdf. */
   type: string
+  /** The file's name as it was attached. Pictures from an import have none. */
+  name?: string
+  /** Its size in bytes, when known. */
+  size?: number
 }
 
 export type DevoteeType = 'temple' | 'grhastha'

@@ -22,6 +22,8 @@ export const LIMITS = {
   place: 300,
   weather: 120,
   photos: 50,
+  /** An attachment's file name, as kept on the note. */
+  fileName: 200,
 } as const
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -67,17 +69,38 @@ export function safeTags(tags: string[]): string[] {
   return seen.length > LIMITS.tags ? seen.slice(0, LIMITS.tags) : seen.length === tags.length ? tags : seen
 }
 
-/** Pictures as the database keeps them: real ids, no repeats, at most fifty. */
+/** One attachment's name and size, kept only when they are what they say. */
+function safeRef(p: PhotoRef): PhotoRef {
+  const nameOk = p.name === undefined || (typeof p.name === 'string' && p.name.length <= LIMITS.fileName)
+  const sizeOk = p.size === undefined || (typeof p.size === 'number' && Number.isFinite(p.size) && p.size >= 0)
+  if (nameOk && sizeOk) return p
+  const out: PhotoRef = { id: p.id, type: p.type }
+  if (typeof p.name === 'string' && p.name) out.name = nameOk ? p.name : p.name.slice(0, LIMITS.fileName)
+  if (sizeOk && p.size !== undefined) out.size = p.size
+  return out
+}
+
+/** Attachments as the database keeps them: real ids, no repeats, at most fifty. */
 export function safePhotos(photos: PhotoRef[] | undefined): PhotoRef[] | undefined {
   if (!photos) return photos
   const seen = new Set<string>()
-  const out = photos.filter((p) => {
-    if (!p || !isUuid(p.id) || typeof p.type !== 'string' || seen.has(p.id)) return false
+  let changed = false
+  const out: PhotoRef[] = []
+  for (const p of photos) {
+    if (!p || !isUuid(p.id) || typeof p.type !== 'string' || seen.has(p.id)) {
+      changed = true
+      continue
+    }
     seen.add(p.id)
-    return true
-  })
-  if (out.length > LIMITS.photos) out.length = LIMITS.photos
-  return out.length === photos.length ? photos : out
+    const kept = safeRef(p)
+    if (kept !== p) changed = true
+    out.push(kept)
+  }
+  if (out.length > LIMITS.photos) {
+    out.length = LIMITS.photos
+    changed = true
+  }
+  return changed ? out : photos
 }
 
 function cut(s: string | undefined, max: number): string | undefined {

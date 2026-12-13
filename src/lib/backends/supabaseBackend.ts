@@ -152,8 +152,13 @@ export function photoPath(userId: string, id: string): string {
 function readPhotos(raw: unknown): PhotoRef[] | undefined {
   if (!Array.isArray(raw) || !raw.length) return undefined
   const out = raw
-    .filter((p): p is { id: string; type?: unknown } => Boolean(p) && typeof p.id === 'string')
-    .map((p) => ({ id: p.id, type: typeof p.type === 'string' ? p.type : 'image/jpeg' }))
+    .filter((p): p is { id: string; type?: unknown; name?: unknown; size?: unknown } => Boolean(p) && typeof p.id === 'string')
+    .map((p) => {
+      const ref: PhotoRef = { id: p.id, type: typeof p.type === 'string' ? p.type : 'image/jpeg' }
+      if (typeof p.name === 'string' && p.name) ref.name = p.name
+      if (typeof p.size === 'number' && Number.isFinite(p.size)) ref.size = p.size
+      return ref
+    })
   return out.length ? out : undefined
 }
 
@@ -381,7 +386,8 @@ export class SupabaseBackend implements Backend {
         if (!blob) return
         const r = await c.storage.from(PHOTO_BUCKET).upload(photoPath(u, item.id), blob, {
           upsert: true,
-          contentType: item.type || blob.type || 'image/jpeg',
+          // The type the note gave it; an older queued picture may carry none.
+          contentType: item.type || blob.type || 'application/octet-stream',
           cacheControl: '31536000',
         })
         return checkStorage(r.error)
