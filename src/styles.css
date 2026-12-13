@@ -1743,25 +1743,39 @@ input.eIn:hover { background: var(--track) }
 
 /* ────────────────────────────── settings ───────────────────────────── */
 
-/* A long page, read like a document: hairlines between sections, and its
-   contents kept beside it on a wide screen. */
-.setLayout { display: grid; grid-template-columns: minmax(0, 12em) minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); align-items: start }
-.setIndex { position: sticky; top: 28px; display: grid; gap: 2px }
+/* A long page, grouped: each section is a panel of its own, and its
+   contents are kept beside it on a wide screen as a column of pills. */
+.setLayout { display: grid; grid-template-columns: minmax(0, 13em) minmax(0, 1fr); gap: clamp(24px, 3.4vw, 48px); align-items: start }
+.setIndex {
+  position: sticky; top: 24px; display: grid; gap: 4px; padding: 8px; border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--s1) 72%, transparent); box-shadow: var(--edge);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+}
 .setIndex button {
-  justify-content: flex-start; min-height: 36px; padding: 0 14px; border: 0;
-  background: transparent; color: var(--mute); font-size: 14px; text-align: left;
+  justify-content: flex-start; min-height: 38px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--mute); font-size: var(--t-2); text-align: left; white-space: nowrap;
+  transition: background-color .2s var(--ease), color .2s var(--ease);
 }
 .setIndex button:hover:not([disabled]) { color: var(--ink); background: var(--track); border: 0 }
 .setIndex button:active:not([disabled]) { transform: none }
-.setIndex button[aria-current] { color: var(--ink); background: var(--track) }
-.setIndex button[aria-current]::before { content: ''; width: 6px; height: 6px; margin-right: 10px; border-radius: 50%; background: var(--gold) }
-.sets { display: grid; min-width: 0; max-width: 880px }
-.block { display: grid; gap: 20px; padding: 40px 0; border-top: 1px solid var(--line); scroll-margin-top: 24px }
-.block:first-child { padding-top: 0; border-top: 0 }
-.blockHead h2 { font-size: 34px; font-weight: 500 }
+.setIndex button[aria-current] { color: var(--ink); background: var(--s2); box-shadow: var(--edge), 0 2px 6px -3px light-dark(rgba(20, 26, 51, .25), rgba(0, 0, 0, .6)); font-weight: 600 }
+.setIndex button[aria-current]::before { content: ''; flex: none; width: 6px; height: 6px; margin-right: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px var(--goldwash) }
+.sets { display: grid; gap: 18px; min-width: 0; max-width: 880px }
+.block {
+  display: grid; gap: 22px; padding: clamp(22px, 3vw, 34px); border-radius: var(--r-hero);
+  background: var(--s1); box-shadow: var(--lift); scroll-margin-top: 24px;
+}
+.blockHead h2 { font-size: var(--t-6); font-weight: 500; line-height: 1.15 }
 .blockHead h2:focus { outline: none }
-.blockHead .cap { margin-top: 8px }
-.setFoot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 26px; margin: 0; border-top: 1px solid var(--line) }
+.blockHead .cap { margin-top: 6px; max-width: 62ch }
+/* Set apart: the one panel that takes things away wears the danger tint. */
+#set-danger {
+  margin-top: 18px;
+  background: color-mix(in srgb, var(--danger) 5%, var(--s1));
+  box-shadow: var(--edge), inset 0 0 0 1px color-mix(in srgb, var(--danger) 22%, transparent);
+}
+#set-danger .blockHead h2 { color: var(--danger) }
+.setFoot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 6px 0; margin: 0 }
 .big { font-size: 16px; margin: 0 }
 .warn {
   margin: 0; padding: 12px 16px; border-radius: 16px; font-size: 14px;
@@ -1777,7 +1791,7 @@ input.eIn:hover { background: var(--track) }
 
 .boxes { list-style: none; margin: 0; padding: 0; display: grid }
 .boxes li {
-  display: grid; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line);
+  display: grid; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   grid-template-columns: auto auto minmax(0, 1fr) minmax(13em, auto) auto auto;
 }
 .boxes li.boxHead { padding: 0 0 8px; border-bottom-color: var(--line2); color: var(--mute); font-size: 12px; font-weight: 500 }
@@ -1809,11 +1823,11 @@ label.on { display: inline-flex; align-items: center; gap: 8px; font-size: 14px 
 
 .drop {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
-  padding: 26px; border-radius: 22px; border: 1.5px dashed var(--line2); color: var(--mute);
-  background: var(--panel2);
+  padding: 28px; border-radius: var(--r-card); border: 1.5px dashed var(--line2); color: var(--mute);
+  background: var(--panel2); transition: border-color .2s var(--ease), background-color .2s var(--ease);
 }
 .drop input[type=file] { display: none }
-.prev { display: grid; gap: 12px; padding: 18px 20px; border-radius: 22px; border: 1px solid color-mix(in srgb, var(--gold) 34%, transparent); background: var(--goldwash) }
+.prev { display: grid; gap: 12px; padding: 20px 22px; border-radius: var(--r-card); border: 0; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent); background: var(--goldwash) }
 .prev h4 { font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--mute); letter-spacing: 0 }
 .conf { display: grid; gap: 6px }
 .conf ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px }
@@ -1880,8 +1894,15 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   }
   .eName .ds { display: none }
   .eStat { font-size: 12.5px }
-  .setLayout { grid-template-columns: minmax(0, 1fr) }
-  .setIndex { display: none }
+  .setLayout { grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .setIndex {
+    top: 10px; z-index: 6; display: flex; gap: 2px; padding: 5px; border-radius: 999px;
+    overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+    background: color-mix(in srgb, var(--s1) 80%, transparent); box-shadow: var(--lift);
+  }
+  .setIndex::-webkit-scrollbar { display: none }
+  .setIndex button { flex: none; min-height: 36px; padding: 0 14px }
+  .block { scroll-margin-top: 72px }
   .sadGrid { grid-template-columns: minmax(0, 1fr) }
   .scorePanel { position: static; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start }
   .immersion { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 22px }

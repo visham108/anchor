@@ -131,8 +131,18 @@ function Contents() {
     }
   }, [])
 
+  // On a narrow screen the list is one sideways row: keep the marked pill in view.
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const row = nav.current
+    const on = row?.querySelector<HTMLElement>('[aria-current]')
+    if (!row || !on || row.scrollWidth <= row.clientWidth) return
+    const left = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2
+    row.scrollTo({ left: Math.max(0, left), behavior: 'smooth' })
+  }, [here])
+
   return (
-    <nav className="setIndex" aria-label="Settings sections">
+    <nav className="setIndex" aria-label="Settings sections" ref={nav}>
       {SECTIONS.map((t) => (
         <button
           key={t}
