@@ -43,7 +43,10 @@ export interface CategoryTally {
   key: CategoryKey
   name: string
   want: number
+  /** Minutes toward the minimums: each box counted only up to its own. */
   got: number
+  /** Every minute given in the category, beyond the minimums included. */
+  given: number
   /** Boxes in the category, asked for today or not. */
   boxes: number
 }
@@ -57,6 +60,7 @@ export function tallyCategories(activities: Activity[], day: Day, config: Config
         name: CATEGORIES[key],
         want: items.reduce((n, a) => n + target(a, day, config), 0),
         got: items.reduce((n, a) => n + Math.min(mins(a, day), target(a, day, config)), 0),
+        given: items.reduce((n, a) => n + (a.enabled ? mins(a, day) : 0), 0),
         boxes: items.length,
       }
     })
@@ -200,7 +204,7 @@ export function Mala({
             >
               <span className="dot" style={{ background: `var(--${t.key})` }} />
               <span className="nm">{t.name}</span>
-              <span className="ct">{t.want ? `${hm(t.got)} of ${hm(t.want)}` : 'resting'}</span>
+              <span className="ct">{t.want ? `${hm(t.got)} of ${hm(t.want)}` : t.given > 0 ? `resting, ${hm(t.given)} given` : 'resting'}</span>
             </button>
           </li>
         ))}

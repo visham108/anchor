@@ -1,7 +1,7 @@
 /* The one-line summaries a folded card on Today shows in its header, so the
    page reads as the day it records before anything is opened. */
 import type { Config, Day, MorningProgram } from '../types'
-import { isTime } from '../date'
+import { hm, isTime } from '../date'
 import { japaRoundTarget } from '../day'
 import { programBreakdown } from './scoring'
 
@@ -49,4 +49,15 @@ export function scoreSummary(overall: number | null, immersion: number): string 
   ].filter(Boolean) as string[]
   const s = parts.join(', ')
   return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+/**
+ * A folded group of boxes: everything given in it first, then where its
+ * minimums stand. What was given past a minimum counts in the total, so an
+ * hour at the gym against a 45-minute minimum reads as the hour it was.
+ */
+export function groupSummary({ given, got, want }: { given: number; got: number; want: number }): string {
+  if (want === 0) return given > 0 ? `${hm(given)} given, resting today` : 'Resting today'
+  if (got >= want) return `${hm(given)} given, every minimum met`
+  return `${hm(given)} given, ${hm(want - got)} still open`
 }

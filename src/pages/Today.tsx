@@ -15,7 +15,7 @@ import {
   target, toward, withJapaMinutes, withMinutes, withProgram,
 } from '../lib/day'
 import { immersionBase, immersionPct, routineMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
-import { japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
+import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
@@ -379,7 +379,7 @@ export function Today() {
               style={{ ['--c' as string]: `var(--${g.key})` }}
               lead={<GroupRing got={g.got} want={g.want} />}
               title={g.name}
-              summary={g.want === 0 ? 'Resting today' : g.got >= g.want ? `${hm(g.got)}, every minimum met` : `${hm(g.got)} of ${hm(g.want)}`}
+              summary={groupSummary(g)}
               open={isOpen(g.key)}
               onToggle={() => toggle(g.key)}
             >
@@ -510,7 +510,7 @@ function Entry({
           </svg>
         )}
         {resting
-          ? 'Resting today'
+          ? m > 0 ? `Resting today, ${hm(m)} given` : 'Resting today'
           : complete
             ? over > 0 ? `Minimum met, ${hm(over)} beyond` : 'Minimum met'
             : `${hm(t - m)} to go`}

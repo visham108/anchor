@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { japaStatus, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../../src/lib/sadhana/summaries'
+import { groupSummary, japaStatus, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../../src/lib/sadhana/summaries'
 import { DEFAULT_CONFIG, EMPTY_PROGRAM } from '../../src/lib/types'
 import { blankDay } from '../../src/lib/day'
 
@@ -51,5 +51,24 @@ describe('score summary', () => {
     expect(scoreSummary(92.44, 18.21)).toBe('Score 92.4, sādhana immersion 18.2%')
     expect(scoreSummary(80, 0)).toBe('Score 80.0')
     expect(scoreSummary(null, 5)).toBe('Sādhana immersion 5.0%')
+  })
+})
+
+describe('group summary', () => {
+  it('leads with everything given, beyond the minimums included', () => {
+    expect(groupSummary({ given: 65, got: 45, want: 45 })).toBe('1h 05m given, every minimum met')
+    expect(groupSummary({ given: 45, got: 45, want: 45 })).toBe('45m given, every minimum met')
+  })
+
+  it('says what is still open when a minimum is not met', () => {
+    expect(groupSummary({ given: 0, got: 0, want: 45 })).toBe('0m given, 45m still open')
+    // One box over its minimum, another under it: the total is the hour and
+    // more given, and what is open is the other box's shortfall.
+    expect(groupSummary({ given: 95, got: 60, want: 75 })).toBe('1h 35m given, 15m still open')
+  })
+
+  it('names a resting day, with the time given on it', () => {
+    expect(groupSummary({ given: 0, got: 0, want: 0 })).toBe('Resting today')
+    expect(groupSummary({ given: 65, got: 0, want: 0 })).toBe('1h 05m given, resting today')
   })
 })

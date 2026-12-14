@@ -576,3 +576,42 @@ test('a note is written once the notes are opened', async ({ page }) => {
   await page.getByRole('button', { name: 'Save note' }).click()
   await expect(page.locator('#notes-fold .chead .lab')).toHaveText('1 so far')
 })
+
+test('a folded group counts all the time given, beyond its minimum too', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Gym minutes').fill('65')
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await expect(page.locator('#cat-b .chead .lab')).toHaveText('1h 05m given, every minimum met')
+})
+
+test('on a gym rest day the gym still takes time, and says so', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const stats = page.locator('.stats')
+  const beyond = stats.locator('div', { hasText: 'Beyond minimums' }).locator('dd')
+  await expect(beyond).toHaveText('0m')
+
+  await page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Gym rest' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: 'Gym' })
+  await expect(row).toContainText('Resting today')
+  await row.getByLabel('Gym minutes').fill('65')
+  await expect(row).toContainText('Resting today, 1h 05m given')
+  await expect(beyond).toHaveText('1h 05m')
+
+  await page.getByRole('button', { name: 'Body', exact: true }).click()
+  await expect(page.locator('#cat-b .chead .lab')).toHaveText('1h 05m given, resting today')
+})
+
+test('a non-work day still takes every box, against its non-work minimums', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Non-work day' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: 'Professional work' })
+  await expect(row).toContainText('of 30 min')
+  await row.getByLabel('Professional work minutes').fill('50')
+  await expect(row).toContainText('Minimum met, 20m beyond')
+
+  await page.waitForTimeout(900) // the store writes a moment after the keystroke
+  await page.reload()
+  await unfold(page)
+  await expect(page.getByLabel('Professional work minutes')).toHaveValue('50')
+  await expect(page.getByRole('listitem').filter({ hasText: 'Professional work' })).toContainText('of 30 min')
+})
