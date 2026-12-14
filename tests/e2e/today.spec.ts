@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { unfold } from './fold'
 
 /**
  * These run on this device only — IndexedDB, no account, no network — which is
@@ -11,9 +12,11 @@ const DVADASI_FAST = '2026-11-21'
 /** An ordinary day a fortnight clear of either. */
 const REGULAR = '2026-11-12'
 
-async function open(page: Page, hash = '') {
+/** Opens a day with its cards open, unless the test is about the folding. */
+async function open(page: Page, hash = '', { folded = false } = {}) {
   await page.goto(hash ? `/#/${hash}` : '/#/today')
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
+  if (!folded) await unfold(page)
 }
 
 test('logging minutes moves the mālā, the totals and the chips', async ({ page }) => {
@@ -176,7 +179,7 @@ test('a note is saved, tagged and shown under today', async ({ page }) => {
   await page.getByLabel('Today’s note').fill('Heard the Bhāgavatam class twice. #hearing')
   await page.getByRole('button', { name: 'Save note' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Notes today' })).toBeVisible()
+  await expect(page.locator('#notes-fold .chead .lab')).toHaveText('1 so far')
   const note = page.locator('.jcard').first()
   await expect(note).toContainText('Heard the Bhāgavatam class twice.')
   await expect(note).toContainText('#hearing')
@@ -189,6 +192,7 @@ test('what is entered survives a reload', async ({ page }) => {
 
   await page.waitForTimeout(900) // the store writes a moment after the keystroke
   await page.reload()
+  await unfold(page)
 
   await expect(page.getByLabel('Reading minutes')).toHaveValue('45')
 })
@@ -342,9 +346,11 @@ test('before noon, the bedtime on today is last night’s, and is filed on the d
 
   // 9 December holds it, as its own late night…
   await page.goto('/#/day/2026-12-09')
+  await unfold(page)
   await expect(page.getByLabel('In bed at')).toHaveValue('02:30')
   // Today still shows it, as last night's.
   await page.goto('/#/today')
+  await unfold(page)
   await expect(page.getByLabel('Last night, in bed at')).toHaveValue('02:30')
 })
 
@@ -361,10 +367,13 @@ test('a half-written note survives leaving the page, and stays with its own day'
 
   await page.goto('/#/insights')
   await page.goto(`/#/day/${REGULAR}`)
+  await unfold(page)
   await expect(page.getByLabel('Today’s note')).toHaveValue('Half a thought about the class')
 
   // The day before has its own, empty field: nothing typed here goes there.
   await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByRole('button', { name: 'Notes for that day' })).toBeVisible()
+  await unfold(page)
   await expect(page.getByLabel('Today’s note')).toHaveValue('')
 })
 
@@ -479,10 +488,91 @@ test('Bloop is a switch: red when on, a note to go with it, and never in the sco
   await page.getByPlaceholder('What led to it').fill('Late night')
   await page.waitForTimeout(900) // the store writes a moment after the keystroke
   await page.reload()
+  await unfold(page)
   await expect(page.getByRole('switch', { name: 'Bloop' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByPlaceholder('What led to it')).toHaveValue('Late night')
 
   await page.getByRole('switch', { name: 'Bloop' }).click()
   await expect(page.getByRole('switch', { name: 'Bloop' })).toHaveAttribute('aria-checked', 'false')
   await expect(page.getByPlaceholder('What led to it')).toHaveCount(0)
+})
+
+test('every card on the day starts folded, each saying where it stands', async ({ page }) => {
+  await open(page, `day/${REGULAR}`, { folded: true })
+  const toggles = page.locator('.fold .cToggle')
+  // Four sādhana cards, a group per category, and the notes.
+  await expect(toggles).toHaveCount(4 + (await page.locator('.cgroup').count()) + 1)
+  for (const t of await toggles.all()) await expect(t).toHaveAttribute('aria-expanded', 'false')
+
+  await expect(page.getByLabel('Woke at')).toBeHidden()
+  await expect(page.getByLabel('Japa rounds')).toBeHidden()
+  await expect(page.getByLabel('Reading minutes')).toBeHidden()
+  await expect(page.getByLabel('Today’s note')).toBeHidden()
+  await expect(page.locator('.score')).toBeHidden()
+  await expect(page.locator('.immersion')).toBeHidden()
+  for (const body of await page.locator('.foldBody').all()) await expect(body).toBeHidden()
+
+  await expect(page.locator('#sad-wake')).toContainText('Not recorded yet')
+  await expect(page.locator('#sad-japa')).toContainText('Not recorded yet')
+  await expect(page.locator('#sad-program')).toContainText('0 of 100 points')
+  await expect(page.locator('#notes-fold')).toContainText('Whatever is worth keeping')
+})
+
+test('a card opens when tapped, closes when tapped again, and its summary follows', async ({ page }) => {
+  await open(page, `day/${REGULAR}`, { folded: true })
+  const japa = page.getByRole('button', { name: 'Japa', exact: true })
+  await japa.click()
+  await expect(japa).toHaveAttribute('aria-expanded', 'true')
+  await page.getByLabel('Japa rounds').fill('12')
+  await expect(page.locator('#sad-japa .chead .lab')).toHaveText('12 of 16 rounds')
+
+  await japa.click()
+  await expect(japa).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByLabel('Japa rounds')).toBeHidden()
+  await expect(page.locator('#sad-score .chead .lab')).toContainText(/^Score \d+\.\d, sādhana immersion \d+\.\d%$/)
+
+  // The whole header row is the place to tap, not only the name.
+  await page.locator('#sad-wake .chead').click({ position: { x: 12, y: 50 } })
+  await expect(page.getByLabel('Woke at')).toBeVisible()
+})
+
+test('another day opens folded again', async ({ page }) => {
+  await open(page, `day/${REGULAR}`, { folded: true })
+  await page.getByRole('button', { name: 'Morning program' }).click()
+  await expect(page.getByRole('button', { name: 'Morning program' })).toHaveAttribute('aria-expanded', 'true')
+
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByRole('button', { name: 'Morning program' })).toHaveAttribute('aria-expanded', 'false')
+  await page.getByRole('button', { name: 'Next day' }).click()
+  await expect(page.getByRole('button', { name: 'Morning program' })).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('a chip asking for a box opens its group and puts the cursor in it', async ({ page }) => {
+  await open(page, `day/${REGULAR}`, { folded: true })
+  await page.locator('.asking .chip').first().click()
+  const field = page.locator('input.eIn:focus')
+  await expect(field).toHaveCount(1)
+  await expect(field).toBeVisible()
+  const group = page.locator('.cgroup', { has: field })
+  await expect(group.locator('.cToggle')).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('Enter in the last box of a group opens the next group', async ({ page }) => {
+  await open(page, `day/${REGULAR}`, { folded: true })
+  const first = page.locator('.cgroup').first()
+  await first.locator('.cToggle').click()
+  const last = first.locator('input.eIn').last()
+  await last.fill('5')
+  await last.press('Enter')
+  const second = page.locator('.cgroup').nth(1)
+  await expect(second.locator('.cToggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(second.locator('input.eIn').first()).toBeFocused()
+})
+
+test('a note is written once the notes are opened', async ({ page }) => {
+  await open(page, `day/${REGULAR}`, { folded: true })
+  await page.getByRole('button', { name: 'Notes for that day' }).click()
+  await page.getByLabel('Today’s note').fill('A quiet morning #calm')
+  await page.getByRole('button', { name: 'Save note' }).click()
+  await expect(page.locator('#notes-fold .chead .lab')).toHaveText('1 so far')
 })

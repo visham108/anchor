@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { unfold } from './fold'
 
 /**
  * Dictation goes through the browser's own speech recogniser, which a test
@@ -315,6 +316,7 @@ test.describe('in the journal', () => {
 
 test('a note for the day can be spoken, and Ctrl or ⌘ with Enter saves it', async ({ page }) => {
   await page.goto('/#/today')
+  await unfold(page)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   const box = page.getByLabel('Today’s note')
   const band = page.locator('section.notes')

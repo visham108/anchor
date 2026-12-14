@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
+import { unfold } from './fold'
 
 /**
  * Insights reads what the other two screens wrote, so each test puts the
@@ -22,6 +23,7 @@ test.beforeEach(async ({ page }) => {
 
 async function logMinutes(page: Page, box: string, minutes: number) {
   await page.goto(`/#/day/${DAY}`)
+  await unfold(page)
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
   await page.getByLabel(`${box} minutes`).fill(String(minutes))
   await expect(page.getByRole('listitem').filter({ hasText: box })).toContainText(/Minimum met|left/)
@@ -136,8 +138,10 @@ test('on a wide screen, two charts side by side start their plots on one line', 
 test('the Day lens sets a period against the one before', async ({ page }) => {
   // 4 December is in the last 7 days; 28 November in the 7 before them.
   await page.goto('/#/day/2026-11-28')
+  await unfold(page)
   await page.getByLabel('Reading minutes').fill('60')
   await page.goto('/#/day/2026-12-04')
+  await unfold(page)
   await page.getByLabel('Reading minutes').fill('30')
   await page.getByLabel('Professional study minutes').fill('90')
   await page.waitForTimeout(600)
@@ -212,6 +216,7 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
 
 test('the Sādhana lens scores what was entered, and says what it counted', async ({ page }) => {
   await page.goto(`/#/day/${DAY}`)
+  await unfold(page)
   await page.getByLabel('Japa rounds').fill('16')
 
   await openInsights(page, 'Sādhana')
@@ -294,6 +299,7 @@ test('a backwards pair is read as the pair the other way round', async ({ page }
 
 test('the Sādhana lens gives total immersion, and sādhana as a part of it', async ({ page }) => {
   await page.goto(`/#/day/${DAY}`)
+  await unfold(page)
   await page.getByLabel('Japa rounds').fill('16')
   await page.getByLabel('Professional work minutes').fill('120')
 
@@ -310,6 +316,7 @@ test('the Sādhana lens gives total immersion, and sādhana as a part of it', as
 
 test('the period summary switches between the average and the median', async ({ page }) => {
   await page.goto(`/#/day/${DAY}`)
+  await unfold(page)
   await page.getByLabel('Japa rounds').fill('16')
   await openInsights(page, 'Sādhana')
   await page.getByText('More on the score').click()
@@ -324,6 +331,7 @@ test('the period summary switches between the average and the median', async ({ 
 
 test('the indicators can be read by day, week, month or year', async ({ page }) => {
   await page.goto(`/#/day/${DAY}`)
+  await unfold(page)
   await page.getByLabel('Japa rounds').fill('16')
   await openInsights(page, 'Sādhana')
 
@@ -341,6 +349,7 @@ test('the indicators can be read by day, week, month or year', async ({ page }) 
 
 test('the daily entries open the day they stand for', async ({ page }) => {
   await page.goto(`/#/day/${DAY}`)
+  await unfold(page)
   await page.getByLabel('Japa rounds').fill('17')
   await openInsights(page, 'Sādhana')
 

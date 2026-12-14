@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { unfold } from './fold'
 
 /**
  * Home reads what Today wrote, so the record goes in through Today's own
@@ -12,6 +13,7 @@ test.beforeEach(async ({ page }) => {
 
 async function logDay(page: Page, date: string, rounds: number, woke: string) {
   await page.goto(`/#/day/${date}`)
+  await unfold(page)
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
   await page.getByLabel('Woke at').fill(woke)
   await page.getByLabel('Japa rounds', { exact: true }).fill(String(rounds))
@@ -27,7 +29,7 @@ test('a new record opens on a welcome, with no empty figures, and a way into tod
   await expect(page.getByRole('link', { name: 'Bring your history across' })).toHaveAttribute('href', '#/settings?go=import')
   await page.getByRole('link', { name: 'Start today' }).click()
   await expect(page).toHaveURL(/#\/today$/)
-  await expect(page.getByLabel('Woke at')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Wake and bed' })).toBeVisible()
 })
 
 test('the figures read the record, and the window switches and is remembered', async ({ page }) => {
@@ -69,6 +71,7 @@ test('the week opens each day, and today, for catching up', async ({ page }) => 
 
 test('a bloop today shows on its card, in words as well as colour', async ({ page }) => {
   await page.goto('/#/today')
+  await unfold(page)
   await page.getByRole('switch', { name: 'Bloop' }).click()
   await page.waitForTimeout(700)
   await page.goto('/#/')
@@ -124,6 +127,7 @@ test('on a phone the figures are whole cards, one at a time, with dots to move b
 
 test('the bloop card counts the days since the last one, and says when it was', async ({ page }) => {
   await page.goto('/#/day/2026-12-09')
+  await unfold(page)
   await page.getByRole('switch', { name: 'Bloop' }).click()
   await page.waitForTimeout(700)
   await page.goto('/#/')

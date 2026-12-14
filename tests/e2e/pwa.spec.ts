@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { unfold } from './fold'
 
 /**
  * Anchor has to be installable and it has to open with no network. Both are
@@ -100,6 +101,7 @@ test('the service worker takes over and the app opens offline', async ({ page, c
 
     // A hash route offline is the same document, so it has to work as well.
     await page.goto('/#/today')
+    await unfold(page)
     await expect(page.getByLabel('Woke at')).toBeVisible()
     await page.goto('/#/insights')
     await expect(page.getByRole('heading', { name: 'Insights', level: 1 })).toBeVisible()

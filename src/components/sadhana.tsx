@@ -8,6 +8,7 @@ import {
 } from '../lib/sadhana/scoring'
 import { immersionBase, immersionPct, sadhanaMinutes, sadhanaShare, type ImmersionInputs } from '../lib/sadhana/immersion'
 import { Stepper } from './ui'
+import { japaStatus } from '../lib/sadhana/summaries'
 import { plural } from '../lib/plural'
 
 const COMPONENT_LABELS: Record<ScoreComponent, string> = {
@@ -156,20 +157,11 @@ export function JapaStrand({ day, config, onChange }: {
     onChange((d) => withJapaRounds(d, r, config))
   }
 
-  const status = day.japaRounds == null
-    ? `Full marks at ${goal}`
-    : beyond > 0
-      ? `Full marks, and ${beyond} beyond`
-      : rounds >= goal
-        ? 'Full marks'
-        : `${goal - rounds} to go of ${goal}`
+  const status = japaStatus(day, config)
 
   return (
     <div className="japa">
-      <div className="japaHead">
-        <label htmlFor="rounds">Japa rounds</label>
-        <span className={beyond > 0 ? 'hint gold' : 'hint'}>{status}</span>
-      </div>
+      <p className={beyond > 0 ? 'japaHead hint gold' : 'japaHead hint'}>{status}</p>
       <div className="strand" aria-hidden="true" style={{ ['--n' as string]: goal }}>
         {Array.from({ length: goal }, (_, i) => (
           <span
@@ -219,7 +211,6 @@ export function MorningProgramLamps({
   return (
     <div className="program">
       <div className="progHead">
-        <h3>Morning program</h3>
         <span className="den" aria-label={`${got} of 100 points`}>
           {got}<span>/100</span>
         </span>

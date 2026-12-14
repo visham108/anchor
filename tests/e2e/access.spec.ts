@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { unfold } from './fold'
 
 /**
  * What a keyboard or a screen reader meets: page titles, the live region,
@@ -14,8 +15,10 @@ test('every page has its own title', async ({ page }) => {
   await page.goto('/#/')
   await expect(page).toHaveTitle('Home · Anchor')
   await page.goto('/#/today')
+  await unfold(page)
   await expect(page).toHaveTitle(/^Today, \d{1,2} [A-Z][a-z]+ · Anchor$/)
   await page.goto('/#/day/2026-11-12')
+  await unfold(page)
   await expect(page).toHaveTitle(/^12 November( 2026)? · Anchor$/)
   await page.goto('/#/journal')
   await expect(page).toHaveTitle('Journal · Anchor')

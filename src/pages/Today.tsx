@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
   Immersion, JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
@@ -8,12 +8,14 @@ import {
 import { DateField, Info, NumberField, SkyBand, Toggle } from '../components/ui'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { Thread } from '../components/Thread'
+import { Fold } from '../components/Fold'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
 import {
   BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
   target, toward, withJapaMinutes, withMinutes, withProgram,
 } from '../lib/day'
-import { routineMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
+import { immersionBase, immersionPct, routineMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
+import { japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
@@ -70,6 +72,12 @@ export function Today() {
   )
 
   const score = useMemo(() => scoreDay(day, config, minutesOf), [day, config, minutesOf])
+  const spiritual = spiritualMinutes(boxes, minutesOf)
+  const routineTotal = routineMinutes(day, config, minutesOf, boxes)
+  const sadhanaPct = immersionPct(
+    { japaRounds: day.japaRounds, spiritualMinutes: spiritual, minutesPerRound: config.minutesPerRound },
+    immersionBase(day, config),
+  )
   const open = openMinutes(boxes, day, config)
   const engaged = logged(boxes, day)
   // What was given splits exactly in two: the part that went toward a
@@ -89,21 +97,44 @@ export function Today() {
   const dayMonth = when.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })
   const thisYear = date.slice(0, 4) === today.slice(0, 4)
 
+  /* Every card on the page starts folded — the sādhana cards, each group of
+     boxes, the notes — so the page opens as a short list that says where the
+     day stands, and a card opens when it is asked for. Opening the page again,
+     or moving to another day, folds them all again. */
+  const [openFor, setOpenFor] = useState(date)
+  const [opened, setOpened] = useState<Set<string>>(() => new Set())
+  if (openFor !== date) {
+    setOpenFor(date)
+    setOpened(new Set())
+  }
+  const toggle = (key: string) =>
+    setOpened((s) => {
+      const n = new Set(s)
+      if (n.has(key)) n.delete(key)
+      else n.add(key)
+      return n
+    })
+  const isOpen = (key: string) => opened.has(key)
+  const openFold = useCallback(
+    (key: string) => setOpened((s) => (s.has(key) ? s : new Set([...s, key]))),
+    [],
+  )
+
   const listRef = useRef<HTMLDivElement>(null)
   const focusBox = useCallback((id: string) => {
     const el = listRef.current?.querySelector<HTMLInputElement>(`#box-${id}`)
     if (!el) return
     const group = el.closest<HTMLElement>('.cgroup')?.dataset.cat
-    if (group) setShut((s) => (s.has(group) ? new Set([...s].filter((k) => k !== group)) : s))
+    if (group) openFold(group)
     requestAnimationFrame(() => {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' })
       el.focus({ preventScroll: true })
     })
-  }, [])
+  }, [openFold])
   const focusCategory = useCallback((key: CategoryKey) => {
-    setShut((s) => (s.has(key) ? new Set([...s].filter((k) => k !== key)) : s))
+    openFold(key)
     listRef.current?.querySelector(`#cat-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [])
+  }, [openFold])
 
   /* Enter moves to the next box down the page: the next entry field in
      document order, whichever category it sits in. */
@@ -115,10 +146,10 @@ export function Today() {
     const group = next.closest<HTMLElement>('.cgroup')?.dataset.cat
     if (group) {
       // A folded group opens first, so the field can take the cursor.
-      setShut((s) => (s.has(group) ? new Set([...s].filter((k) => k !== group)) : s))
+      openFold(group)
       requestAnimationFrame(() => next.focus())
     } else next.focus()
-  }, [])
+  }, [openFold])
 
   /* The boxes, kept in their own order but gathered under their category.
      Order follows CATEGORIES, and within a group the box's own position. */
@@ -126,25 +157,6 @@ export function Today() {
     const tallies = tallyCategories(boxes, day, config)
     return tallies.map((t) => ({ ...t, items: boxes.filter((a) => a.category === t.key) }))
   }, [boxes, day, config])
-
-  /* A group whose minimums are already met, or that rests today, starts
-     folded, so the page opens on what is left to do. It is decided once per
-     day shown, never while a thread is being drawn. */
-  const [shutFor, setShutFor] = useState(date)
-  const [shut, setShut] = useState<Set<string>>(
-    () => new Set(groups.filter((g) => g.want === 0 || g.got >= g.want).map((g) => g.key)),
-  )
-  if (shutFor !== date) {
-    setShutFor(date)
-    setShut(new Set(groups.filter((g) => g.want === 0 || g.got >= g.want).map((g) => g.key)))
-  }
-  const toggleGroup = (key: string) =>
-    setShut((s) => {
-      const n = new Set(s)
-      if (n.has(key)) n.delete(key)
-      else n.add(key)
-      return n
-    })
 
   /* Not every unmet box, which at the start of a day is every box there is —
      the five asking for the most. The whole list is a scroll away. */
@@ -295,13 +307,35 @@ export function Today() {
         <div className="secHead">
           <h2 id="sadhana-h">
             Sādhana
-            <Info label="the sādhana section">The morning, the rounds and the score. Scores live here and nowhere else.</Info>
+            <Info label="the sādhana section">The morning, the rounds and the score. Scores live here and nowhere else. Tap a card to open it.</Info>
           </h2>
         </div>
         <div className="sadGrid">
-          <div className="panel instruments">
+          <Fold
+            id="sad-wake"
+            title="Wake and bed"
+            summary={wakeBedSummary(day.wakeAt, (lastNight?.day ?? day).sleepAt)}
+            open={isOpen('wake')}
+            onToggle={() => toggle('wake')}
+          >
             <WakeAndBed day={day} onChange={change} bed={lastNight} />
+          </Fold>
+          <Fold
+            id="sad-japa"
+            title="Japa"
+            summary={japaSummary(day, config)}
+            open={isOpen('japa')}
+            onToggle={() => toggle('japa')}
+          >
             <JapaStrand day={day} config={config} onChange={change} />
+          </Fold>
+          <Fold
+            id="sad-program"
+            title="Morning program"
+            summary={programSummary(day.morningProgram, day.blooped)}
+            open={isOpen('program')}
+            onToggle={() => toggle('program')}
+          >
             <MorningProgramLamps
               program={day.morningProgram}
               onChange={(next) => change((d) => withProgram(d, next, config))}
@@ -309,16 +343,18 @@ export function Today() {
               bloopNote={day.bloopNote}
               onBloop={(blooped, note) => change((d) => ({ ...d, blooped, bloopNote: note }))}
             />
-          </div>
-          <div className="panel scorePanel">
+          </Fold>
+          <Fold
+            id="sad-score"
+            title="Score and immersion"
+            summary={scoreSummary(score.overall, sadhanaPct)}
+            open={isOpen('score')}
+            onToggle={() => toggle('score')}
+            className="scoreFold"
+          >
             <ScoreCard score={score} />
-            <Immersion
-              day={day}
-              config={config}
-              spiritual={spiritualMinutes(boxes, minutesOf)}
-              total={routineMinutes(day, config, minutesOf, boxes)}
-            />
-          </div>
+            <Immersion day={day} config={config} spiritual={spiritual} total={routineTotal} />
+          </Fold>
         </div>
       </section>
 
@@ -326,7 +362,7 @@ export function Today() {
         <div className="secHead">
           <h2 id="boxes-h">
             Time boxes
-            <Info label="the time boxes">Drag a thread, or type the minutes. A group whose minimums are met folds away; tap its name to open it.</Info>
+            <Info label="the time boxes">Every group starts folded; tap its name to open it. Drag a thread, or type the minutes.</Info>
           </h2>
           <p>
             <b>{hm(engaged)}</b> given, <b>{hm(open)}</b> still open
@@ -335,34 +371,19 @@ export function Today() {
 
         <div className="groups" ref={listRef}>
           {groups.map((g) => (
-            <section
+            <Fold
               key={g.key}
               id={`cat-${g.key}`}
-              data-cat={g.key}
-              className={shut.has(g.key) ? 'cgroup shut' : 'cgroup'}
-              aria-labelledby={`cat-${g.key}-h`}
+              cat={g.key}
+              className="cgroup"
               style={{ ['--c' as string]: `var(--${g.key})` }}
+              lead={<GroupRing got={g.got} want={g.want} />}
+              title={g.name}
+              summary={g.want === 0 ? 'Resting today' : g.got >= g.want ? `${hm(g.got)}, every minimum met` : `${hm(g.got)} of ${hm(g.want)}`}
+              open={isOpen(g.key)}
+              onToggle={() => toggle(g.key)}
             >
-              <header className="chead">
-                <GroupRing got={g.got} want={g.want} />
-                <h3 id={`cat-${g.key}-h`}>
-                  <button
-                    type="button"
-                    className="cToggle"
-                    aria-expanded={!shut.has(g.key)}
-                    aria-controls={`cat-${g.key}-list`}
-                    onClick={() => toggleGroup(g.key)}
-                  >
-                    {g.name}
-                  </button>
-                </h3>
-                <span className="lab">
-                  {g.want === 0 ? 'Resting today' : g.got >= g.want ? `${hm(g.got)}, every minimum met` : `${hm(g.got)} of ${hm(g.want)}`}
-                </span>
-                <ChevronDown className="cChev" size={20} aria-hidden="true" />
-              </header>
-
-              <ul className="ledger" id={`cat-${g.key}-list`} hidden={shut.has(g.key)}>
+              <ul className="ledger">
                 {g.items.map((a) => (
                   <Entry
                     key={a.id}
@@ -375,12 +396,12 @@ export function Today() {
                   />
                 ))}
               </ul>
-            </section>
+            </Fold>
           ))}
         </div>
       </section>
 
-      <NoteBand key={date} date={date} isToday={isToday} />
+      <NoteBand key={date} date={date} isToday={isToday} open={isOpen('notes')} onToggle={() => toggle('notes')} />
     </div>
   )
 }
@@ -525,7 +546,7 @@ function Entry({
  * Quick capture: one field, inline #tags. Keyed on the date where it is used,
  * so a note typed on one day can never be saved under another.
  */
-function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
+function NoteBand({ date, isToday, open, onToggle }: { date: string; isToday: boolean; open: boolean; onToggle: () => void }) {
   const { journal, addEntry, removeEntry } = useStore()
   const toast = useToast()
   const [text, setText, clearText] = useDraft(`note:${date}`)
@@ -548,55 +569,62 @@ function NoteBand({ date, isToday }: { date: string; isToday: boolean }) {
   return (
     <section className="notes" aria-labelledby="notes-h">
       <div className="secHead">
-        <h2 id="notes-h">{mine.length ? (isToday ? 'Notes today' : 'Notes that day') : isToday ? 'A note for today' : 'A note for that day'}</h2>
-        <p>{mine.length ? `${mine.length} so far.` : 'Whatever is worth keeping.'}</p>
+        <h2 id="notes-h">Notes</h2>
       </div>
 
-      <div className="paper compose">
-        <textarea
-          ref={box}
-          id="note"
-          aria-label="Today’s note"
-          value={text}
-          placeholder="What happened, what you heard, what you want to remember."
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (isSaveKey(e)) {
-              e.preventDefault()
-              save()
-            }
-            if (e.key === 'Escape' && dictation.listening) dictation.stop()
-          }}
-        />
-        <TagPicker text={text} setText={setText} />
-        <div className="foot">
-          <DictationHint dictation={dictation}>
-            {['A #tag files it.', saveHint()].filter(Boolean).join(' ')}
-          </DictationHint>
-          <div className="row">
-            <DictateButton dictation={dictation} />
-            <button type="button" className="go" disabled={!text.trim() && !dictation.heard} onClick={save}>
-              Save note
-            </button>
+      <Fold
+        id="notes-fold"
+        title={isToday ? 'Notes for today' : 'Notes for that day'}
+        summary={mine.length ? `${mine.length} so far` : 'Whatever is worth keeping'}
+        open={open}
+        onToggle={onToggle}
+      >
+        <div className="paper compose">
+          <textarea
+            ref={box}
+            id="note"
+            aria-label="Today’s note"
+            value={text}
+            placeholder="What happened, what you heard, what you want to remember."
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (isSaveKey(e)) {
+                e.preventDefault()
+                save()
+              }
+              if (e.key === 'Escape' && dictation.listening) dictation.stop()
+            }}
+          />
+          <TagPicker text={text} setText={setText} />
+          <div className="foot">
+            <DictationHint dictation={dictation}>
+              {['A #tag files it.', saveHint()].filter(Boolean).join(' ')}
+            </DictationHint>
+            <div className="row">
+              <DictateButton dictation={dictation} />
+              <button type="button" className="go" disabled={!text.trim() && !dictation.heard} onClick={save}>
+                Save note
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {mine.length > 0 && (
-        <div className="dayNotes">
-          {mine.map((e) => (
-            <article key={e.id} className={e.pinned ? 'jcard pin' : 'jcard'}>
-              <div className="meta">
-                <time dateTime={e.at}>
-                  {new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-                </time>
-                {e.tags.length > 0 && <span className="tags">{e.tags.map((t) => `#${t}`).join(' ')}</span>}
-              </div>
-              <div className="jbody">{e.body}</div>
-            </article>
-          ))}
-        </div>
-      )}
+        {mine.length > 0 && (
+          <div className="dayNotes">
+            {mine.map((e) => (
+              <article key={e.id} className={e.pinned ? 'jcard pin' : 'jcard'}>
+                <div className="meta">
+                  <time dateTime={e.at}>
+                    {new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  </time>
+                  {e.tags.length > 0 && <span className="tags">{e.tags.map((t) => `#${t}`).join(' ')}</span>}
+                </div>
+                <div className="jbody">{e.body}</div>
+              </article>
+            ))}
+          </div>
+        )}
+      </Fold>
     </section>
   )
 }

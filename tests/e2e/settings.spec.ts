@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
+import { unfold } from './fold'
 
 /**
  * The import tests run synthetic files, shaped like the Sādhana tracker's and
@@ -36,6 +37,7 @@ test('a box can be renamed, recategorised, reordered and turned off', async ({ p
 
   // The change reaches Today, which is the point of the editor.
   await page.goto('/#/day/2026-11-12')
+  await unfold(page)
   await expect(page.getByRole('listitem').filter({ hasText: 'Śravaṇam' })).toContainText('45m')
   await expect(page.getByRole('listitem').filter({ hasText: 'Japa' })).toHaveCount(0)
 })
@@ -49,6 +51,7 @@ test('moving a box down moves it down on Today too', async ({ page }) => {
   await expect(names.nth(1)).toHaveValue('Japa')
 
   await page.goto('/#/day/2026-11-12')
+  await unfold(page)
   await expect(page.locator('.ledger li').first()).toContainText('Hearing')
 })
 
@@ -59,6 +62,7 @@ test('the Ekādaśī round count drives the japa minimum', async ({ page }) => {
   await expect(page.getByText('At 7.5 minutes a round, the box asks for 2h 30m.')).toBeVisible()
 
   await page.goto('/#/day/2026-12-04')
+  await unfold(page)
   await expect(page.getByRole('listitem').filter({ hasText: 'Japa' }).first()).toContainText('2h 30m')
 })
 
@@ -71,6 +75,7 @@ test('a non-work weekday changes what that day asks for', async ({ page }) => {
   await expect(page.getByText('Non-work: Thursday.')).toBeVisible()
 
   await page.goto('/#/day/2026-11-12')
+  await unfold(page)
   await expect(page.getByRole('listitem').filter({ hasText: 'Hearing' })).toContainText('1h 00m')
 })
 
@@ -297,11 +302,13 @@ test('a Sādhana tracker file takes its Ekādaśīs from the calendar', async ({
   await page.getByRole('button', { name: 'Bring it in' }).click()
   // 14 January 2026 is an Ekādaśī the file never marked.
   await page.goto('/#/day/2026-01-14')
+  await unfold(page)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('14')
   await expect(page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' }))
     .toHaveAttribute('aria-pressed', 'true')
   // And an ordinary day from the same file stays ordinary.
   await page.goto('/#/day/2026-01-20')
+  await unfold(page)
   await expect(page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' }))
     .toHaveAttribute('aria-pressed', 'false')
 })

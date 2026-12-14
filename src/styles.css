@@ -785,8 +785,7 @@ section.band { padding-bottom: 110px }
 
 .today > section { margin-bottom: clamp(52px, 6.6vw, 96px) }
 
-.sadGrid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; align-items: start }
-.instruments > * + * { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 26px }
+.sadGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start }
 
 .dials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px }
 .dial { display: flex; align-items: center; gap: 16px }
@@ -815,8 +814,7 @@ section.band { padding-bottom: 110px }
 }
 
 .japa { display: grid; gap: 14px }
-.japaHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px }
-.japaHead label { font-family: var(--serif); font-size: 26px; font-weight: 600; line-height: 1.1 }
+.japaHead { margin: 0 }
 .strand {
   position: relative; display: grid; align-items: center;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; padding: 4px 0;
@@ -894,7 +892,7 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
   .bloopSwitch[aria-checked=true] .knob { background: Highlight }
 }
 
-.scorePanel { display: grid; gap: 22px; position: sticky; top: 24px }
+.scoreFold .foldBody { display: grid; gap: 22px }
 .score { display: grid; gap: 16px }
 .scoreTop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px }
 .scoreTop .n {
@@ -925,8 +923,9 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .immersion .v { font-family: var(--serif); font-size: 38px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums }
 
 .groups { display: grid; gap: 14px }
-/* Each category is a card that opens and folds; its ring says how far along. */
-.cgroup {
+/* Every card on Today opens and folds. A category's ring says how far along;
+   the line under a card's name says where it stands while it is folded. */
+.fold {
   scroll-margin-top: 28px; background: var(--s1); border-radius: var(--r-card); box-shadow: var(--lift);
   padding: 6px clamp(16px, 2.2vw, 28px);
 }
@@ -946,7 +945,7 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .cToggle:focus-visible::after { outline: 2px solid var(--gold); outline-offset: 2px }
 .chead .lab { text-align: right; font-variant-numeric: tabular-nums }
 .cChev { color: var(--mute); transition: transform .3s var(--ease) }
-.cgroup.shut .cChev { transform: rotate(-90deg) }
+.fold.shut .cChev { transform: rotate(-90deg) }
 .chead:hover .cChev { color: var(--gold) }
 .gRing { width: 36px; height: 36px; transform: rotate(-90deg) }
 .gRing circle { fill: none; stroke-width: 4 }
@@ -954,6 +953,13 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .gRing .gFill { stroke: var(--c); stroke-linecap: round; transition: stroke-dasharray .5s var(--ease) }
 .gRing .gTick { fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); transform-origin: 20px 20px }
 .cgroup .ledger { border-top: 1px solid var(--line) }
+/* A card without a ring: the name, the line beneath it, the chevron. */
+.chead.bare { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 14px 0 }
+.chead.bare .lab { grid-column: 1; grid-row: 2; text-align: left; color: var(--mute) }
+.chead.bare .cChev { grid-column: 2; grid-row: 1 / 3 }
+.fold:not(.cgroup) .foldBody { border-top: 1px solid var(--line); padding: 22px 0 26px }
+/* A folded body stays folded, whatever layout its card gives it. */
+.foldBody[hidden] { display: none !important }
 
 /* Each box is a line in a ledger. Every row puts its minimum in the same
    place, so the knots stand in one column down the page and a glance shows
@@ -1930,7 +1936,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .setIndex button { flex: none; min-height: 36px; padding: 0 14px }
   .block { scroll-margin-top: 72px }
   .sadGrid { grid-template-columns: minmax(0, 1fr) }
-  .scorePanel { position: static; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start }
+  .scoreFold .foldBody { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start }
   .immersion { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 22px }
   .ins { grid-template-columns: minmax(0, 1fr) }
 }
@@ -2004,13 +2010,13 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .daynav { width: 100%; justify-content: space-between }
   .daynav .dateField { flex: 1; justify-content: center }
   .todaySky { padding: 22px 16px 24px }
-  .cgroup { padding: 4px 16px }
+  .fold { padding: 4px 16px }
   .chead { min-height: 60px; gap: 2px 12px; grid-template-columns: auto minmax(0, 1fr) auto }
   .chead .lab { grid-column: 2; grid-row: 2; text-align: left; margin-top: -4px; padding-bottom: 6px }
   .chead .cChev { grid-column: 3; grid-row: 1 / 3 }
   .chead .gRing { grid-row: 1 / 3 }
 
-  .scorePanel { grid-template-columns: minmax(0, 1fr) }
+  .scoreFold .foldBody { grid-template-columns: minmax(0, 1fr) }
   .immersion { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px }
   .lamps { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .stats dd { font-size: 19px }
