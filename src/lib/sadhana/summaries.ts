@@ -17,20 +17,27 @@ export function japaStatus(day: Day, config: Config): string {
 }
 
 /** The rounds as a folded card says them: what was chanted, then the status. */
-export function japaSummary(day: Day, config: Config): string {
-  if (day.japaRounds == null) return 'Not recorded yet'
+export function japaSummary(day: Day, config: Config, usual?: number | null): string {
+  if (day.japaRounds == null) return usual ? `Not recorded yet, usually ${usual}` : 'Not recorded yet'
   const goal = japaRoundTarget(day, config)
   const n = day.japaRounds
   return n >= goal ? `${n} ${n === 1 ? 'round' : 'rounds'}, ${japaStatus(day, config).toLowerCase()}` : `${n} of ${goal} rounds`
 }
 
 /** "Woke 04:35, in bed 21:50", with whichever half is known. */
-export function wakeBedSummary(wakeAt: unknown, sleepAt: unknown): string {
+export function wakeBedSummary(
+  wakeAt: unknown,
+  sleepAt: unknown,
+  usual?: { wake: string | null; bed: string | null },
+): string {
   const woke = isTime(wakeAt) ? `Woke ${wakeAt}` : null
   const bed = isTime(sleepAt) ? `in bed ${sleepAt}` : null
   if (woke && bed) return `${woke}, ${bed}`
   if (woke) return woke
   if (bed) return `In bed ${sleepAt}`
+  if (usual?.wake && usual.bed) return `Not recorded yet, usually up ${usual.wake}, in bed ${usual.bed}`
+  if (usual?.wake) return `Not recorded yet, usually up ${usual.wake}`
+  if (usual?.bed) return `Not recorded yet, usually in bed ${usual.bed}`
   return 'Not recorded yet'
 }
 

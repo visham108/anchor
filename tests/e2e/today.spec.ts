@@ -615,3 +615,88 @@ test('a non-work day still takes every box, against its non-work minimums', asyn
   await expect(page.getByLabel('Professional work minutes')).toHaveValue('50')
   await expect(page.getByRole('listitem').filter({ hasText: 'Professional work' })).toContainText('of 30 min')
 })
+
+/** Three earlier days, typed in as a person would. Medians: up 04:30, in bed 22:00, 16 rounds. */
+async function seedUsual(page: Page) {
+  const days: [string, string, string, string][] = [
+    ['2026-12-07', '04:20', '21:50', '16'],
+    ['2026-12-08', '04:30', '22:00', '16'],
+    ['2026-12-09', '05:10', '22:40', '12'],
+  ]
+  for (const [date, wake, bed, rounds] of days) {
+    await open(page, `day/${date}`)
+    await page.getByLabel('Woke at').fill(wake)
+    await page.getByLabel('In bed at').fill(bed)
+    await page.getByLabel('Japa rounds').fill(rounds)
+    await page.waitForTimeout(700)
+  }
+}
+
+test('today offers the usual wake, bed and rounds, and nothing counts until kept', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 21, 0))
+  await seedUsual(page)
+
+  await open(page, '', { folded: true })
+  await expect(page.locator('#sad-wake')).toContainText('Not recorded yet, usually up 04:30, in bed 22:00')
+  await expect(page.locator('#sad-japa')).toContainText('Not recorded yet, usually 16')
+  await unfold(page)
+
+  const wake = page.getByLabel('Woke at')
+  await expect(wake).toHaveValue('04:30')
+  await expect(wake).toHaveClass(/suggested/)
+  await expect(page.getByLabel('In bed at')).toHaveValue('22:00')
+  await expect(page.locator('.dial.sun')).toContainText('Your usual, not saved')
+  await expect(page.getByLabel('Japa rounds')).toHaveValue('')
+  await expect(page.getByLabel('Japa rounds')).toHaveAttribute('placeholder', '16')
+  await expect(page.locator('.strand .b.ghost')).toHaveCount(16)
+  await expect(page.locator('.strand .b.on')).toHaveCount(0)
+
+  // Offered is not scored.
+  const score = page.locator('.score')
+  await expect(score.locator('.bars .r', { hasText: 'Wake-up' })).toContainText('—')
+  await expect(score.locator('.bars .r', { hasText: 'Japa' })).toContainText('—')
+
+  // A reload offers it again: nothing was saved.
+  await page.waitForTimeout(700)
+  await open(page)
+  await expect(page.getByLabel('Woke at')).toHaveClass(/suggested/)
+  await expect(page.locator('.strand .b.on')).toHaveCount(0)
+
+  // Keep saves each one, and the score takes it in.
+  await page.getByRole('button', { name: 'Keep 04:30 as your wake-up time' }).click()
+  await page.getByRole('button', { name: 'Keep 16 rounds' }).click()
+  await expect(page.getByLabel('Woke at')).not.toHaveClass(/suggested/)
+  await expect(page.locator('.dial.sun')).not.toContainText('Your usual')
+  await expect(page.getByLabel('Japa rounds')).toHaveValue('16')
+  await expect(page.locator('.strand .b.on')).toHaveCount(16)
+  await expect(score.locator('.bars .r', { hasText: 'Wake-up' })).not.toContainText('—')
+  await expect(score.locator('.bars .r', { hasText: 'Japa' })).toContainText('100')
+
+  await page.waitForTimeout(700)
+  await open(page)
+  await expect(page.getByLabel('Woke at')).toHaveValue('04:30')
+  await expect(page.getByLabel('Woke at')).not.toHaveClass(/suggested/)
+  await expect(page.getByLabel('Japa rounds')).toHaveValue('16')
+  // Bedtime was never kept, so it is still only offered.
+  await expect(page.getByLabel('In bed at')).toHaveClass(/suggested/)
+})
+
+test('typing over an offered time saves the typed time', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 21, 0))
+  await seedUsual(page)
+  await open(page)
+  await page.getByLabel('In bed at').fill('21:15')
+  await expect(page.getByLabel('In bed at')).not.toHaveClass(/suggested/)
+  await page.waitForTimeout(700)
+  await open(page)
+  await expect(page.getByLabel('In bed at')).toHaveValue('21:15')
+})
+
+test('a past day offers nothing', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 10, 21, 0))
+  await seedUsual(page)
+  await open(page, 'day/2026-12-06')
+  await expect(page.getByLabel('Woke at')).toHaveValue('')
+  await expect(page.getByText('Your usual, not saved')).toHaveCount(0)
+  await expect(page.locator('.strand .b.ghost')).toHaveCount(0)
+})

@@ -150,12 +150,14 @@ export function NumberField({
 
 /** − and + either side of a number: for a thumb that would rather not type. */
 export function Stepper({
-  value, onChange, step, max, label, lessLabel, moreLabel, unit, id,
+  value, onChange, step, max, label, lessLabel, moreLabel, unit, id, placeholder = '0',
 }: {
   value: number | null
   onChange: (n: number | null) => void
   step: number
   max: number
+  /** Shown while the field is empty: 0, or a usual value on offer. */
+  placeholder?: string
   /** The field's own name. The buttons are named apart from it, so that
       asking for the field by its label finds the field and nothing else. */
   label: string
@@ -176,7 +178,7 @@ export function Stepper({
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
       </button>
       <span className="val">
-        <NumberField id={id} value={value} onChange={onChange} max={max} step={step} label={label} placeholder="0" />
+        <NumberField id={id} value={value} onChange={onChange} max={max} step={step} label={label} placeholder={placeholder} />
         {unit && <span className="unit">{unit}</span>}
       </span>
       <button

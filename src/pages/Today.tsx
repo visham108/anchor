@@ -17,6 +17,7 @@ import {
 import { immersionBase, immersionPct, routineMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
 import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
+import { usualBed, usualRounds, usualWake } from '../lib/sadhana/usual'
 import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 import { useStore } from '../state/store'
@@ -69,6 +70,19 @@ export function Today() {
         }
       : undefined,
     [isToday, beforeNoon, dayFor, lastNightDate, updateDay],
+  )
+
+  // Today's empty fields offer what the latest 30 recorded days usually held.
+  // An offer is never saved by itself: it counts once it is kept or changed.
+  const usual = useMemo(
+    () => isToday
+      ? {
+          wake: usualWake(date, dayFor),
+          bed: usualBed(lastNight ? lastNightDate : date, dayFor),
+          rounds: usualRounds(date, dayFor, day.type),
+        }
+      : undefined,
+    [isToday, date, dayFor, lastNight, lastNightDate, day.type],
   )
 
   const score = useMemo(() => scoreDay(day, config, minutesOf), [day, config, minutesOf])
@@ -314,20 +328,20 @@ export function Today() {
           <Fold
             id="sad-wake"
             title="Wake and bed"
-            summary={wakeBedSummary(day.wakeAt, (lastNight?.day ?? day).sleepAt)}
+            summary={wakeBedSummary(day.wakeAt, (lastNight?.day ?? day).sleepAt, usual)}
             open={isOpen('wake')}
             onToggle={() => toggle('wake')}
           >
-            <WakeAndBed day={day} onChange={change} bed={lastNight} />
+            <WakeAndBed day={day} onChange={change} bed={lastNight} usual={usual} />
           </Fold>
           <Fold
             id="sad-japa"
             title="Japa"
-            summary={japaSummary(day, config)}
+            summary={japaSummary(day, config, usual?.rounds)}
             open={isOpen('japa')}
             onToggle={() => toggle('japa')}
           >
-            <JapaStrand day={day} config={config} onChange={change} />
+            <JapaStrand day={day} config={config} onChange={change} usual={usual?.rounds} />
           </Fold>
           <Fold
             id="sad-program"
