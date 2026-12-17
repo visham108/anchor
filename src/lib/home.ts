@@ -409,3 +409,39 @@ export function clockOf(m: number | null): string {
   return m == null ? '—' : fromMinutes(Math.round(m) % 1440)
 }
 
+
+/** Immersion over a window: the average day, and each day for the chart. */
+export interface ImmersionWindow {
+  /** Average shares of the base over the past days, an unlogged day as zero. Null with nothing logged. */
+  avg: { total: number; sadhana: number; rest: number; minutes: number } | null
+  before: { total: number; sadhana: number; rest: number } | null
+  days: Array<{ date: string; logged: boolean; sadhanaPct: number; restPct: number }>
+}
+
+/**
+ * Total immersion and its two parts, sādhana and the rest, over the window's
+ * past days — read the way the "Sādhana a day" figure is, an unlogged day
+ * counting as nothing — and the window day by day, today included.
+ */
+export function immersionWindow(now: SadhanaRow[], before: SadhanaRow[]): ImmersionWindow {
+  const mean = (rows: SadhanaRow[]) => {
+    const ps = past(rows)
+    if (!ps.some((r) => r.logged) || !ps.length) return null
+    const at = (pick: (r: SadhanaRow) => number) => ps.reduce((s, r) => s + (r.logged ? pick(r) : 0), 0) / ps.length
+    const total = at((r) => Math.max(r.totalImmersion, r.immersion))
+    const sadhana = at((r) => r.immersion)
+    return { total, sadhana, rest: Math.max(0, total - sadhana), minutes: at((r) => Math.max(r.totalMinutes, r.immersionMinutes)) }
+  }
+  const a = mean(now)
+  const b = mean(before)
+  return {
+    avg: a,
+    before: b && { total: b.total, sadhana: b.sadhana, rest: b.rest },
+    days: now.map((r) => ({
+      date: r.date,
+      logged: r.logged,
+      sadhanaPct: r.logged ? r.immersion : 0,
+      restPct: r.logged ? Math.max(0, r.totalImmersion - r.immersion) : 0,
+    })),
+  }
+}

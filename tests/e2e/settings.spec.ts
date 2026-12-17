@@ -103,6 +103,9 @@ test('leaving a file alone writes nothing', async ({ page }) => {
 })
 
 test('both exports merge, and the overlap agrees', async ({ page }) => {
+  // "This year" counts to today, so the day is pinned: the fixtures' 34x days
+  // are read against a year that stops on 10 December.
+  await page.clock.setSystemTime(new Date('2026-12-10T12:00:00'))
   await open(page)
   await bring(page, SADHANA)
   await page.getByRole('button', { name: 'Bring it in' }).click()

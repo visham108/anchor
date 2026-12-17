@@ -47,15 +47,9 @@ export function programSummary(program: MorningProgram, blooped: boolean): strin
   return `${got} of 100 points${blooped ? ', bloop marked' : ''}`
 }
 
-/** The day's score and its sādhana immersion. */
-export function scoreSummary(overall: number | null, immersion: number): string {
-  if (overall == null && immersion <= 0) return 'Nothing recorded yet'
-  const parts = [
-    overall == null ? null : `Score ${overall.toFixed(1)}`,
-    immersion > 0 ? `sādhana immersion ${immersion.toFixed(1)}%` : null,
-  ].filter(Boolean) as string[]
-  const s = parts.join(', ')
-  return s.charAt(0).toUpperCase() + s.slice(1)
+/** The day's score. Immersion has a band of its own, always open, above the cards. */
+export function scoreSummary(overall: number | null): string {
+  return overall == null ? 'Nothing recorded yet' : `Score ${overall.toFixed(1)}`
 }
 
 /**

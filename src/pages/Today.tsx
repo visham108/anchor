@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
-  Immersion, JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
+  JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
 } from '../components/sadhana'
 import { DateField, Info, NumberField, SkyBand, Toggle } from '../components/ui'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
@@ -14,7 +14,8 @@ import {
   BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
   target, toward, withJapaMinutes, withMinutes, withProgram,
 } from '../lib/day'
-import { immersionBase, immersionPct, routineMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
+import { immersionBase, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
+import { ImmersionBar } from '../components/ImmersionBar'
 import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { usualBed, usualRounds, usualWake } from '../lib/sadhana/usual'
@@ -88,9 +89,11 @@ export function Today() {
   const score = useMemo(() => scoreDay(day, config, minutesOf), [day, config, minutesOf])
   const spiritual = spiritualMinutes(boxes, minutesOf)
   const routineTotal = routineMinutes(day, config, minutesOf, boxes)
-  const sadhanaPct = immersionPct(
-    { japaRounds: day.japaRounds, spiritualMinutes: spiritual, minutesPerRound: config.minutesPerRound },
-    immersionBase(day, config),
+  const immBase = immersionBase(day, config)
+  const imm = immersionSplit(
+    sadhanaMinutes({ japaRounds: day.japaRounds, spiritualMinutes: spiritual, minutesPerRound: config.minutesPerRound }),
+    routineTotal,
+    immBase,
   )
   const open = openMinutes(boxes, day, config)
   const engaged = logged(boxes, day)
@@ -317,6 +320,23 @@ export function Today() {
         </div>
       </SkyBand>
 
+      <section className="immBand" aria-labelledby="imm-h">
+        <div className="secHead">
+          <h2 id="imm-h">
+            Immersion
+            <Info label="immersion">
+              Every minute given, as a share of {config.immersionBasis === 'waking' ? 'the hours awake' : 'the whole day'}. Sādhana is japa, from its rounds, and every spiritual box; the rest is every other box. The morning program counts towards the score instead.
+            </Info>
+          </h2>
+        </div>
+        <ImmersionBar
+          split={imm}
+          base={immBase}
+          basis={config.immersionBasis === 'waking' ? 'waking' : 'day'}
+          caption={imm.totalMinutes > 0 ? `${hm(imm.totalMinutes)} given of ${config.immersionBasis === 'waking' ? `${hm(immBase)} awake` : 'the 24 hours'}` : `Nothing given ${isToday ? 'yet' : 'this day'}`}
+        />
+      </section>
+
       <section className="sadhana" aria-labelledby="sadhana-h">
         <div className="secHead">
           <h2 id="sadhana-h">
@@ -360,14 +380,13 @@ export function Today() {
           </Fold>
           <Fold
             id="sad-score"
-            title="Score and immersion"
-            summary={scoreSummary(score.overall, sadhanaPct)}
+            title="Score"
+            summary={scoreSummary(score.overall)}
             open={isOpen('score')}
             onToggle={() => toggle('score')}
             className="scoreFold"
           >
             <ScoreCard score={score} />
-            <Immersion day={day} config={config} spiritual={spiritual} total={routineTotal} />
           </Fold>
         </div>
       </section>

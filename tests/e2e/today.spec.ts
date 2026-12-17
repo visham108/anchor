@@ -223,8 +223,8 @@ test('Project work has a box of its own, in a category of its own', async ({ pag
 test('kīrtana counts towards immersion, as every spiritual box does', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
 
-  const immersion = page.locator('.immersion')
-  const read = async () => Number((await immersion.locator('.v').innerText()).replace('%', ''))
+  // Sādhana immersion, as the band's key gives it.
+  const read = async () => Number((await page.locator('.immBand .immKey .sad b').innerText()).replace('%', ''))
 
   await page.getByLabel('Japa rounds').fill('16')
   const before = await read()
@@ -245,8 +245,8 @@ test('kīrtana counts towards immersion, as every spiritual box does', async ({ 
 
 test('the morning program counts towards the score, not immersion', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
-  const immersion = page.locator('.immersion')
-  const read = async () => Number((await immersion.locator('.v').innerText()).replace('%', ''))
+  // Sādhana immersion, as the band's key gives it.
+  const read = async () => Number((await page.locator('.immBand .immKey .sad b').innerText()).replace('%', ''))
   const program = page.locator('.score .bars .r', { hasText: 'Morning program' })
 
   // Sixteen rounds are two hours, 120 of the day's 1440 minutes.
@@ -448,13 +448,14 @@ test('immersion past 100% keeps its figure and says why', async ({ page }) => {
   await page.getByLabel('Woke at').fill('04:00')
   await page.getByLabel('In bed at').fill('05:00')
   await page.getByLabel('Japa rounds').fill('16')
-  const immersion = page.locator('.immersion')
-  await expect(immersion.locator('.v')).toHaveText('200.0%')
-  await expect(immersion.locator('.over')).toHaveText(/More is logged than the hours between waking and bed/)
+  const band = page.locator('.immBand')
+  await expect(band.locator('.immBig b')).toHaveText('200.0%')
+  await expect(band.locator('.immKey .sad b')).toHaveText('200.0%')
+  await expect(band.locator('.immOver')).toHaveText(/More is logged than the hours between waking and bed/)
 
   // Within the hours, nothing is said.
   await page.getByLabel('In bed at').fill('21:00')
-  await expect(immersion.locator('.over')).toHaveCount(0)
+  await expect(band.locator('.immOver')).toHaveCount(0)
 })
 
 test('Bloop is a switch: red when on, a note to go with it, and never in the score', async ({ page }) => {
@@ -509,7 +510,9 @@ test('every card on the day starts folded, each saying where it stands', async (
   await expect(page.getByLabel('Reading minutes')).toBeHidden()
   await expect(page.getByLabel('Today’s note')).toBeHidden()
   await expect(page.locator('.score')).toBeHidden()
-  await expect(page.locator('.immersion')).toBeHidden()
+  // Immersion is not a card: it stays open above them all.
+  await expect(page.locator('.immBand .immBar')).toBeVisible()
+  await expect(page.locator('.immBand .immBig')).toContainText('0.0% total immersion')
   for (const body of await page.locator('.foldBody').all()) await expect(body).toBeHidden()
 
   await expect(page.locator('#sad-wake')).toContainText('Not recorded yet')
@@ -529,7 +532,7 @@ test('a card opens when tapped, closes when tapped again, and its summary follow
   await japa.click()
   await expect(japa).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByLabel('Japa rounds')).toBeHidden()
-  await expect(page.locator('#sad-score .chead .lab')).toContainText(/^Score \d+\.\d, sādhana immersion \d+\.\d%$/)
+  await expect(page.locator('#sad-score .chead .lab')).toHaveText(/^Score \d+\.\d$/)
 
   // The whole header row is the place to tap, not only the name.
   await page.locator('#sad-wake .chead').click({ position: { x: 12, y: 50 } })
@@ -699,4 +702,24 @@ test('a past day offers nothing', async ({ page }) => {
   await expect(page.getByLabel('Woke at')).toHaveValue('')
   await expect(page.getByText('Your usual, not saved')).toHaveCount(0)
   await expect(page.locator('.strand .b.ghost')).toHaveCount(0)
+})
+
+test('the immersion band splits the day: sādhana boxes move both, other boxes only the rest', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  const band = page.locator('.immBand')
+  const num = async (sel: string) => Number((await band.locator(sel).innerText()).replace('%', ''))
+
+  // 30 minutes of reading is sādhana: 2.1% of the day, in both figures.
+  await page.getByLabel('Reading minutes').fill('30')
+  await expect(band.locator('.immKey .sad b')).toHaveText('2.1%')
+  await expect(band.locator('.immBig b')).toHaveText('2.1%')
+  await expect(band.locator('.immKey .rest b')).toHaveText('0.0%')
+
+  // An hour of professional study is the rest: the total moves, sādhana does not.
+  await page.getByLabel('Professional study minutes').fill('60')
+  await expect(band.locator('.immKey .rest b')).toHaveText('4.2%')
+  await expect(band.locator('.immBig b')).toHaveText('6.3%')
+  expect(await num('.immKey .sad b')).toBe(2.1)
+  await expect(band.locator('.immKey .share')).toHaveText('Sādhana is 33% of the time given')
+  await expect(band.locator('.immCap')).toHaveText('1h 30m given of the 24 hours')
 })

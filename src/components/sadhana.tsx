@@ -1,12 +1,11 @@
 import { useId } from 'react'
 import type { Config, Day, MorningProgram } from '../lib/types'
-import { hm, isTime } from '../lib/date'
+import { isTime } from '../lib/date'
 import { japaRoundTarget, withJapaRounds } from '../lib/day'
 import {
   PROGRAM_SECTIONS, barometerTier, programBreakdown,
   scoreSleep, scoreWake, type DayScore, type ScoreComponent,
 } from '../lib/sadhana/scoring'
-import { immersionBase, immersionPct, sadhanaMinutes, sadhanaShare, type ImmersionInputs } from '../lib/sadhana/immersion'
 import { Stepper } from './ui'
 import { japaStatus } from '../lib/sadhana/summaries'
 import { plural } from '../lib/plural'
@@ -302,7 +301,7 @@ export function MorningProgramLamps({
   )
 }
 
-/* ─────────────────────────── score, immersion ─────────────────────── */
+/* ────────────────────────────────── score ──────────────────────────────── */
 
 /** Today's sādhana score, with every component visible rather than hidden. */
 export function ScoreCard({ score }: { score: DayScore }) {
@@ -337,70 +336,5 @@ export function ScoreCard({ score }: { score: DayScore }) {
         <p className="hint">Left out of the mean: {score.missing.map((k) => COMPONENT_LABELS[k]).join(', ')}</p>
       )}
     </section>
-  )
-}
-
-/**
- * Two immersions, one inside the other. Sādhana immersion stands on its own —
- * japa from its rounds and the other spiritual boxes — and total immersion is
- * every box in the routine, of which sādhana is a part. The inner arc is the
- * sādhana, the outer one the whole; the inner can never run past the outer.
- */
-export function Immersion({ day, config, spiritual, total }: {
-  day: Day
-  config: Config
-  /** Minutes in every spiritual box but japa, which is counted from rounds. */
-  spiritual: number
-  /** Every box's minutes, japa from its rounds — see routineMinutes. */
-  total: number
-}) {
-  const input: ImmersionInputs = {
-    japaRounds: day.japaRounds,
-    spiritualMinutes: spiritual,
-    minutesPerRound: config.minutesPerRound,
-  }
-  const base = immersionBase(day, config)
-  const pct = immersionPct(input, base)
-  const given = sadhanaMinutes(input)
-  const totalPct = base > 0 ? (total / base) * 100 : 0
-  const share = sadhanaShare(given, total)
-  const basis = config.immersionBasis === 'waking' ? 'the hours you were awake' : 'the whole day'
-  const arc = (r: number, v: number) => {
-    const circ = 2 * Math.PI * r
-    return `${Math.max(1.5, (Math.min(100, v) / 100) * circ).toFixed(2)} ${circ.toFixed(2)}`
-  }
-
-  return (
-    <div
-      className="immersion"
-      title={`Sādhana immersion is japa from its rounds and the minutes in every other spiritual box; total immersion is every box. Both are a share of ${basis}. The morning program counts towards the score instead.`}
-    >
-      <span className="immArc" aria-hidden="true">
-        <svg viewBox="0 0 60 60">
-          <circle cx="30" cy="30" r="27" className="track" />
-          {totalPct > 0 && <circle cx="30" cy="30" r="27" className="fill all" strokeDasharray={arc(27, totalPct)} transform="rotate(-90 30 30)" />}
-          <circle cx="30" cy="30" r="20" className="track" />
-          {pct > 0 && <circle cx="30" cy="30" r="20" className="fill" strokeDasharray={arc(20, pct)} transform="rotate(-90 30 30)" />}
-        </svg>
-      </span>
-      <div>
-        <span className="lab">Sādhana immersion</span>
-        <span className="v">{pct.toFixed(1)}%</span>
-        <span className="hint">{hm(given)} of sādhana</span>
-        <span className="tot">
-          <b>{totalPct.toFixed(1)}%</b> total immersion, {hm(total)} in all
-          {share != null && given > 0 ? <>; sādhana is {Math.round(share * 100)}% of it</> : null}
-        </span>
-        {/* Not capped: the figure is the record. Past 100% the arc stays full
-            and this says why, rather than leaving a number that reads as a fault. */}
-        {totalPct > 100 && (
-          <span className="over">
-            {config.immersionBasis === 'waking'
-              ? 'More is logged than the hours between waking and bed. Check the times?'
-              : 'More is logged than the day holds. Check the boxes?'}
-          </span>
-        )}
-      </div>
-    </div>
   )
 }

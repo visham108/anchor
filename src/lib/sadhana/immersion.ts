@@ -122,3 +122,36 @@ export function sadhanaShare(sadhana: number, total: number): number | null {
   if (!(total > 0)) return null
   return Math.min(1, Math.max(0, sadhana / total))
 }
+
+/** A day's immersion in its two parts, each a percentage of the same base. */
+export interface ImmersionSplit {
+  totalPct: number
+  sadhanaPct: number
+  restPct: number
+  totalMinutes: number
+  sadhanaMinutes: number
+  /** Time given outside sādhana: every other box. */
+  restMinutes: number
+  /** Sādhana's share of the time given, 0–1, or null when nothing was given. */
+  share: number | null
+}
+
+/**
+ * Total immersion split into sādhana and the rest. Sādhana is a part of the
+ * total, so the rest is what is left of it, never below nothing.
+ */
+export function immersionSplit(sadhana: number, total: number, base: number): ImmersionSplit {
+  const s = Math.max(0, sadhana)
+  const t = Math.max(s, total)
+  const rest = t - s
+  const pct = (m: number) => (base > 0 ? (m / base) * 100 : 0)
+  return {
+    totalPct: pct(t),
+    sadhanaPct: pct(s),
+    restPct: pct(rest),
+    totalMinutes: t,
+    sadhanaMinutes: s,
+    restMinutes: rest,
+    share: sadhanaShare(s, t),
+  }
+}

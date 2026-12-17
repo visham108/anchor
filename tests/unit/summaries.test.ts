@@ -47,10 +47,9 @@ describe('morning program summary', () => {
 
 describe('score summary', () => {
   it('gives the score and the immersion', () => {
-    expect(scoreSummary(null, 0)).toBe('Nothing recorded yet')
-    expect(scoreSummary(92.44, 18.21)).toBe('Score 92.4, sādhana immersion 18.2%')
-    expect(scoreSummary(80, 0)).toBe('Score 80.0')
-    expect(scoreSummary(null, 5)).toBe('Sādhana immersion 5.0%')
+    expect(scoreSummary(null)).toBe('Nothing recorded yet')
+    expect(scoreSummary(92.44)).toBe('Score 92.4')
+    expect(scoreSummary(80)).toBe('Score 80.0')
   })
 })
 

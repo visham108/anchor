@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DayRing } from '../components/Mala'
 import { Seg, SkyBand } from '../components/ui'
+import { ImmersionBar, ImmersionDays, type ImmersionDay } from '../components/ImmersionBar'
+import { immersionSplit } from '../lib/sadhana/immersion'
 import { addDays, formatDay, fromKey, hm } from '../lib/date'
 import { orderActivities } from '../lib/day'
-import { sadhanaSeries } from '../lib/insights/sadhana'
+import { sadhanaSeries, type SadhanaRow } from '../lib/insights/sadhana'
 import { badgeHistory } from '../lib/sadhana/badges'
 import {
-  clockOf, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type BoxFigure, type Kpi, type Overview, type Standout,
+  clockOf, immersionWindow, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type BoxFigure, type ImmersionWindow, type Kpi, type Overview, type Standout,
 } from '../lib/home'
 import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
@@ -62,11 +64,13 @@ export function Home() {
   const day = dayFor(today)
   const now = todayState(activities, day, config)
   const win = useMemo(() => windows(today, n), [today, n])
-  const figures = useMemo(() => {
-    const a = sadhanaSeries(activities, dayFor, config, win.now, today)
-    const b = sadhanaSeries(activities, dayFor, config, win.before, today)
-    return kpis(a, b, dayFor, config, today)
-  }, [activities, dayFor, config, win, today])
+  const series = useMemo(() => ({
+    now: sadhanaSeries(activities, dayFor, config, win.now, today),
+    before: sadhanaSeries(activities, dayFor, config, win.before, today),
+  }), [activities, dayFor, config, win, today])
+  const figures = useMemo(() => kpis(series.now, series.before, dayFor, config, today), [series, dayFor, config, today])
+  const immWin = useMemo(() => immersionWindow(series.now, series.before), [series])
+  const todayRow = series.now.find((r) => r.isToday) ?? null
   const over = useMemo(() => overview(activities, dayFor, config, win, today), [activities, dayFor, config, win, today])
   const stand = useMemo(() => standouts(activities, dayFor, config, calendar, win, today), [activities, dayFor, config, calendar, win, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
@@ -164,9 +168,18 @@ export function Home() {
         </Link>
       </SkyBand>
 
+      <HomeImmersion
+        row={todayRow}
+        win={immWin}
+        n={n}
+        stretch={stretch}
+        waking={config.immersionBasis === 'waking'}
+        control={<Seg label="Over the last" value={choice} options={WINDOWS} onChange={setChoice} />}
+      />
+
       <div className="homeBar">
         <h2>At a glance</h2>
-        <Seg label="Over the last" value={choice} options={WINDOWS} onChange={setChoice} />
+        <p className="cap">The last {n} days, set against {stretch}</p>
       </div>
       <Carousel label={`The last ${n} days, set against ${stretch}`}>
         <KpiCard
@@ -492,6 +505,69 @@ function Carousel({ label, children }: { label: string; children: React.ReactNod
 }
 
 /** How an average day is spent: sādhana and the rest, side by side. */
+/** A change in percentage points, said in words. */
+function pointsChange(now: number, before: number | null, stretch: string): { text: string; cls: string } | null {
+  if (before == null) return null
+  const d = now - before
+  if (Math.abs(d) < 0.05) return { text: `level with ${stretch}`, cls: 'same' }
+  return { text: `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} points on ${stretch}`, cls: d > 0 ? 'up' : 'down' }
+}
+
+/**
+ * Immersion, first among the figures: today as one bar across the day, then
+ * the chosen stretch — the average day in its two parts, and each day as a
+ * column, sādhana at the foot and the rest above.
+ */
+function HomeImmersion({ row, win, n, stretch, waking, control }: {
+  row: SadhanaRow | null
+  win: ImmersionWindow
+  n: number
+  stretch: string
+  waking: boolean
+  control: ReactNode
+}) {
+  const base = row?.base ?? 1440
+  const split = immersionSplit(row?.logged ? row.immersionMinutes : 0, row?.logged ? row.totalMinutes : 0, base)
+  const days: ImmersionDay[] = win.days.map((d) => ({
+    ...d,
+    label: fromKey(d.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+  }))
+  const a = win.avg
+  const change = a ? pointsChange(a.total, win.before?.total ?? null, stretch) : null
+  const said = a
+    ? `Each of the last ${n} days and today: total immersion averaged ${a.total.toFixed(1)}%, sādhana ${a.sadhana.toFixed(1)}%, the rest ${a.rest.toFixed(1)}%.`
+    : `Each of the last ${n} days and today: nothing recorded yet.`
+  return (
+    <section className="homeImm" aria-labelledby="himm-h">
+      <div className="homeBar">
+        <h2 id="himm-h">Immersion</h2>
+        {control}
+      </div>
+      <ImmersionBar
+        split={split}
+        base={base}
+        basis={waking ? 'waking' : 'day'}
+        caption={split.totalMinutes > 0 ? `Today, ${hm(split.totalMinutes)} given of ${waking ? `${hm(base)} awake` : 'the 24 hours'}` : 'Today, nothing given yet'}
+        action={<Link className="btn ghost small" to="/today">Open today</Link>}
+      >
+        <div className="immAvg">
+          <p className="immAvgHead">
+            <span>An average day, the last {n} days</span>
+            {change && <small className={`chg ${change.cls}`}>{change.text}</small>}
+          </p>
+          <dl>
+            <div><dt>Total</dt><dd>{a ? `${a.total.toFixed(1)}%` : '—'}</dd></div>
+            <div className="sad"><dt><span className="dot" aria-hidden="true" />Sādhana</dt><dd>{a ? `${a.sadhana.toFixed(1)}%` : '—'}</dd></div>
+            <div className="rest"><dt><span className="dot" aria-hidden="true" />The rest</dt><dd>{a ? `${a.rest.toFixed(1)}%` : '—'}</dd></div>
+            <div><dt>Given a day</dt><dd>{a ? hm(a.minutes) : '—'}</dd></div>
+          </dl>
+        </div>
+        <ImmersionDays days={days} label={said} />
+      </ImmersionBar>
+    </section>
+  )
+}
+
 function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: string }) {
   const total = o.perDay || 1
   const sDay = o.categories.find((c) => c.key === 's')?.perDay ?? 0

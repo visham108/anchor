@@ -121,6 +121,8 @@
      floor and 3:1 against the surface. Every category also carries its name
      in text, so colour is never the only cue. */
   --s: light-dark(#c2620a, #dd872d);  /* Spiritual    — saffron   */
+  /* Immersion outside sādhana: a quiet indigo, validated beside the saffron in both modes. */
+  --imm-rest: light-dark(#4f5f9e, #7f8fd8);
   --m: light-dark(#3c61de, #6a96fe);  /* Professional — lapis     */
   --f: light-dark(#b0133c, #db475e);  /* Family       — kumkum    */
   --b: light-dark(#098a74, #3db692);  /* Body         — tulasī    */
@@ -785,6 +787,79 @@ section.band { padding-bottom: 110px }
 
 .today > section { margin-bottom: clamp(52px, 6.6vw, 96px) }
 
+/* ─────────────────── immersion: the day as one bar ─────────────────── */
+
+.immBand .secHead { margin-bottom: 14px }
+.imm {
+  position: relative; overflow: hidden;
+  background: var(--panel); border-radius: var(--r-hero); box-shadow: var(--lift);
+  padding: clamp(22px, 3vw, 36px);
+}
+/* A saffron dawn at the top edge: this card is the one to look at. */
+.imm::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 4px;
+  background: linear-gradient(90deg, var(--s), color-mix(in srgb, var(--s) 40%, var(--imm-rest)) 55%, var(--imm-rest));
+}
+.immHead {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 6px 18px; margin-bottom: clamp(16px, 2.4vw, 24px);
+}
+.immHead > .immBig, .immHead > .immCap { grid-column: 1 }
+.immHead > :not(.immBig, .immCap) { grid-column: 2; grid-row: 1 / 3 }
+.immBig { margin: 0; display: flex; align-items: baseline; gap: 12px }
+.immBig b {
+  font-family: var(--serif); font-weight: 500; line-height: .9; letter-spacing: -.01em;
+  font-size: clamp(52px, 7vw, var(--t-9)); font-variant-numeric: lining-nums tabular-nums; color: var(--ink);
+}
+.immBig span { font-family: var(--serif); font-size: clamp(21px, 2.4vw, var(--t-6)); color: var(--ink); font-style: italic }
+.immCap { margin: 0; color: var(--mute); font-size: var(--t-3) }
+
+.immBar {
+  display: flex; gap: 2px; height: clamp(30px, 4vw, 40px);
+  border-radius: 12px; background: var(--track); overflow: hidden;
+}
+.immBar i { display: block; height: 100%; min-width: 4px; transition: width .6s var(--ease) }
+.immBar i:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px }
+.immBar i:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px }
+.imm.over .immBar i:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px }
+.immBar .sad, .immKey .sad .dot, .immCols .sad { background: var(--s) }
+.immBar .rest, .immKey .rest .dot, .immCols .rest { background: var(--imm-rest) }
+
+.immTicks { position: relative; height: 18px; margin-top: 6px; font-size: var(--t-1); color: var(--mute); font-variant-numeric: tabular-nums }
+.immTicks span { position: absolute; top: 0; transform: translateX(-50%) }
+.immTicks span:first-child { transform: none }
+.immTicks span:last-child { transform: translateX(-100%) }
+
+.immKey { list-style: none; margin: clamp(14px, 2vw, 20px) 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 28px }
+.immKey li { display: inline-flex; align-items: baseline; gap: 8px }
+.immKey .dot { width: 10px; height: 10px; border-radius: 3px; align-self: center; flex: none }
+.immKey .k { color: var(--mute); font-size: var(--t-3) }
+.immKey b { font-size: var(--t-5); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink) }
+.immKey small { color: var(--mute); font-size: var(--t-2); font-variant-numeric: tabular-nums }
+.immKey .share { color: var(--mute); font-size: var(--t-2); margin-left: auto }
+.immKey .share b { font-size: inherit }
+.immOver { margin: 12px 0 0; color: var(--ink); font-size: var(--t-2) }
+
+/* The window, a column a day. */
+.immDays { margin-top: clamp(20px, 3vw, 30px); padding-top: clamp(18px, 2.6vw, 26px); border-top: 1px solid var(--line) }
+.immTip { min-height: 22px; font-size: var(--t-2); color: var(--ink); font-variant-numeric: tabular-nums; margin-bottom: 10px }
+.immTip .quiet { color: var(--mute) }
+.immPlot { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; height: clamp(130px, 16vw, 170px) }
+.immAxis { position: relative; font-size: var(--t-1); color: var(--mute); font-variant-numeric: tabular-nums }
+.immAxis span { position: absolute; right: 0; transform: translateY(50%) }
+.immCols {
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  align-items: end; gap: clamp(1px, .3vw, 4px); border-bottom: 1px solid var(--line2); border-radius: 2px;
+  touch-action: pan-y; cursor: crosshair;
+}
+.immCols:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px }
+.immCols .guide { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--line2); pointer-events: none }
+.immCols .col { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px }
+.immCols .col i { display: block; width: 100%; min-height: 2px }
+.immCols .col i:first-child { border-radius: 3px 3px 0 0 }
+.immCols .col.none::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: 0; height: 2px; border-radius: 1px; background: var(--line2) }
+.immCols .col.on { background: color-mix(in srgb, var(--ink) 6%, transparent); border-radius: 3px 3px 0 0 }
+
 .sadGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start }
 
 /* Side by side only when both times fit; a 12-hour time needs about 270px. */
@@ -922,17 +997,6 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .score > p { margin: 0; font-size: 13px }
 .score > p.gold { font-weight: 500 }
 
-.immersion { display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); padding-top: 20px }
-.immArc { flex: none; width: 66px; height: 66px }
-.immArc svg { width: 100%; height: 100% }
-.immArc .track { fill: none; stroke: var(--track); stroke-width: 4 }
-.immArc .fill { fill: none; stroke: var(--s); stroke-width: 4; stroke-linecap: round; transition: stroke-dasharray .6s ease }
-.immArc .fill.all { stroke: var(--m) }
-.immersion .tot { margin-top: 6px; color: var(--mute); font-size: 12.5px; line-height: 1.45 }
-.immersion .tot b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums }
-.immersion .over { margin-top: 6px; color: var(--ink); font-size: 12.5px; line-height: 1.45 }
-.immersion > div { display: grid }
-.immersion .v { font-family: var(--serif); font-size: 38px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums }
 
 .groups { display: grid; gap: 14px }
 /* Every card on Today opens and folds. A category's ring says how far along;
@@ -1343,6 +1407,25 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .dots { display: none }
 
 /* Where the day goes: one surface, the day cut by kind, then box by box. */
+.homeImm { margin-bottom: clamp(44px, 6vw, 80px) }
+.homeBar .cap { font-size: var(--t-2) }
+.immHead .btn.small { min-height: 36px; padding: 0 16px; font-size: var(--t-2) }
+.immAvg { margin-top: clamp(20px, 3vw, 30px); padding-top: clamp(18px, 2.6vw, 26px); border-top: 1px solid var(--line) }
+.immAvgHead { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--ink); font-size: var(--t-3); font-weight: 500 }
+.immAvg dl { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
+.immAvg dl > div { display: grid; gap: 2px }
+.immAvg dt { display: inline-flex; align-items: center; gap: 7px; color: var(--mute); font-size: var(--t-2) }
+.immAvg dt .dot { width: 9px; height: 9px; border-radius: 3px }
+.immAvg .sad .dot { background: var(--s) }
+.immAvg .rest .dot { background: var(--imm-rest) }
+.immAvg dd { margin: 0; font-family: var(--serif); font-size: clamp(26px, 3vw, 34px); font-weight: 500; font-variant-numeric: lining-nums tabular-nums; color: var(--ink) }
+.immAvg + .immDays { margin-top: 18px; padding-top: 0; border-top: 0 }
+@media (max-width: 600px) {
+  .immAvg dl { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px }
+  .immKey .share { margin-left: 0; flex-basis: 100% }
+  .immHead { grid-template-columns: minmax(0, 1fr) }
+  .immHead > :not(.immBig, .immCap) { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 6px }
+}
 .overview { margin-bottom: clamp(44px, 6vw, 80px) }
 .overview .homeBar { align-items: baseline }
 .overview .homeBar .cap { font-size: var(--t-2) }
@@ -1948,8 +2031,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .setIndex button { flex: none; min-height: 36px; padding: 0 14px }
   .block { scroll-margin-top: 72px }
   .sadGrid { grid-template-columns: minmax(0, 1fr) }
-  .scoreFold .foldBody { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start }
-  .immersion { border-top: 0; padding-top: 0; border-left: 1px solid var(--line); padding-left: 22px }
   .ins { grid-template-columns: minmax(0, 1fr) }
 }
 
@@ -2028,8 +2109,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .chead .cChev { grid-column: 3; grid-row: 1 / 3 }
   .chead .gRing { grid-row: 1 / 3 }
 
-  .scoreFold .foldBody { grid-template-columns: minmax(0, 1fr) }
-  .immersion { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 18px }
   .lamps { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .stats dd { font-size: 19px }
   .stats > div { padding-left: 14px }

@@ -136,3 +136,49 @@ test('the bloop card counts the days since the last one, and says when it was', 
   await expect(card).toContainText('Last one yesterday')
   await expect(card).toContainText('1 in the last 30 days')
 })
+
+test('immersion leads Home: today as a bar across the day, then the window, a column a day', async ({ page }) => {
+  // 16 rounds are 120 minutes of sādhana; Professional study is the rest.
+  await logDay(page, '2026-12-08', 16, '04:30')
+  await page.getByLabel('Professional study minutes').fill('144')
+  await page.waitForTimeout(700)
+  await logDay(page, '2026-12-09', 16, '04:10')
+  await page.goto('/#/today')
+  await unfold(page)
+  await page.getByLabel('Japa rounds', { exact: true }).fill('8')
+  await page.getByLabel('Professional study minutes').fill('72')
+  await page.waitForTimeout(700)
+
+  await page.goto('/#/')
+  const band = page.locator('.homeImm')
+  await expect(band.getByRole('heading', { name: 'Immersion' })).toBeVisible()
+  // It comes before the other figures.
+  const order = await page.locator('.homeImm, .kpis').evaluateAll((els) => els.map((e) => e.className))
+  expect(order[0]).toContain('homeImm')
+
+  // Today: 60 minutes of japa and 72 of study, of 1440.
+  await expect(band.locator('.immBig b')).toHaveText('9.2%')
+  await expect(band.locator('.immKey .sad b')).toHaveText('4.2%')
+  await expect(band.locator('.immKey .rest b')).toHaveText('5.0%')
+  await expect(band.locator('.immBar')).toHaveAttribute('aria-label', /^Total immersion 9\.2% of the day: sādhana 4\.2%, 1h 00m; the rest 5\.0%, 1h 12m\.$/)
+
+  // The 7 days before today: (120+144) and 120 minutes, the other five empty.
+  await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()
+  const avg = band.locator('.immAvg')
+  await expect(avg.locator('div', { hasText: 'Total' }).locator('dd')).toHaveText('3.8%')
+  await expect(avg.locator('.sad dd')).toHaveText('2.4%')
+  await expect(avg.locator('.rest dd')).toHaveText('1.4%')
+  // A column for each of the seven days and today.
+  await expect(band.locator('.immCols .col')).toHaveCount(8)
+  await expect(band.locator('.immCols .col.none')).toHaveCount(5)
+
+  // Arrow keys walk the days and say each one.
+  await band.locator('.immCols').focus()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(band.locator('.immTip')).toHaveText('8 Dec total 18.3%: sādhana 8.3%, the rest 10.0%')
+
+  await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '30 days' }).click()
+  await expect(band.locator('.immCols .col')).toHaveCount(31)
+})
