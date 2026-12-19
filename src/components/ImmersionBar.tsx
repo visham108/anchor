@@ -1,15 +1,34 @@
 import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { hm } from '../lib/date'
 import type { ImmersionParts, ImmersionSplit } from '../lib/sadhana/immersion'
+import type { CategoryKey } from '../lib/types'
 
 const pct = (v: number) => `${v.toFixed(1)}%`
 
 /**
- * The time given as one bar: sādhana first, practice by practice in the
- * spiritual saffron, then the rest, category by category in each category's
- * own colour. The bar is the time given, not the day, so it is never mostly
- * empty; the share of the day sits beside the hours instead. Under the bar,
- * each half is listed with what it is made of.
+ * The i-th of n parts of one category, in a shade of the category's colour:
+ * the largest in the full colour, each smaller one a step lighter (towards the
+ * card), down to half strength. One hue per category, so a block still reads
+ * as its category; the steps and the gaps between blocks tell its parts apart.
+ */
+export function shade(key: CategoryKey, i: number, n: number): string {
+  const p = n > 1 ? 100 - (i * 50) / (n - 1) : 100
+  return p >= 100 ? `var(--${key})` : `color-mix(in oklab, var(--${key}) ${Math.round(p)}%, var(--panel))`
+}
+
+/** What is held: one box or practice, or a whole category of the rest. */
+type Pick = { kind: 'part'; id: string } | { kind: 'cat'; key: CategoryKey } | null
+
+/**
+ * The time given as one bar: sādhana first, practice by practice in shades of
+ * the spiritual saffron, then the rest, box by box in shades of each
+ * category's own colour. The bar is the time given, not the day, so it is
+ * never mostly empty; the share of the day sits beside the hours instead.
+ * Under the bar, each half is listed with what it is made of.
+ *
+ * A part can be picked out: a click on its block, or on its name in the list
+ * (a button, so the keyboard reaches it), holds it and fades the rest, and a
+ * line under the bar says its time and shares. The same click lets it go.
  */
 export function ImmersionBar({ split, parts, base, basis, given = 'given', empty, action, children }: {
   split: ImmersionSplit
@@ -26,6 +45,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
   /** More, under the breakdown, inside the same card. */
   children?: ReactNode
 }) {
+  const [pick, setPick] = useState<Pick>(null)
   const over = split.totalPct > 100
   const total = split.totalMinutes
   const of = basis === 'waking' ? `of the ${hm(base)} awake` : 'of the day'
@@ -35,6 +55,22 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
   const label = total > 0
     ? `${hm(total)} ${given}, ${pct(split.totalPct)} ${of}. Sādhana ${hm(split.sadhanaMinutes)}${parts.sadhana.length ? `: ${said(parts.sadhana)}` : ''}. The rest ${hm(split.restMinutes)}${parts.rest.length ? `: ${said(parts.rest)}` : ''}.`
     : `Nothing given yet, 0% ${of}.`
+
+  // What is held, if it is still there: a part whose minutes went to nothing lets go.
+  const boxes = parts.rest.flatMap((g) => g.boxes.map((b) => ({ ...b, key: g.key })))
+  const held = pick?.kind === 'part'
+    ? parts.sadhana.find((p) => p.id === pick.id) ?? boxes.find((b) => b.id === pick.id) ?? null
+    : pick?.kind === 'cat' ? parts.rest.find((g) => g.key === pick.key) ?? null : null
+  const live: Pick = held ? pick : null
+  const lit = (id: string, key: CategoryKey) =>
+    !live || (live.kind === 'part' ? live.id === id : live.key === key)
+  const catLit = (key: CategoryKey, ids: string[]) =>
+    !live || (live.kind === 'cat' ? live.key === key : ids.includes(live.id))
+  const same = (a: Pick, b: Pick) =>
+    !!a && !!b && a.kind === b.kind && (a.kind === 'part' ? a.id === (b as { id: string }).id : a.key === (b as { key: CategoryKey }).key)
+  const toggle = (p: Pick) => setPick((now) => (same(now, p) ? null : p))
+  const partPick = (id: string): Pick => ({ kind: 'part', id })
+  const catPick = (key: CategoryKey): Pick => ({ kind: 'cat', key })
 
   return (
     <div className={over ? 'imm over' : 'imm'}>
@@ -48,18 +84,45 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
         </p>
         {action}
       </div>
-      <div className="immBar" role="img" aria-label={label}>
+      <div className={live ? 'immBar held' : 'immBar'} role="img" aria-label={label}>
         {split.sadhanaMinutes > 0 && (
           <span className="half sad" style={{ flexGrow: split.sadhanaMinutes }}>
-            {parts.sadhana.map((p) => <i key={p.id} style={{ flexGrow: p.minutes }} />)}
+            {parts.sadhana.map((p, i) => (
+              <i
+                key={p.id}
+                data-id={p.id}
+                className={lit(p.id, 's') ? undefined : 'dim'}
+                style={{ flexGrow: p.minutes, background: shade('s', i, parts.sadhana.length) }}
+                onClick={() => toggle(partPick(p.id))}
+              />
+            ))}
           </span>
         )}
         {split.restMinutes > 0 && (
           <span className="half rest" style={{ flexGrow: split.restMinutes }}>
-            {parts.rest.map((g) => <i key={g.key} style={{ flexGrow: g.minutes, background: `var(--${g.key})` }} />)}
+            {parts.rest.map((g) => (
+              <span key={g.key} className="cat" style={{ flexGrow: g.minutes }}>
+                {g.boxes.map((b, i) => (
+                  <i
+                    key={b.id}
+                    data-id={b.id}
+                    className={lit(b.id, g.key) ? undefined : 'dim'}
+                    style={{ flexGrow: b.minutes, background: shade(g.key, i, g.boxes.length) }}
+                    onClick={() => toggle(partPick(b.id))}
+                  />
+                ))}
+              </span>
+            ))}
           </span>
         )}
       </div>
+      {total > 0 && (
+        <p className="immPick" aria-live="polite">
+          {held
+            ? <><b>{held.name}</b> {hm(held.minutes)}, {share(held.minutes)}% of the time given, {pct((held.minutes / base) * 100)} {of}</>
+            : <span className="hint">Pick a part to see its share</span>}
+        </p>
+      )}
       {total > 0 && (
         <div className="immParts">
           <div className="immGroup sad">
@@ -67,13 +130,21 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
             {parts.sadhana.length > 0
               ? (
                 <dl>
-                  {parts.sadhana.map((p) => (
-                    <div className="r" key={p.id}>
-                      <dt className="n">{p.name}</dt>
-                      <dd className="t">{hm(p.minutes)}</dd>
-                      <dd className="sz" aria-hidden="true"><i style={{ width: width(p.minutes) }} /></dd>
-                    </div>
-                  ))}
+                  {parts.sadhana.map((p, i) => {
+                    const c = shade('s', i, parts.sadhana.length)
+                    return (
+                      <div className={lit(p.id, 's') ? 'r' : 'r dim'} key={p.id}>
+                        <dt className="n">
+                          <button type="button" className="pick" aria-label={`Pick out ${p.name}`} aria-pressed={same(live, partPick(p.id))} onClick={() => toggle(partPick(p.id))}>
+                            <span className="sw" style={{ background: c }} aria-hidden="true" />
+                            {p.name}
+                          </button>
+                        </dt>
+                        <dd className="t">{hm(p.minutes)}</dd>
+                        <dd className="sz" aria-hidden="true"><i style={{ width: width(p.minutes), background: c }} /></dd>
+                      </div>
+                    )
+                  })}
                 </dl>
               )
               : <p className="none">No sādhana yet</p>}
@@ -84,14 +155,34 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
               ? (
                 <dl>
                   {parts.rest.map((g) => (
-                    <div className="r" key={g.key}>
+                    <div className={catLit(g.key, g.boxes.map((b) => b.id)) ? 'r' : 'r dim'} key={g.key}>
                       <dt className="n">
-                        <span className="dot" style={{ background: `var(--${g.key})` }} aria-hidden="true" />
-                        {g.name}
+                        <button type="button" className="pick" aria-label={`Pick out ${g.name}`} aria-pressed={same(live, catPick(g.key))} onClick={() => toggle(catPick(g.key))}>
+                          <span className="dot" style={{ background: `var(--${g.key})` }} aria-hidden="true" />
+                          {g.name}
+                        </button>
                       </dt>
                       <dd className="t">{hm(g.minutes)}</dd>
                       <dd className="sz" aria-hidden="true"><i style={{ width: width(g.minutes), background: `var(--${g.key})` }} /></dd>
-                      <dd className="of">{g.boxes.map((p) => (g.boxes.length > 1 ? `${p.name} ${hm(p.minutes)}` : p.name)).join(', ')}</dd>
+                      {g.boxes.length > 1
+                        ? (
+                          <dd className="subs">
+                            <dl>
+                              {g.boxes.map((b, i) => (
+                                <div className={lit(b.id, g.key) ? 's' : 's dim'} key={b.id}>
+                                  <dt className="n">
+                                    <button type="button" className="pick" aria-label={`Pick out ${b.name}`} aria-pressed={same(live, partPick(b.id))} onClick={() => toggle(partPick(b.id))}>
+                                      <span className="sw" style={{ background: shade(g.key, i, g.boxes.length) }} aria-hidden="true" />
+                                      {b.name}
+                                    </button>
+                                  </dt>
+                                  <dd className="t">{hm(b.minutes)}</dd>
+                                </div>
+                              ))}
+                            </dl>
+                          </dd>
+                        )
+                        : <dd className="of">{g.boxes[0]?.name}</dd>}
                     </div>
                   ))}
                 </dl>
@@ -160,7 +251,7 @@ export function ImmersionDays({ days, label }: { days: ImmersionDay[]; label: st
           ? shown.logged
             ? <><b>{shown.label}</b> total {pct(shown.sadhanaPct + shown.restPct)}: sādhana {pct(shown.sadhanaPct)}, the rest {pct(shown.restPct)}</>
             : <><b>{shown.label}</b> nothing recorded</>
-          : <span className="quiet">Point at a day, or focus the chart and use the arrow keys</span>}
+          : <span className="hint">Point at a day, or focus the chart and use the arrow keys</span>}
       </div>
       <div className="immPlot">
         <div className="immAxis" aria-hidden="true">

@@ -823,8 +823,16 @@ section.band { padding-bottom: 110px }
 }
 .immBar:empty { background: var(--track) }
 .immBar .half { display: flex; gap: 2px; flex-basis: 0; min-width: 8px }
-.immBar .half i { display: block; flex-basis: 0; flex-shrink: 1; min-width: 3px; height: 100%; border-radius: 4px; transition: flex-grow .6s var(--ease) }
-.immBar .half.sad i, .immCols .sad { background: var(--s) }
+.immBar .half.rest { gap: 4px }
+.immBar .cat { display: flex; gap: 2px; flex-basis: 0; min-width: 3px }
+.immBar i {
+  display: block; flex-basis: 0; flex-shrink: 1; min-width: 3px; height: 100%; border-radius: 4px; cursor: pointer;
+  transition: flex-grow .6s var(--ease), opacity .2s var(--ease);
+}
+.immBar i.dim { opacity: .22 }
+.immCols .sad { background: var(--s) }
+.immPick { min-height: 22px; margin: 10px 0 0; font-size: var(--t-2); color: var(--ink); font-variant-numeric: tabular-nums }
+.immPick .hint { color: var(--mute) }
 .immCols .rest { background: var(--imm-rest) }
 
 .immParts {
@@ -846,8 +854,24 @@ section.band { padding-bottom: 110px }
   padding: 10px 0; border-bottom: 1px solid var(--line);
 }
 .immGroup .r:last-child { border-bottom: 0 }
-.immGroup .n { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: var(--t-3); min-width: 0 }
-.immGroup .n .dot { width: 9px; height: 9px; border-radius: 3px; flex: none }
+.immGroup .n { display: flex; min-width: 0; color: var(--ink); font-size: var(--t-3) }
+.immGroup .pick {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 28px; max-width: 100%; padding: 0 4px 0 0; margin: 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 4px;
+}
+.immGroup .pick:hover { text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px }
+.immGroup .pick:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+.immGroup .pick[aria-pressed="true"] { font-weight: 600 }
+.immGroup .n .dot, .immGroup .sw { width: 10px; height: 10px; border-radius: 3px; flex: none }
+/* A part held elsewhere: its marks fade, its words go quiet but stay readable. */
+.immGroup .sw, .immGroup .dot, .immGroup .sz { transition: opacity .2s var(--ease) }
+.immGroup .dim > dt .sw, .immGroup .dim > dt .dot, .immGroup .dim > .sz { opacity: .25 }
+.immGroup .dim > dt.n, .immGroup .dim > dd.t { color: var(--mute) }
+.immGroup .subs { grid-column: 1 / -1; padding-left: 18px }
+.immGroup .s { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center }
+.immGroup .s .n { font-size: var(--t-2) }
+.immGroup .s .t { font-size: var(--t-2); font-weight: 500 }
+@media (prefers-reduced-motion: reduce) { .immBar i, .immGroup .sw, .immGroup .dot, .immGroup .sz { transition: none } }
 .immGroup .t { font-size: var(--t-3); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink) }
 .immGroup .sz { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden }
 .immGroup .sz i { display: block; height: 100%; border-radius: 2px; background: var(--s) }
@@ -858,7 +882,7 @@ section.band { padding-bottom: 110px }
 /* The window, a column a day. */
 .immDays { margin-top: clamp(20px, 3vw, 30px); padding-top: clamp(18px, 2.6vw, 26px); border-top: 1px solid var(--line) }
 .immTip { min-height: 22px; font-size: var(--t-2); color: var(--ink); font-variant-numeric: tabular-nums; margin-bottom: 10px }
-.immTip .quiet { color: var(--mute) }
+.immTip .hint { color: var(--mute) }
 .immPlot { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; height: clamp(130px, 16vw, 170px) }
 .immAxis { position: relative; font-size: var(--t-1); color: var(--mute); font-variant-numeric: tabular-nums }
 .immAxis span { position: absolute; right: 0; transform: translateY(50%) }

@@ -739,7 +739,76 @@ test('the immersion band gives the time, sādhana practice by practice and the r
   await expect(band.locator('.immBar')).toHaveAttribute('aria-label',
     '2h 15m given, 9.4% of the day. Sādhana 30m: Reading 30m. The rest 1h 45m: Professional and growth 1h 00m, Body 45m.')
 
-  // Two boxes in one category are both named, with their time.
+  // Two boxes in one category are listed under it, each with its time,
+  // and drawn in two shades of the category's colour.
   await page.getByLabel('Ideation minutes').fill('15')
-  await expect(rest.locator('.r .of').first()).toHaveText('Professional study 1h 00m, Ideation 15m')
+  const prof = rest.locator('.r', { hasText: 'Professional and growth' })
+  await expect(prof.locator('.s .n')).toHaveText(['Professional study', 'Ideation'])
+  await expect(prof.locator('.s .t')).toHaveText(['1h 00m', '15m'])
+  const blues = await band.locator('.immBar .cat').first().locator('i').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor))
+  expect(blues).toHaveLength(2)
+  expect(blues[0]).not.toBe(blues[1])
+})
+
+test('within sādhana each practice has its own shade of saffron', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Japa rounds').fill('16')
+  await page.getByLabel('Reading minutes').fill('30')
+  await page.getByLabel('Hearing minutes').fill('20')
+  const blocks = page.locator('.immBand .immBar .half.sad i')
+  await expect(blocks).toHaveCount(3)
+  const colours = await blocks.evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor))
+  expect(new Set(colours).size).toBe(3)
+  // Each row's swatch is its block's colour.
+  const swatches = await page.locator('.immBand .immGroup.sad .sw').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor))
+  expect(swatches).toEqual(colours)
+})
+
+test('a part of the immersion card can be picked out by key or click, and let go again', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Japa rounds').fill('16')
+  await page.getByLabel('Reading minutes').fill('30')
+  await page.getByLabel('Professional study minutes').fill('60')
+  await page.getByLabel('Ideation minutes').fill('30')
+  const band = page.locator('.immBand')
+  const line = band.locator('.immPick')
+  const japa = band.getByRole('button', { name: 'Pick out Japa', exact: true })
+  const reading = band.locator('.immGroup.sad .r', { hasText: 'Reading' })
+  await expect(line).toHaveText('Pick a part to see its share')
+
+  // By keyboard: the name in the list is a button.
+  await japa.focus()
+  await page.keyboard.press('Enter')
+  await expect(japa).toHaveAttribute('aria-pressed', 'true')
+  await expect(reading).toHaveClass(/\bdim\b/)
+  await expect(band.locator('.immBar i[data-id="read"]')).toHaveClass(/\bdim\b/)
+  await expect(band.locator('.immBar i[data-id="japa"]')).not.toHaveClass(/\bdim\b/)
+  // 120 of 240 minutes given, and 120 of the day's 1440.
+  await expect(line).toHaveText('Japa 2h 00m, 50% of the time given, 8.3% of the day')
+  await page.keyboard.press('Enter')
+  await expect(japa).toHaveAttribute('aria-pressed', 'false')
+  await expect(reading).not.toHaveClass(/\bdim\b/)
+  await expect(line).toHaveText('Pick a part to see its share')
+
+  // By clicking its block in the bar, and again to let go.
+  const block = band.locator('.immBar i[data-id="study"]')
+  await block.click()
+  await expect(line).toHaveText('Professional study 1h 00m, 25% of the time given, 4.2% of the day')
+  await expect(band.locator('.immBar i[data-id="idea"]')).toHaveClass(/\bdim\b/)
+  await expect(band.getByRole('button', { name: 'Pick out Professional study', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await block.click()
+  await expect(line).toHaveText('Pick a part to see its share')
+
+  // A whole category: its boxes stay lit, everything else fades.
+  await band.getByRole('button', { name: 'Pick out Professional and growth', exact: true }).click()
+  await expect(line).toHaveText('Professional and growth 1h 30m, 38% of the time given, 6.3% of the day')
+  await expect(band.locator('.immBar i[data-id="study"]')).not.toHaveClass(/\bdim\b/)
+  await expect(band.locator('.immBar i[data-id="idea"]')).not.toHaveClass(/\bdim\b/)
+  await expect(band.locator('.immBar i[data-id="japa"]')).toHaveClass(/\bdim\b/)
+
+  // A held part whose time goes to nothing lets go.
+  await band.getByRole('button', { name: 'Pick out Professional and growth', exact: true }).click()
+  await band.getByRole('button', { name: 'Pick out Reading', exact: true }).click()
+  await page.getByLabel('Reading minutes').fill('0')
+  await expect(line).toHaveText('Pick a part to see its share')
 })
