@@ -14,7 +14,7 @@ import {
   BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
   target, toward, withJapaMinutes, withMinutes, withProgram,
 } from '../lib/day'
-import { immersionBase, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
+import { immersionBase, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
 import { ImmersionBar } from '../components/ImmersionBar'
 import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
@@ -95,6 +95,7 @@ export function Today() {
     routineTotal,
     immBase,
   )
+  const immParts = immersionParts(day, config, minutesOf, boxes)
   const open = openMinutes(boxes, day, config)
   const engaged = logged(boxes, day)
   // What was given splits exactly in two: the part that went toward a
@@ -325,15 +326,16 @@ export function Today() {
           <h2 id="imm-h">
             Immersion
             <Info label="immersion">
-              Every minute given, as a share of {config.immersionBasis === 'waking' ? 'the hours awake' : 'the whole day'}. Sādhana is japa, from its rounds, and every spiritual box; the rest is every other box. The morning program counts towards the score instead.
+              Every minute given, and its share of {config.immersionBasis === 'waking' ? 'the hours awake' : 'the whole day'}. Sādhana is japa, from its rounds, and every spiritual box; the rest is every other box, by category. The morning program counts towards the score instead.
             </Info>
           </h2>
         </div>
         <ImmersionBar
           split={imm}
+          parts={immParts}
           base={immBase}
           basis={config.immersionBasis === 'waking' ? 'waking' : 'day'}
-          caption={imm.totalMinutes > 0 ? `${hm(imm.totalMinutes)} given of ${config.immersionBasis === 'waking' ? `${hm(immBase)} awake` : 'the 24 hours'}` : `Nothing given ${isToday ? 'yet' : 'this day'}`}
+          empty={`Nothing given ${isToday ? 'yet' : 'this day'}`}
         />
       </section>
 

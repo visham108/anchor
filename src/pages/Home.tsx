@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom'
 import { DayRing } from '../components/Mala'
 import { Seg, SkyBand } from '../components/ui'
 import { ImmersionBar, ImmersionDays, type ImmersionDay } from '../components/ImmersionBar'
-import { immersionSplit } from '../lib/sadhana/immersion'
+import { immersionParts, immersionSplit, type ImmersionParts } from '../lib/sadhana/immersion'
 import { addDays, formatDay, fromKey, hm } from '../lib/date'
-import { orderActivities } from '../lib/day'
+import { minutesReader, orderActivities } from '../lib/day'
 import { sadhanaSeries, type SadhanaRow } from '../lib/insights/sadhana'
 import { badgeHistory } from '../lib/sadhana/badges'
 import {
@@ -71,6 +71,7 @@ export function Home() {
   const figures = useMemo(() => kpis(series.now, series.before, dayFor, config, today), [series, dayFor, config, today])
   const immWin = useMemo(() => immersionWindow(series.now, series.before), [series])
   const todayRow = series.now.find((r) => r.isToday) ?? null
+  const todayParts = useMemo(() => immersionParts(day, config, minutesReader(activities, day), activities), [day, config, activities])
   const over = useMemo(() => overview(activities, dayFor, config, win, today), [activities, dayFor, config, win, today])
   const stand = useMemo(() => standouts(activities, dayFor, config, calendar, win, today), [activities, dayFor, config, calendar, win, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
@@ -170,6 +171,7 @@ export function Home() {
 
       <HomeImmersion
         row={todayRow}
+        parts={todayParts}
         win={immWin}
         n={n}
         stretch={stretch}
@@ -518,8 +520,9 @@ function pointsChange(now: number, before: number | null, stretch: string): { te
  * the chosen stretch — the average day in its two parts, and each day as a
  * column, sādhana at the foot and the rest above.
  */
-function HomeImmersion({ row, win, n, stretch, waking, control }: {
+function HomeImmersion({ row, parts, win, n, stretch, waking, control }: {
   row: SadhanaRow | null
+  parts: ImmersionParts
   win: ImmersionWindow
   n: number
   stretch: string
@@ -547,7 +550,9 @@ function HomeImmersion({ row, win, n, stretch, waking, control }: {
         split={split}
         base={base}
         basis={waking ? 'waking' : 'day'}
-        caption={split.totalMinutes > 0 ? `Today, ${hm(split.totalMinutes)} given of ${waking ? `${hm(base)} awake` : 'the 24 hours'}` : 'Today, nothing given yet'}
+        parts={parts}
+        given="given today"
+        empty="Nothing given yet today"
         action={<Link className="btn ghost small" to="/today">Open today</Link>}
       >
         <div className="immAvg">

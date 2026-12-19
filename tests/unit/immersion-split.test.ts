@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { immersionSplit } from '../../src/lib/sadhana/immersion'
+import { immersionInputs, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes } from '../../src/lib/sadhana/immersion'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
+import { blankDay, minutesReader } from '../../src/lib/day'
 import { immersionWindow } from '../../src/lib/home'
 import type { SadhanaRow } from '../../src/lib/insights/sadhana'
 
@@ -71,5 +73,47 @@ describe('immersionWindow', () => {
 
   it('says nothing for a window with nothing logged', () => {
     expect(immersionWindow([row('2026-12-08', false, 0, 0)], []).avg).toBeNull()
+  })
+})
+
+describe('immersionParts', () => {
+  const config = DEFAULT_CONFIG
+  const parts = (over: Partial<Day>, activities = DEFAULT_ACTIVITIES) => {
+    const day = { ...blankDay('2026-12-10'), ...over }
+    const minutesOf = minutesReader(activities, day)
+    return {
+      parts: immersionParts(day, config, minutesOf, activities),
+      sadhana: sadhanaMinutes(immersionInputs(day, config, minutesOf, activities)),
+      total: routineMinutes(day, config, minutesOf, activities),
+    }
+  }
+  const sum = (xs: Array<{ minutes: number }>) => xs.reduce((t, x) => t + x.minutes, 0)
+
+  it('adds up to the same totals as sādhana and the routine', () => {
+    const { parts: p, sadhana, total } = parts({
+      japaRounds: 16,
+      log: { read: 30 * 60, arati: 15 * 60, study: 60 * 60, idea: 20 * 60, gym: 45 * 60, teach: 25 * 60 },
+    })
+    expect(sum(p.sadhana)).toBe(sadhana)
+    expect(sum(p.sadhana) + sum(p.rest)).toBe(total)
+    for (const g of p.rest) expect(sum(g.boxes)).toBe(g.minutes)
+  })
+
+  it('reads japa from its rounds and lists sādhana largest first', () => {
+    const { parts: p } = parts({ japaRounds: 16, log: { read: 30 * 60, arati: 15 * 60 } })
+    expect(p.sadhana.map((x) => [x.name, x.minutes])).toEqual([['Japa', 16 * config.minutesPerRound], ['Reading', 30], ['Ārati and kīrtana', 15]])
+  })
+
+  it('groups the rest by category, each with its boxes', () => {
+    const { parts: p } = parts({ log: { study: 60 * 60, idea: 20 * 60, gym: 45 * 60 } })
+    expect(p.rest.map((g) => [g.key, g.minutes])).toEqual([['m', 80], ['b', 45]])
+    expect(p.rest[0].name).toBe('Professional and growth')
+    expect(p.rest[0].boxes.map((b) => b.name)).toEqual(['Professional study', 'Ideation'])
+  })
+
+  it('leaves out disabled boxes and boxes with no time', () => {
+    const acts = DEFAULT_ACTIVITIES.map((a) => (a.id === 'gym' ? { ...a, enabled: false } : a))
+    const { parts: p } = parts({ log: { gym: 45 * 60, read: 0 } }, acts)
+    expect(p).toEqual({ sadhana: [], rest: [] })
   })
 })

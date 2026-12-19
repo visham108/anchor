@@ -1,4 +1,4 @@
-import type { Activity, Config, Day } from '../types'
+import { CATEGORIES, type Activity, type CategoryKey, type Config, type Day } from '../types'
 import { toMinutes } from '../date'
 
 /** Japa is counted from its rounds, so its box must not be counted again. */
@@ -154,4 +154,72 @@ export function immersionSplit(sadhana: number, total: number, base: number): Im
     restMinutes: rest,
     share: sadhanaShare(s, t),
   }
+}
+
+/** One box's minutes in the breakdown. */
+export interface ImmersionPart {
+  id: string
+  name: string
+  minutes: number
+}
+
+/** A category's minutes in the rest, with the boxes they came from. */
+export interface ImmersionGroup {
+  key: CategoryKey
+  name: string
+  minutes: number
+  boxes: ImmersionPart[]
+}
+
+/** What the time given was made of: sādhana practice by practice, the rest by category. */
+export interface ImmersionParts {
+  sadhana: ImmersionPart[]
+  rest: ImmersionGroup[]
+}
+
+/**
+ * The time given, broken down. Counted exactly as sadhanaMinutes and
+ * routineMinutes count it, so the parts add up to those totals: japa from its
+ * rounds, every other spiritual box from its minutes, and every other enabled
+ * box under its category. Only parts with minutes are kept, largest first, the
+ * box order breaking ties.
+ */
+export function immersionParts(
+  day: Day,
+  config: Config,
+  minutesOf: (id: string) => number,
+  activities: Activity[],
+): ImmersionParts {
+  const ordered = [...activities].sort((a, b) => a.position - b.position)
+  const rank = new Map(ordered.map((a, i) => [a.id, i]))
+  const byMinutes = <T extends { id?: string; key?: string; minutes: number }>(xs: T[], order: (x: T) => number) =>
+    xs.filter((x) => x.minutes > 0).sort((a, b) => b.minutes - a.minutes || order(a) - order(b))
+
+  const japaBox = ordered.find((a) => a.id === JAPA_ID)
+  const sadhana: ImmersionPart[] = []
+  if (day.japaRounds != null) {
+    sadhana.push({ id: JAPA_ID, name: japaBox?.name ?? 'Japa', minutes: day.japaRounds * config.minutesPerRound })
+  }
+  for (const a of spiritualBoxes(ordered)) sadhana.push({ id: a.id, name: a.name, minutes: minutesOf(a.id) })
+
+  // Everything else that routineMinutes counts. A japa box kept in minutes
+  // with no rounds set is counted there but not in sādhana, so it sits here.
+  const others = ordered.filter((a) => a.enabled && a.category !== 's')
+  const strayJapa = day.japaRounds == null && japaBox?.enabled ? minutesOf(JAPA_ID) : 0
+  const groups = new Map<CategoryKey, ImmersionPart[]>()
+  const add = (key: CategoryKey, part: ImmersionPart) => groups.set(key, [...(groups.get(key) ?? []), part])
+  if (strayJapa > 0 && japaBox) add(japaBox.category, { id: JAPA_ID, name: japaBox.name, minutes: strayJapa })
+  for (const a of others) {
+    if (a.id === JAPA_ID) continue
+    add(a.category, { id: a.id, name: a.name, minutes: minutesOf(a.id) })
+  }
+  const keys = Object.keys(CATEGORIES) as CategoryKey[]
+  const rest = byMinutes(
+    [...groups].map(([key, parts]) => {
+      const boxes = byMinutes(parts, (p) => rank.get(p.id) ?? 0)
+      return { key, name: CATEGORIES[key], minutes: boxes.reduce((t, p) => t + p.minutes, 0), boxes }
+    }),
+    (g) => keys.indexOf(g.key),
+  )
+  return { sadhana: byMinutes(sadhana, (p) => rank.get(p.id) ?? 0), rest }
 }

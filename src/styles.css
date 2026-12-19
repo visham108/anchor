@@ -814,30 +814,45 @@ section.band { padding-bottom: 110px }
 .immBig span { font-family: var(--serif); font-size: clamp(21px, 2.4vw, var(--t-6)); color: var(--ink); font-style: italic }
 .immCap { margin: 0; color: var(--mute); font-size: var(--t-3) }
 
+.immCap b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums }
+
+/* The bar is the time given: sādhana, then the rest, each cut into its parts. */
 .immBar {
-  display: flex; gap: 2px; height: clamp(30px, 4vw, 40px);
-  border-radius: 12px; background: var(--track); overflow: hidden;
+  display: flex; gap: 5px; height: clamp(30px, 4vw, 40px);
+  border-radius: 12px; overflow: hidden;
 }
-.immBar i { display: block; height: 100%; min-width: 4px; transition: width .6s var(--ease) }
-.immBar i:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px }
-.immBar i:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px }
-.imm.over .immBar i:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px }
-.immBar .sad, .immKey .sad .dot, .immCols .sad { background: var(--s) }
-.immBar .rest, .immKey .rest .dot, .immCols .rest { background: var(--imm-rest) }
+.immBar:empty { background: var(--track) }
+.immBar .half { display: flex; gap: 2px; flex-basis: 0; min-width: 8px }
+.immBar .half i { display: block; flex-basis: 0; flex-shrink: 1; min-width: 3px; height: 100%; border-radius: 4px; transition: flex-grow .6s var(--ease) }
+.immBar .half.sad i, .immCols .sad { background: var(--s) }
+.immCols .rest { background: var(--imm-rest) }
 
-.immTicks { position: relative; height: 18px; margin-top: 6px; font-size: var(--t-1); color: var(--mute); font-variant-numeric: tabular-nums }
-.immTicks span { position: absolute; top: 0; transform: translateX(-50%) }
-.immTicks span:first-child { transform: none }
-.immTicks span:last-child { transform: translateX(-100%) }
-
-.immKey { list-style: none; margin: clamp(14px, 2vw, 20px) 0 0; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 28px }
-.immKey li { display: inline-flex; align-items: baseline; gap: 8px }
-.immKey .dot { width: 10px; height: 10px; border-radius: 3px; align-self: center; flex: none }
-.immKey .k { color: var(--mute); font-size: var(--t-3) }
-.immKey b { font-size: var(--t-5); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink) }
-.immKey small { color: var(--mute); font-size: var(--t-2); font-variant-numeric: tabular-nums }
-.immKey .share { color: var(--mute); font-size: var(--t-2); margin-left: auto }
-.immKey .share b { font-size: inherit }
+.immParts {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px clamp(24px, 4vw, 48px); margin-top: clamp(18px, 2.4vw, 24px);
+}
+.immGroup .gh {
+  margin: 0; padding-bottom: 8px; display: flex; align-items: baseline; gap: 10px;
+  border-bottom: 2px solid var(--line2);
+}
+.immGroup.sad .gh { border-bottom-color: var(--s) }
+.immGroup .gh .k { color: var(--ink); font-size: var(--t-3); font-weight: 600 }
+.immGroup .gh b { margin-left: auto; font-family: var(--serif); font-size: clamp(22px, 2.4vw, 28px); font-weight: 500; font-variant-numeric: lining-nums tabular-nums; color: var(--ink) }
+.immGroup .gh small { min-width: 3.2em; text-align: right; color: var(--mute); font-size: var(--t-2); font-variant-numeric: tabular-nums }
+.immGroup dl { margin: 0 }
+.immGroup dd { margin: 0 }
+.immGroup .r {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; align-items: baseline;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.immGroup .r:last-child { border-bottom: 0 }
+.immGroup .n { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: var(--t-3); min-width: 0 }
+.immGroup .n .dot { width: 9px; height: 9px; border-radius: 3px; flex: none }
+.immGroup .t { font-size: var(--t-3); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink) }
+.immGroup .sz { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden }
+.immGroup .sz i { display: block; height: 100%; border-radius: 2px; background: var(--s) }
+.immGroup .of { grid-column: 1 / -1; color: var(--mute); font-size: var(--t-2) }
+.immGroup .none { margin: 10px 0 0; color: var(--mute); font-size: var(--t-2) }
 .immOver { margin: 12px 0 0; color: var(--ink); font-size: var(--t-2) }
 
 /* The window, a column a day. */
@@ -1422,7 +1437,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .immAvg + .immDays { margin-top: 18px; padding-top: 0; border-top: 0 }
 @media (max-width: 600px) {
   .immAvg dl { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px }
-  .immKey .share { margin-left: 0; flex-basis: 100% }
+  .immParts { grid-template-columns: minmax(0, 1fr) }
   .immHead { grid-template-columns: minmax(0, 1fr) }
   .immHead > :not(.immBig, .immCap) { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 6px }
 }

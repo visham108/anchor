@@ -157,10 +157,14 @@ test('immersion leads Home: today as a bar across the day, then the window, a co
   expect(order[0]).toContain('homeImm')
 
   // Today: 60 minutes of japa and 72 of study, of 1440.
-  await expect(band.locator('.immBig b')).toHaveText('9.2%')
-  await expect(band.locator('.immKey .sad b')).toHaveText('4.2%')
-  await expect(band.locator('.immKey .rest b')).toHaveText('5.0%')
-  await expect(band.locator('.immBar')).toHaveAttribute('aria-label', /^Total immersion 9\.2% of the day: sādhana 4\.2%, 1h 00m; the rest 5\.0%, 1h 12m\.$/)
+  await expect(band.locator('.immBig')).toHaveText('2h 12m given today')
+  await expect(band.locator('.immCap b')).toHaveText('9.2%')
+  await expect(band.locator('.immGroup.sad .gh b')).toHaveText('1h 00m')
+  await expect(band.locator('.immGroup.sad .r .n')).toHaveText('Japa')
+  await expect(band.locator('.immGroup.rest .gh b')).toHaveText('1h 12m')
+  await expect(band.locator('.immGroup.rest .r .n')).toHaveText('Professional and growth')
+  await expect(band.locator('.immBar')).toHaveAttribute('aria-label',
+    '2h 12m given today, 9.2% of the day. Sādhana 1h 00m: Japa 1h 00m. The rest 1h 12m: Professional and growth 1h 12m.')
 
   // The 7 days before today: (120+144) and 120 minutes, the other five empty.
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()

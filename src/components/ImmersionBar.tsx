@@ -1,78 +1,105 @@
 import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { hm } from '../lib/date'
-import type { ImmersionSplit } from '../lib/sadhana/immersion'
+import type { ImmersionParts, ImmersionSplit } from '../lib/sadhana/immersion'
 
 const pct = (v: number) => `${v.toFixed(1)}%`
 
 /**
- * The day as one bar, and how much of it was given: sādhana first, in the
- * spiritual saffron, then the rest of the time given, then the part of the day
- * left over. The bar is the base (the whole day, or the hours awake), so the
- * two filled parts read straight off it as shares of that.
+ * The time given as one bar: sādhana first, practice by practice in the
+ * spiritual saffron, then the rest, category by category in each category's
+ * own colour. The bar is the time given, not the day, so it is never mostly
+ * empty; the share of the day sits beside the hours instead. Under the bar,
+ * each half is listed with what it is made of.
  */
-export function ImmersionBar({ split, base, basis, caption, action, children }: {
+export function ImmersionBar({ split, parts, base, basis, given = 'given', empty, action, children }: {
   split: ImmersionSplit
-  /** The minutes the bar stands for. */
+  parts: ImmersionParts
+  /** The minutes immersion is a share of. */
   base: number
   basis: 'day' | 'waking'
-  /** A line under the figure: what this is of. */
-  caption: string
+  /** The words after the hours, such as "given today". */
+  given?: string
+  /** What to say when nothing is given. */
+  empty: string
   /** Set beside the figure, such as a link. */
   action?: ReactNode
-  /** More, under the key, inside the same card. */
+  /** More, under the breakdown, inside the same card. */
   children?: ReactNode
 }) {
-  // Past a full day the bar stays full, in the parts' own proportion, and the
-  // note below says why rather than leaving a number that reads as a fault.
   const over = split.totalPct > 100
-  const scale = over ? 100 / split.totalPct : 1
-  const sW = split.sadhanaPct * scale
-  const rW = split.restPct * scale
-  const span = basis === 'waking' ? `the ${hm(base)} awake` : 'the day'
-  const label = split.totalMinutes > 0
-    ? `Total immersion ${pct(split.totalPct)} of ${span}: sādhana ${pct(split.sadhanaPct)}, ${hm(split.sadhanaMinutes)}; the rest ${pct(split.restPct)}, ${hm(split.restMinutes)}.`
-    : `Total immersion 0% of ${span}: nothing given yet.`
-  const hours = Math.round(base / 60)
-  const ticks = basis === 'waking'
-    ? [{ at: 0, t: 'Woke' }, { at: 50, t: `${Math.round(hours / 2)}h` }, { at: 100, t: 'Bed' }]
-    : [0, 6, 12, 18, 24].map((h) => ({ at: (h / 24) * 100, t: `${h}h` }))
+  const total = split.totalMinutes
+  const of = basis === 'waking' ? `of the ${hm(base)} awake` : 'of the day'
+  const share = (m: number) => (total > 0 ? Math.round((m / total) * 100) : 0)
+  const width = (m: number) => `${total > 0 ? (m / total) * 100 : 0}%`
+  const said = (xs: Array<{ name: string; minutes: number }>) => xs.map((x) => `${x.name} ${hm(x.minutes)}`).join(', ')
+  const label = total > 0
+    ? `${hm(total)} ${given}, ${pct(split.totalPct)} ${of}. Sādhana ${hm(split.sadhanaMinutes)}${parts.sadhana.length ? `: ${said(parts.sadhana)}` : ''}. The rest ${hm(split.restMinutes)}${parts.rest.length ? `: ${said(parts.rest)}` : ''}.`
+    : `Nothing given yet, 0% ${of}.`
 
   return (
     <div className={over ? 'imm over' : 'imm'}>
       <div className="immHead">
         <p className="immBig">
-          <b>{pct(split.totalPct)}</b>{' '}
-          <span>total immersion</span>
+          <b>{total > 0 ? hm(total) : '0m'}</b>{' '}
+          <span>{given}</span>
         </p>
-        <p className="immCap">{caption}</p>
+        <p className="immCap">
+          {total > 0 ? <><b>{pct(split.totalPct)}</b> {of}, total immersion</> : empty}
+        </p>
         {action}
       </div>
       <div className="immBar" role="img" aria-label={label}>
-        {sW > 0 && <i className="sad" style={{ width: `${sW}%` }} />}
-        {rW > 0 && <i className="rest" style={{ width: `${rW}%` }} />}
-      </div>
-      <div className="immTicks" aria-hidden="true">
-        {ticks.map((k) => (
-          <span key={k.t} style={{ left: `${k.at}%` }}>{k.t}</span>
-        ))}
-      </div>
-      <ul className="immKey">
-        <li className="sad">
-          <span className="dot" aria-hidden="true" />
-          <span className="k">Sādhana</span>
-          <b>{pct(split.sadhanaPct)}</b>
-          <small>{hm(split.sadhanaMinutes)}</small>
-        </li>
-        <li className="rest">
-          <span className="dot" aria-hidden="true" />
-          <span className="k">The rest</span>
-          <b>{pct(split.restPct)}</b>
-          <small>{hm(split.restMinutes)}</small>
-        </li>
-        {split.share != null && split.sadhanaMinutes > 0 && (
-          <li className="share">Sādhana is <b>{Math.round(split.share * 100)}%</b> of the time given</li>
+        {split.sadhanaMinutes > 0 && (
+          <span className="half sad" style={{ flexGrow: split.sadhanaMinutes }}>
+            {parts.sadhana.map((p) => <i key={p.id} style={{ flexGrow: p.minutes }} />)}
+          </span>
         )}
-      </ul>
+        {split.restMinutes > 0 && (
+          <span className="half rest" style={{ flexGrow: split.restMinutes }}>
+            {parts.rest.map((g) => <i key={g.key} style={{ flexGrow: g.minutes, background: `var(--${g.key})` }} />)}
+          </span>
+        )}
+      </div>
+      {total > 0 && (
+        <div className="immParts">
+          <div className="immGroup sad">
+            <p className="gh"><span className="k">Sādhana</span><b>{hm(split.sadhanaMinutes)}</b><small>{share(split.sadhanaMinutes)}%</small></p>
+            {parts.sadhana.length > 0
+              ? (
+                <dl>
+                  {parts.sadhana.map((p) => (
+                    <div className="r" key={p.id}>
+                      <dt className="n">{p.name}</dt>
+                      <dd className="t">{hm(p.minutes)}</dd>
+                      <dd className="sz" aria-hidden="true"><i style={{ width: width(p.minutes) }} /></dd>
+                    </div>
+                  ))}
+                </dl>
+              )
+              : <p className="none">No sādhana yet</p>}
+          </div>
+          <div className="immGroup rest">
+            <p className="gh"><span className="k">The rest</span><b>{hm(split.restMinutes)}</b><small>{share(split.restMinutes)}%</small></p>
+            {parts.rest.length > 0
+              ? (
+                <dl>
+                  {parts.rest.map((g) => (
+                    <div className="r" key={g.key}>
+                      <dt className="n">
+                        <span className="dot" style={{ background: `var(--${g.key})` }} aria-hidden="true" />
+                        {g.name}
+                      </dt>
+                      <dd className="t">{hm(g.minutes)}</dd>
+                      <dd className="sz" aria-hidden="true"><i style={{ width: width(g.minutes), background: `var(--${g.key})` }} /></dd>
+                      <dd className="of">{g.boxes.map((p) => (g.boxes.length > 1 ? `${p.name} ${hm(p.minutes)}` : p.name)).join(', ')}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )
+              : <p className="none">Nothing else yet</p>}
+          </div>
+        </div>
+      )}
       {over && (
         <p className="immOver">
           {basis === 'waking'
