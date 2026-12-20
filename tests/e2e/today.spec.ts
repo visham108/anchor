@@ -239,7 +239,8 @@ test('kīrtana counts towards immersion, as every spiritual box does', async ({ 
   await page.getByLabel('Śloka recitation minutes').fill('20')
   await expect(sad.locator('.gh b')).toHaveText('2h 50m')
   // 170 minutes of 1440 is 11.8% of the day.
-  await expect(page.locator('.immBand .immCap b')).toHaveText('11.8%')
+  await expect(page.locator('.immBand .immCap b.tot')).toHaveText('11.8%')
+  await expect(page.locator('.immBand .immCap b.sad')).toHaveText('11.8%')
 })
 
 test('the morning program counts towards the score, not immersion', async ({ page }) => {
@@ -448,7 +449,8 @@ test('immersion past 100% keeps its figure and says why', async ({ page }) => {
   await page.getByLabel('In bed at').fill('05:00')
   await page.getByLabel('Japa rounds').fill('16')
   const band = page.locator('.immBand')
-  await expect(band.locator('.immCap b')).toHaveText('200.0%')
+  await expect(band.locator('.immCap b.tot')).toHaveText('200.0%')
+  await expect(band.locator('.immCap')).toHaveText('Of the 1h 00m awake: 200.0% total immersion, 200.0% sādhana immersion')
   await expect(band.locator('.immBig b')).toHaveText('2h 00m')
   await expect(band.locator('.immGroup.sad .gh small')).toHaveText('100%')
   await expect(band.locator('.immOver')).toHaveText(/More is logged than the hours between waking and bed/)
@@ -714,7 +716,7 @@ test('the immersion band gives the time, sādhana practice by practice and the r
   // 30 minutes of reading is sādhana: all of the time given, 2.1% of the day.
   await page.getByLabel('Reading minutes').fill('30')
   await expect(band.locator('.immBig')).toHaveText('30m given')
-  await expect(band.locator('.immCap')).toHaveText('2.1% of the day, total immersion')
+  await expect(band.locator('.immCap')).toHaveText('Of the day: 2.1% total immersion, 2.1% sādhana immersion')
   await expect(sad.locator('.gh small')).toHaveText('100%')
   await expect(rest.locator('.none')).toHaveText('Nothing else yet')
 
@@ -722,7 +724,9 @@ test('the immersion band gives the time, sādhana practice by practice and the r
   await page.getByLabel('Professional study minutes').fill('60')
   await page.getByLabel('Gym minutes').fill('45')
   await expect(band.locator('.immBig')).toHaveText('2h 15m given')
-  await expect(band.locator('.immCap b')).toHaveText('9.4%')
+  await expect(band.locator('.immCap b.tot')).toHaveText('9.4%')
+  // 30 of the 1440 minutes are sādhana.
+  await expect(band.locator('.immCap b.sad')).toHaveText('2.1%')
   await expect(sad.locator('.gh b')).toHaveText('30m')
   await expect(sad.locator('.gh small')).toHaveText('22%')
   await expect(sad.locator('.r')).toHaveCount(1)

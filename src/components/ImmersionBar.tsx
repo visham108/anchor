@@ -80,7 +80,15 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
           <span>{given}</span>
         </p>
         <p className="immCap">
-          {total > 0 ? <><b>{pct(split.totalPct)}</b> {of}, total immersion</> : empty}
+          {total > 0
+            ? (
+              <>
+                {of[0].toUpperCase() + of.slice(1)}:{' '}
+                <span className="fig"><b className="tot">{pct(split.totalPct)}</b> total immersion</span>,{' '}
+                <span className="fig sad"><span className="dot" aria-hidden="true" /><b className="sad">{pct(split.sadhanaPct)}</b> sādhana immersion</span>
+              </>
+            )
+            : empty}
         </p>
         {action}
       </div>

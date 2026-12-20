@@ -158,7 +158,8 @@ test('immersion leads Home: today as a bar across the day, then the window, a co
 
   // Today: 60 minutes of japa and 72 of study, of 1440.
   await expect(band.locator('.immBig')).toHaveText('2h 12m given today')
-  await expect(band.locator('.immCap b')).toHaveText('9.2%')
+  await expect(band.locator('.immCap b.tot')).toHaveText('9.2%')
+  await expect(band.locator('.immCap b.sad')).toHaveText('4.2%')
   await expect(band.locator('.immGroup.sad .gh b')).toHaveText('1h 00m')
   await expect(band.locator('.immGroup.sad .r .n')).toHaveText('Japa')
   await expect(band.locator('.immGroup.rest .gh b')).toHaveText('1h 12m')
