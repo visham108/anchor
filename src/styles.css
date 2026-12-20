@@ -2298,7 +2298,54 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 @media (max-width: 480px) {
   .seals { grid-template-columns: minmax(0, 1fr) }
 }
-/* Ten figures in rows of five, so none is left alone on a row of its own. */
+/* Ten figures in rows of five, eight in rows of four, so none is left alone on a row of its own. */
 @media (min-width: 720px) {
   .tiles:has(> :nth-child(10):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)) }
+  .tiles:has(> :nth-child(8):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)) }
 }
+
+/* ---------- The gym: calendar, strip and key ----------
+   Trained is the full tulasī; a rest day is an outline, so it never reads as
+   a miss; a miss is a plain grey square; a session on a rest day is the full
+   colour with a ring cut into it; today, still open, is dashed. Shape and
+   fill carry each mark, never the hue alone. */
+.gc { display: block; aspect-ratio: 1; border-radius: 3px; min-width: 0 }
+.gc.trained { background: var(--b) }
+.gc.bonus { background: var(--b); box-shadow: inset 0 0 0 2px var(--b), inset 0 0 0 3.5px var(--panel) }
+.gc.rest { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--b) 85%, var(--panel)) }
+.gc.missed { background: color-mix(in oklab, var(--ink) 13%, var(--panel)) }
+.gc.open { outline: 1.5px dashed var(--b); outline-offset: -1.5px }
+.gc.none { visibility: hidden }
+
+.gymCal .gcg { display: grid; gap: 5px; align-items: center }
+.gymCal.tall .gcg { grid-template-columns: max-content repeat(7, minmax(0, 34px)); justify-content: start }
+.gymCal.wide { overflow-x: auto }
+.gymCal.wide .gcg { gap: 3px; justify-content: start }
+.gymCal .gl { font-size: 12px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums }
+.gymCal .gl.dw { text-align: center }
+.gymCal.tall .gl.wk { padding-right: 8px }
+.gymCal.wide .gl.dw { padding-right: 6px; text-align: right }
+.gymCal.wide .gl.mo { overflow: visible }
+
+.gymKey { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 0; font-size: 12.5px; color: var(--mute) }
+.gymKey span { display: inline-flex; align-items: center; gap: 7px }
+.gymKey .gc { width: 12px; height: 12px }
+.gymKey .gc.bonus { box-shadow: inset 0 0 0 1.5px var(--b), inset 0 0 0 2.5px var(--panel) }
+
+.gymStrip { display: grid; gap: 4px; width: 100% }
+.gymStrip.fine { gap: 2px }
+.gymStrip .gc { border-radius: 2px; max-height: 26px; aspect-ratio: auto; height: 26px }
+.gymStrip.fine .gc { height: 18px }
+
+.homeGym { display: grid; gap: 20px; padding: clamp(24px, 2.8vw, 34px) }
+.homeGym .hgHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap }
+.homeGym .more { font-size: var(--t-2); color: var(--mute) }
+.homeGym .hgBody { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: end; justify-content: space-between }
+.homeGym .hgCon { display: grid; gap: 4px; margin: 0; max-width: 24em }
+.homeGym .hgCon b { font-family: var(--serif); font-size: clamp(44px, 5vw, 60px); font-weight: 500; line-height: 1; color: var(--b); font-variant-numeric: lining-nums }
+.homeGym .hgCon span { color: var(--mute); font-size: var(--t-2) }
+.homeGym .hgFacts { display: flex; flex-wrap: wrap; gap: 14px 32px; margin: 0 }
+.homeGym .hgFacts div { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line) }
+.homeGym .hgFacts dt { font-size: 12.5px; color: var(--mute) }
+.homeGym .hgFacts dd { margin: 0; font-weight: 600; font-size: var(--t-3) }
+.homeGym .gymKey { margin-top: -6px }

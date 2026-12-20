@@ -7,12 +7,14 @@ import { JournalLens } from './insights/JournalLens'
 import { usePageTitle } from '../lib/title'
 import { Link, useSearchParams } from 'react-router-dom'
 import { DayLens } from './insights/DayLens'
+import { GymLens } from './insights/GymLens'
 
-type Lens = 'sadhana' | 'day' | 'journal'
+type Lens = 'sadhana' | 'day' | 'gym' | 'journal'
 
 const LENSES: Array<{ value: Lens; label: string }> = [
   { value: 'sadhana', label: 'Sādhana' },
   { value: 'day', label: 'Day' },
+  { value: 'gym', label: 'Gym' },
   { value: 'journal', label: 'Journal' },
 ]
 
@@ -153,6 +155,7 @@ export function Insights() {
         <p className="lensNote">
           {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
           {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
+          {state.lens === 'gym' && 'How steady the gym is: every day not marked a rest day is a planned day.'}
           {state.lens === 'journal' && 'What was written, and what it was about.'}
         </p>
       </div>
@@ -168,6 +171,7 @@ export function Insights() {
           <h2 className="sr">{LENSES.find((l) => l.value === state.lens)?.label}</h2>
           {state.lens === 'sadhana' && <SadhanaLens range={range} />}
           {state.lens === 'day' && <DayLens range={range} />}
+          {state.lens === 'gym' && <GymLens range={range} />}
           {state.lens === 'journal' && <JournalLens range={range} />}
         </div>
       )}

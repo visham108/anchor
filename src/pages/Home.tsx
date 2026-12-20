@@ -14,6 +14,9 @@ import {
 import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
 import { useStore } from '../state/store'
+import { firstGymDay, gymStats, type GymStats } from '../lib/insights/gym'
+import { rangeDays } from '../lib/insights/range'
+import { GymKey, GymStrip, gymSummary } from '../components/GymCal'
 
 const KEY = 'anchor.home'
 const WINDOWS = [
@@ -76,6 +79,11 @@ export function Home() {
   const stand = useMemo(() => standouts(activities, dayFor, config, calendar, win, today), [activities, dayFor, config, calendar, win, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
   const seals = useMemo(() => sealsInReach(badgeHistory(stored, activities, config, today), config, today), [stored, activities, config, today])
+  const firstGym = useMemo(() => firstGymDay(stored), [stored])
+  const gym = useMemo(
+    () => (firstGym ? gymStats(activities, dayFor, rangeDays(win.now), today, firstGym) : null),
+    [activities, dayFor, win, today, firstGym],
+  )
   const latest = useMemo(() => [...journal].sort((x, y) => y.at.localeCompare(x.at))[0] ?? null, [journal])
 
   const anything = Object.keys(stored).length > 0 || journal.length > 0
@@ -234,6 +242,8 @@ export function Home() {
 
       {over && <DayOverview o={over} n={n} stretch={stretch} />}
 
+      {gym && <HomeGym s={gym} n={n} />}
+
       {stand.length > 0 && (
         <section className="standouts" aria-labelledby="stand-h">
           <h2 id="stand-h">Worth knowing</h2>
@@ -332,6 +342,42 @@ interface Change {
  * A figure against the window before, in words. Lower is better for some
  * figures, such as waking; an unchanged or unreadable figure says nothing.
  */
+/**
+ * The gym over the chosen stretch: how many planned days were trained, how
+ * often, what is running now, and one mark a day. A rest day is a planned
+ * day off, so it never reads as a miss.
+ */
+function HomeGym({ s, n }: { s: GymStats; n: number }) {
+  const days = s.days.filter((g) => g.mark !== 'before')
+  const summary = gymSummary(days, s.kept, s.planned)
+  const running = s.current > 0
+    ? `${plural(s.current, 'planned day')} kept in a row`
+    : s.breakNow > 0
+      ? `${plural(s.breakNow, 'planned day')} missed in a row`
+      : 'Nothing running yet'
+  return (
+    <section className="card2 homeGym" aria-labelledby="gym-h">
+      <div className="hgHead">
+        <h2 id="gym-h">The gym</h2>
+        <Link className="more" to={`/insights?lens=gym&over=${n}`}>See the Gym lens</Link>
+      </div>
+      <div className="hgBody">
+        <p className="hgCon">
+          <b>{s.consistency == null ? '—' : `${Math.round(s.consistency)}%`}</b>
+          <span>of planned days trained, {s.kept} of {s.planned}, over the last {n} days</span>
+        </p>
+        <dl className="hgFacts">
+          <div><dt>Sessions a week</dt><dd>{s.perWeek == null ? '—' : s.perWeek.toFixed(1)}</dd></div>
+          <div><dt>Now</dt><dd>{running}</dd></div>
+          <div><dt>Last trained</dt><dd>{s.daysSince == null ? 'Not yet' : s.daysSince === 0 ? 'Today' : s.daysSince === 1 ? 'Yesterday' : `${s.daysSince} days ago`}</dd></div>
+        </dl>
+      </div>
+      <GymStrip days={days} summary={summary} />
+      <GymKey days={days} />
+    </section>
+  )
+}
+
 function delta(k: Kpi, min: number, say: (d: number) => string, stretch: string, words = false, lowerIsBetter = false): Change | null {
   if (k.value == null || k.before == null) return null
   const d = k.value - k.before

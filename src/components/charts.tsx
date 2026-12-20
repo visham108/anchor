@@ -649,11 +649,13 @@ export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number)
 
 
 /** Horizontal bars with a hairline where the minimum sits. */
-export function BarRows({ rows, format }: {
+export function BarRows({ rows, format, max }: {
   rows: Array<{ key: string; label: string; value: number; target?: number; colour: string; note?: string }>
   format: (v: number) => string
+  /** A fixed full length, such as 100 for shares; otherwise the largest row. */
+  max?: number
 }) {
-  const top = Math.max(1, ...rows.map((r) => Math.max(r.value, r.target ?? 0)))
+  const top = max ?? Math.max(1, ...rows.map((r) => Math.max(r.value, r.target ?? 0)))
   return (
     <div className="brows">
       {rows.map((r) => (
