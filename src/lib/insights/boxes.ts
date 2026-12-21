@@ -1,6 +1,7 @@
 import type { Activity, CategoryKey, Config, Day } from '../types'
 import { weekday, WEEKDAY_NAMES } from '../date'
-import { isTracked, met, mins, prog, target } from '../day'
+import { isTracked, met, mins, minutesReader, prog, target } from '../day'
+import { overlapMinutes } from '../sadhana/immersion'
 import type { Range } from './range'
 import { rangeDays, settledDays } from './range'
 
@@ -140,7 +141,7 @@ export interface DayTotal {
   isToday: boolean
 }
 
-/** Minutes engaged each day, against that day's own budget. */
+/** Minutes engaged each day (time done in parallel counted once), against that day's own budget. */
 export function engagedPerDay(
   activities: Activity[],
   dayFor: DayLookup,
@@ -153,7 +154,7 @@ export function engagedPerDay(
     const day = dayFor(date)
     return {
       date,
-      minutes: live.reduce((s, a) => s + mins(a, day), 0),
+      minutes: Math.max(0, live.reduce((s, a) => s + mins(a, day), 0) - overlapMinutes(day, config, minutesReader(activities, day), activities)),
       budget: live.reduce((s, a) => s + target(a, day, config), 0),
       tracked: isTracked(day),
       isToday: date === today,

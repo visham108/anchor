@@ -12,7 +12,7 @@ import { Fold } from '../components/Fold'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
 import {
   BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
-  target, toward, withJapaMinutes, withMinutes, withProgram,
+  target, toward, withJapaMinutes, withMinutes, withParallel, withProgram,
 } from '../lib/day'
 import { immersionBase, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
 import { ImmersionBar } from '../components/ImmersionBar'
@@ -97,10 +97,14 @@ export function Today() {
   )
   const immParts = immersionParts(day, config, minutesOf, boxes)
   const open = openMinutes(boxes, day, config)
-  const engaged = logged(boxes, day)
+  // Time spent in two boxes at once is counted once in what was given.
+  const shared = immParts.overlap
+  const engaged = Math.max(0, logged(boxes, day) - shared)
   // What was given splits exactly in two: the part that went toward a
   // minimum, and the rest, which is beyond — boxes resting today included.
-  const towardMin = toward(boxes, day, config)
+  // Shared time comes out of what is beyond: each box still meets its
+  // minimum with all of its own minutes.
+  const towardMin = Math.min(engaged, toward(boxes, day, config))
   const beyond = Math.max(0, engaged - towardMin)
   const asked = boxes.filter((a) => target(a, day, config) > 0)
   // The heading follows the day's own type: a calendar Ekādaśī switched to a
@@ -249,6 +253,7 @@ export function Today() {
             <p className="statement">
               <b>{hm(engaged)}</b>
               <span>{isToday ? 'given today' : 'given that day'}, the time beyond the minimums included</span>
+              {shared > 0 && <span className="shared">{hm(shared)} done in parallel, counted once</span>}
             </p>
 
             <Given toward={towardMin} beyond={beyond} open={open} />
@@ -508,7 +513,16 @@ function Entry({
   const perRound = config.minutesPerRound
   const set = (n: number) => onChange((d) => (japa ? withJapaMinutes(d, n, config) : withMinutes(d, a.id, n)))
 
-  const cls = ['entry', resting ? 'off' : '', complete ? 'done' : '', japa ? 'japa' : ''].filter(Boolean).join(' ')
+  // Time in this box spent alongside another: all of it, or so many minutes.
+  const par = day.parallel?.[a.id]
+  const parOn = par != null
+  const parMinutes = par == null ? 0 : par === 'all' ? m : Math.round(par / 60)
+  const setPar = (v: 'all' | number | null) => onChange((d) => withParallel(d, a.id, v))
+  const partGuess = Math.max(5, Math.round(m / 2 / 5) * 5)
+  // While the amount is being retyped it may be empty for a moment; the mark keeps its last amount.
+  const [blank, setBlank] = useState(false)
+
+  const cls = ['entry', resting ? 'off' : '', complete ? 'done' : '', japa ? 'japa' : '', parOn ? 'par' : ''].filter(Boolean).join(' ')
   const note = a.id === 'japa' && day.japaRounds != null
     ? `${day.japaRounds} ${day.japaRounds === 1 ? 'round' : 'rounds'} chanted`
     : a.description
@@ -554,6 +568,16 @@ function Entry({
       <span className="eActs">
         <button
           type="button"
+          className="mini parBtn"
+          aria-pressed={parOn}
+          title="Done alongside another activity: counted in full here, and once in the day's time given"
+          onClick={() => setPar(parOn ? null : 'all')}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="8" r="4.2" /><circle cx="10" cy="8" r="4.2" /></svg>
+          In parallel
+        </button>
+        <button
+          type="button"
           className="mini"
           disabled={resting || m >= t}
           onClick={() => set(t)}
@@ -573,6 +597,43 @@ function Entry({
           Clear
         </button>
       </span>
+
+      {parOn && (
+        <div className="ePar" role="group" aria-label={`${a.name} in parallel`}>
+          <p className="pLine">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="8" r="4.2" /><circle cx="10" cy="8" r="4.2" /></svg>
+            <span>
+              Done alongside another activity. It counts in full here{a.category === 's' ? ' and in sādhana' : ''}, and once in the time given.
+            </span>
+          </p>
+          <span className="pHow">
+            <span className="pills" role="group" aria-label="How much of it">
+              <button type="button" aria-pressed={par === 'all'} onClick={() => setPar('all')}>
+                All of it{m > 0 ? `, ${hm(m)}` : ''}
+              </button>
+              <button type="button" aria-pressed={par !== 'all'} onClick={() => par === 'all' && setPar(partGuess)}>
+                Part of it
+              </button>
+            </span>
+            {par !== 'all' && (
+              <span className="pPart" onBlur={() => setBlank(false)}>
+                <NumberField
+                  className="pIn"
+                  label={`${a.name} minutes in parallel`}
+                  value={blank ? null : parMinutes}
+                  max={BOX_MAX_MINUTES}
+                  step={5}
+                  onChange={(n) => {
+                    setBlank(!n)
+                    if (n) setPar(n)
+                  }}
+                />
+                <span>min{m > 0 ? ` of ${hm(m)}` : ''}</span>
+              </span>
+            )}
+          </span>
+        </div>
+      )}
     </li>
   )
 }

@@ -1,4 +1,4 @@
-import type { Activity, Day, JournalEntry, PhotoRef } from './types'
+import type { Activity, Day, JournalEntry, Parallel, PhotoRef } from './types'
 import { isDayKey, toKey } from './date'
 
 /**
@@ -47,6 +47,23 @@ export function safeSeconds(n: unknown): number {
   return Math.min(LIMITS.boxSeconds, Math.max(0, Math.round(v)))
 }
 
+/**
+ * Parallel time as the database keeps it: 'all', or whole seconds from 1 to
+ * fifteen hours. Anything else, and a zero, is dropped.
+ */
+export function safeParallel(p: unknown): Record<string, Parallel> {
+  const out: Record<string, Parallel> = {}
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return out
+  for (const [k, v] of Object.entries(p as Record<string, unknown>)) {
+    if (v === 'all') out[k] = 'all'
+    else if (typeof v === 'number' && Number.isFinite(v)) {
+      const s = safeSeconds(v)
+      if (s > 0) out[k] = s
+    }
+  }
+  return out
+}
+
 export function safeDay(day: Day): Day {
   let log = day.log
   for (const [k, v] of Object.entries(day.log ?? {})) {
@@ -58,8 +75,10 @@ export function safeDay(day: Day): Day {
   }
   const rounds = safeRounds(day.japaRounds)
   const type = day.type === 'ek' ? 'ek' : 'reg'
-  if (log === day.log && rounds === day.japaRounds && type === day.type) return day
-  return { ...day, log: log ?? {}, japaRounds: rounds, type }
+  const parallel = safeParallel(day.parallel)
+  const parallelSame = JSON.stringify(parallel) === JSON.stringify(day.parallel ?? {})
+  if (log === day.log && rounds === day.japaRounds && type === day.type && parallelSame) return day
+  return { ...day, log: log ?? {}, japaRounds: rounds, type, parallel }
 }
 
 /** Tags as the database keeps them: unique, at most fifty. */

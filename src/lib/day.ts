@@ -1,4 +1,4 @@
-import type { Activity, Config, Day, CategoryKey, MorningProgram } from './types'
+import type { Activity, Config, Day, CategoryKey, MorningProgram, Parallel } from './types'
 import { EMPTY_PROGRAM } from './types'
 import { weekday } from './date'
 
@@ -10,6 +10,7 @@ export function blankDay(date: string): Day {
     off: null,
     gymOff: false,
     log: {},
+    parallel: {},
     wakeAt: null,
     sleepAt: null,
     japaRounds: null,
@@ -149,6 +150,17 @@ export function orderActivities(activities: Activity[]): Activity[] {
 export function withMinutes(day: Day, activityId: string, minutes: number): Day {
   const v = Math.max(0, Math.min(BOX_MAX_MINUTES, Math.round(minutes)))
   return { ...day, log: { ...day.log, [activityId]: v * 60 } }
+}
+
+/**
+ * Marks a box as done alongside another: all of it, so many minutes of it, or
+ * (null) none. Minutes are kept as seconds, like the log.
+ */
+export function withParallel(day: Day, activityId: string, value: 'all' | number | null): Day {
+  const { [activityId]: _gone, ...rest } = day.parallel ?? {}
+  if (value == null) return { ...day, parallel: rest }
+  const v: Parallel = value === 'all' ? 'all' : Math.max(1, Math.min(BOX_MAX_MINUTES, Math.round(value))) * 60
+  return { ...day, parallel: { ...rest, [activityId]: v } }
 }
 
 /** The japa box: its minutes and the round count are one answer, kept in step. */

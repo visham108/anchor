@@ -94,12 +94,64 @@ export function immersionForDay(
 }
 
 /**
- * Every minute given to the routine: each enabled box, with japa read from its
- * rounds when they are known, so a day's japa is counted once whichever way it
- * was entered. The morning program has no minutes and adds nothing.
+ * Each counted box and its minutes, read the one way every total reads them:
+ * each enabled box, with japa from its rounds when they are known, so a day's
+ * japa is counted once whichever way it was entered. The morning program has
+ * no minutes and adds nothing.
+ */
+export function boxMinutes(
+  day: Day,
+  config: Config,
+  minutesOf: (id: string) => number,
+  activities: Activity[],
+): Array<{ id: string; minutes: number }> {
+  const out = activities
+    .filter((a) => a.enabled && a.id !== JAPA_ID)
+    .map((a) => ({ id: a.id, minutes: minutesOf(a.id) }))
+  const japaOn = activities.some((a) => a.enabled && a.id === JAPA_ID)
+  const japa = day.japaRounds != null
+    ? day.japaRounds * config.minutesPerRound
+    : japaOn ? minutesOf(JAPA_ID) : 0
+  out.push({ id: JAPA_ID, minutes: japa })
+  return out.filter((b) => b.minutes > 0)
+}
+
+/** How much of a box's minutes were marked as done alongside another: never more than the box holds. */
+export function parallelPart(day: Day, id: string, minutes: number): number {
+  const p = day.parallel?.[id]
+  if (p == null || minutes <= 0) return 0
+  return p === 'all' ? minutes : Math.min(minutes, Math.round(p / 60))
+}
+
+/**
+ * Minutes that two boxes shared: the hearing done during the gym. Each such
+ * minute is in two boxes, so the time given counts it once.
+ *
+ * It can never take the day below its largest box, since the shared time has
+ * to have been spent inside something else that was kept: marking every box
+ * "in parallel" still leaves the longest one standing.
+ */
+export function overlapMinutes(
+  day: Day,
+  config: Config,
+  minutesOf: (id: string) => number,
+  activities: Activity[],
+): number {
+  const boxes = boxMinutes(day, config, minutesOf, activities)
+  if (boxes.length < 2) return 0
+  const sum = boxes.reduce((t, b) => t + b.minutes, 0)
+  const largest = Math.max(...boxes.map((b) => b.minutes))
+  const marked = boxes.reduce((t, b) => t + parallelPart(day, b.id, b.minutes), 0)
+  return Math.min(marked, sum - largest)
+}
+
+/**
+ * The time given: every counted box (see boxMinutes), with time spent in two
+ * boxes at once counted once (see overlapMinutes).
  *
  * Sādhana minutes are a part of this, never more than it: the boxes they come
- * from are boxes counted here too.
+ * from are counted here too, and a sādhana box done alongside another still
+ * holds all its own minutes for sādhana.
  */
 export function routineMinutes(
   day: Day,
@@ -107,14 +159,8 @@ export function routineMinutes(
   minutesOf: (id: string) => number,
   activities: Activity[],
 ): number {
-  const others = activities
-    .filter((a) => a.enabled && a.id !== JAPA_ID)
-    .reduce((sum, a) => sum + minutesOf(a.id), 0)
-  const japaOn = activities.some((a) => a.enabled && a.id === JAPA_ID)
-  const japa = day.japaRounds != null
-    ? day.japaRounds * config.minutesPerRound
-    : japaOn ? minutesOf(JAPA_ID) : 0
-  return others + japa
+  const sum = boxMinutes(day, config, minutesOf, activities).reduce((t, b) => t + b.minutes, 0)
+  return sum - overlapMinutes(day, config, minutesOf, activities)
 }
 
 /** What share of the time given was sādhana, 0–1, or null when nothing was given. */
@@ -161,6 +207,8 @@ export interface ImmersionPart {
   id: string
   name: string
   minutes: number
+  /** Of those minutes, how many were done alongside another box. */
+  parallel: number
 }
 
 /** A category's minutes in the rest, with the boxes they came from. */
@@ -175,6 +223,8 @@ export interface ImmersionGroup {
 export interface ImmersionParts {
   sadhana: ImmersionPart[]
   rest: ImmersionGroup[]
+  /** Minutes held by two boxes at once, counted once in the time given (see overlapMinutes). */
+  overlap: number
 }
 
 /**
@@ -195,12 +245,14 @@ export function immersionParts(
   const byMinutes = <T extends { id?: string; key?: string; minutes: number }>(xs: T[], order: (x: T) => number) =>
     xs.filter((x) => x.minutes > 0).sort((a, b) => b.minutes - a.minutes || order(a) - order(b))
 
+  const part = (id: string, name: string, minutes: number): ImmersionPart =>
+    ({ id, name, minutes, parallel: parallelPart(day, id, minutes) })
   const japaBox = ordered.find((a) => a.id === JAPA_ID)
   const sadhana: ImmersionPart[] = []
   if (day.japaRounds != null) {
-    sadhana.push({ id: JAPA_ID, name: japaBox?.name ?? 'Japa', minutes: day.japaRounds * config.minutesPerRound })
+    sadhana.push(part(JAPA_ID, japaBox?.name ?? 'Japa', day.japaRounds * config.minutesPerRound))
   }
-  for (const a of spiritualBoxes(ordered)) sadhana.push({ id: a.id, name: a.name, minutes: minutesOf(a.id) })
+  for (const a of spiritualBoxes(ordered)) sadhana.push(part(a.id, a.name, minutesOf(a.id)))
 
   // Everything else that routineMinutes counts. A japa box kept in minutes
   // with no rounds set is counted there but not in sādhana, so it sits here.
@@ -208,10 +260,10 @@ export function immersionParts(
   const strayJapa = day.japaRounds == null && japaBox?.enabled ? minutesOf(JAPA_ID) : 0
   const groups = new Map<CategoryKey, ImmersionPart[]>()
   const add = (key: CategoryKey, part: ImmersionPart) => groups.set(key, [...(groups.get(key) ?? []), part])
-  if (strayJapa > 0 && japaBox) add(japaBox.category, { id: JAPA_ID, name: japaBox.name, minutes: strayJapa })
+  if (strayJapa > 0 && japaBox) add(japaBox.category, part(JAPA_ID, japaBox.name, strayJapa))
   for (const a of others) {
     if (a.id === JAPA_ID) continue
-    add(a.category, { id: a.id, name: a.name, minutes: minutesOf(a.id) })
+    add(a.category, part(a.id, a.name, minutesOf(a.id)))
   }
   const keys = Object.keys(CATEGORIES) as CategoryKey[]
   const rest = byMinutes(
@@ -221,5 +273,5 @@ export function immersionParts(
     }),
     (g) => keys.indexOf(g.key),
   )
-  return { sadhana: byMinutes(sadhana, (p) => rank.get(p.id) ?? 0), rest }
+  return { sadhana: byMinutes(sadhana, (p) => rank.get(p.id) ?? 0), rest, overlap: overlapMinutes(day, config, minutesOf, activities) }
 }

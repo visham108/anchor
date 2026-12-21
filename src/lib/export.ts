@@ -54,7 +54,7 @@ export function daysCsv(snapshot: Snapshot): string {
     ...boxes.map((a) => `${a.id}_minutes`),
     'wake_at', 'sleep_at', 'japa_rounds',
     'mangala', 'japa_session', 'guru_puja', 'bhagavatam', 'program_minutes',
-    'blooped', 'bloop_note',
+    'blooped', 'bloop_note', 'in_parallel',
   ]
   const rows = Object.values(snapshot.days)
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -70,6 +70,8 @@ export function daysCsv(snapshot: Snapshot): string {
       ...programOf(d.morningProgram),
       d.blooped ? 'yes' : 'no',
       d.bloopNote,
+      // Which boxes were done alongside another, and how much: "hear: all; gym: 20".
+      Object.entries(d.parallel ?? {}).map(([id, v]) => `${id}: ${v === 'all' ? 'all' : Math.round(v / 60)}`).join('; '),
     ])
   return toCsv(header, rows)
 }

@@ -1,6 +1,7 @@
 import type { Activity, Config, Day } from '../types'
 import { addDays, daysBetween, toMinutes } from '../date'
-import { isOffDay, isTracked, mins, target } from '../day'
+import { isOffDay, isTracked, mins, minutesReader, target } from '../day'
+import { overlapMinutes } from '../sadhana/immersion'
 import { median, nightMinutes } from './sadhana'
 
 /**
@@ -19,12 +20,14 @@ export interface DayRow {
   isToday: boolean
   /** Anything at all recorded on the day. */
   tracked: boolean
-  /** Every box's minutes. */
+  /** The time given: every box's minutes, with time done in parallel counted once. */
   minutes: number
-  /** The spiritual boxes' minutes, japa among them: the day's sādhana. */
+  /** The spiritual boxes' minutes, japa among them: the day's sādhana, each box in full. */
   spiritual: number
-  /** Everything else: work, family, body, projects. */
+  /** The rest of the time given: work, family, body, projects. */
   rest: number
+  /** Minutes done in parallel with another box, so held by two boxes and counted once in minutes. */
+  shared: number
   /** The minimums the routine boxes asked of the day. */
   restAsked: number
   byBox: Record<string, number>
@@ -65,13 +68,17 @@ export function dayRows(
       minutes += m
       if (a.category === 's') spiritual += m
     }
+    // byBox keeps each box whole; only the day's total counts shared time once.
+    const shared = Math.min(minutes, overlapMinutes(day, config, minutesReader(activities, day), activities))
+    minutes -= shared
     return {
       date,
       isToday: date === today,
       tracked: isTracked(day),
       minutes,
       spiritual,
-      rest: minutes - spiritual,
+      rest: Math.max(0, minutes - spiritual),
+      shared,
       restAsked,
       byBox,
       asked,

@@ -114,6 +114,6 @@ describe('immersionParts', () => {
   it('leaves out disabled boxes and boxes with no time', () => {
     const acts = DEFAULT_ACTIVITIES.map((a) => (a.id === 'gym' ? { ...a, enabled: false } : a))
     const { parts: p } = parts({ log: { gym: 45 * 60, read: 0 } }, acts)
-    expect(p).toEqual({ sadhana: [], rest: [] })
+    expect(p).toEqual({ sadhana: [], rest: [], overlap: 0 })
   })
 })

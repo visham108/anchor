@@ -7,7 +7,7 @@ import type { Backend, PhotoBlob, Snapshot } from './types'
 import { LocalBackend } from './localBackend'
 import { openDb } from './idb'
 import { Outbox, Permanent, overlay, type Pending, type Refused } from './outbox'
-import { safeDay, safeEntry } from '../limits'
+import { safeDay, safeEntry, safeParallel } from '../limits'
 
 /**
  * The record in Postgres, with this device as its mirror.
@@ -34,6 +34,8 @@ type DayRow = {
   is_off: boolean | null
   gym_off: boolean
   log: Record<string, number> | null
+  /** Absent until the parallel-time migration has run. */
+  parallel?: unknown
   wake_at: string | null
   sleep_at: string | null
   japa_rounds: number | null
@@ -84,6 +86,7 @@ function toDay(row: DayRow): Day {
     off: row.is_off,
     gymOff: row.gym_off,
     log: row.log ?? {},
+    parallel: safeParallel(row.parallel),
     wakeAt: hhmm(row.wake_at),
     sleepAt: hhmm(row.sleep_at),
     japaRounds: row.japa_rounds,
@@ -103,6 +106,7 @@ function fromDay(raw: Day, userId: string) {
     is_off: day.off,
     gym_off: day.gymOff,
     log: day.log,
+    parallel: day.parallel ?? {},
     wake_at: day.wakeAt,
     sleep_at: day.sleepAt,
     japa_rounds: day.japaRounds,

@@ -9,6 +9,7 @@
  */
 
 import { blankDay } from '../day'
+import { safeParallel } from '../limits'
 import { toKey } from '../date'
 import type { Snapshot } from '../backends/types'
 import {
@@ -73,6 +74,7 @@ function readDay(raw: unknown): Day | null {
     off: typeof raw.off === 'boolean' ? raw.off : null,
     gymOff: raw.gymOff === true,
     log,
+    parallel: safeParallel(raw.parallel),
     wakeAt: time(raw.wakeAt),
     sleepAt: time(raw.sleepAt),
     japaRounds: count(raw.japaRounds, 200),

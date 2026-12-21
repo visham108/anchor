@@ -130,6 +130,10 @@ export function mergeDay(
   }
   if (mine.off == null && theirs.off != null) out.off = theirs.off
   out.gymOff = mine.gymOff || theirs.gymOff
+  // Parallel marks come with the minutes they describe: kept where this day has none for the box.
+  const mineParallel = mine.parallel ?? {}
+  const theirParallel = theirs.parallel ?? {}
+  if (Object.keys(theirParallel).length) out.parallel = { ...theirParallel, ...mineParallel }
   if (theirs.legacyScores) out.legacyScores = { ...(mine.legacyScores ?? {}), ...theirs.legacyScores }
 
   return { day: out, conflicts }

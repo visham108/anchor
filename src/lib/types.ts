@@ -80,6 +80,9 @@ export function readProgram(raw: unknown): MorningProgram {
   }
 }
 
+/** How much of a box was done alongside another: all of it, or so many seconds. */
+export type Parallel = 'all' | number
+
 export interface Day {
   /** 'YYYY-MM-DD' in the user's timezone. */
   date: string
@@ -89,6 +92,14 @@ export interface Day {
   gymOff: boolean
   /** Seconds logged per activity id. Stored in seconds, shown in minutes. */
   log: Record<string, number>
+  /**
+   * Time in a box that was spent alongside another box, by activity id: the
+   * whole of it ('all', which follows the box as its minutes change) or a
+   * number of seconds. It still counts for its own box, its minimum and
+   * sādhana; it is only counted once in the time given. Missing on days
+   * kept before it existed, which reads as none.
+   */
+  parallel?: Record<string, Parallel>
   wakeAt: string | null
   sleepAt: string | null
   japaRounds: number | null

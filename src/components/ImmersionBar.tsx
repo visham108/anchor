@@ -16,6 +16,18 @@ export function shade(key: CategoryKey, i: number, n: number): string {
   return p >= 100 ? `var(--${key})` : `color-mix(in oklab, var(--${key}) ${Math.round(p)}%, var(--panel))`
 }
 
+/**
+ * A block's fill: its own colour for the time done on its own, then stripes of
+ * that colour for the time it shared with another box, so shared time reads as
+ * the same practice, done at once with something else.
+ */
+function fill(c: string, minutes: number, parallel: number): string {
+  if (!(parallel > 0) || !(minutes > 0)) return c
+  const solid = Math.max(0, Math.min(100, ((minutes - parallel) / minutes) * 100))
+  const stripes = `repeating-linear-gradient(-45deg, ${c} 0 2.5px, color-mix(in oklab, ${c} 30%, var(--panel)) 2.5px 5px)`
+  return solid > 0 ? `linear-gradient(to right, ${c} ${solid}%, transparent ${solid}%), ${stripes}` : stripes
+}
+
 /** What is held: one box or practice, or a whole category of the rest. */
 type Pick = { kind: 'part'; id: string } | { kind: 'cat'; key: CategoryKey } | null
 
@@ -52,8 +64,13 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
   const share = (m: number) => (total > 0 ? Math.round((m / total) * 100) : 0)
   const width = (m: number) => `${total > 0 ? (m / total) * 100 : 0}%`
   const said = (xs: Array<{ name: string; minutes: number }>) => xs.map((x) => `${x.name} ${hm(x.minutes)}`).join(', ')
+  // Each half as its boxes hold it. With nothing shared these are exactly the
+  // split's two parts; with time shared, they add up to more than the time
+  // given, by the shared time, which the line under the list accounts for.
+  const restHeld = parts.rest.reduce((t, g) => t + g.minutes, 0)
+  const sharedParts = [...parts.sadhana, ...parts.rest.flatMap((g) => g.boxes)].filter((p) => p.parallel > 0)
   const label = total > 0
-    ? `${hm(total)} ${given}, ${pct(split.totalPct)} ${of}. Sādhana ${hm(split.sadhanaMinutes)}${parts.sadhana.length ? `: ${said(parts.sadhana)}` : ''}. The rest ${hm(split.restMinutes)}${parts.rest.length ? `: ${said(parts.rest)}` : ''}.`
+    ? `${hm(total)} ${given}, ${pct(split.totalPct)} ${of}. Sādhana ${hm(split.sadhanaMinutes)}${parts.sadhana.length ? `: ${said(parts.sadhana)}` : ''}. The rest ${hm(restHeld)}${parts.rest.length ? `: ${said(parts.rest)}` : ''}.${parts.overlap > 0 ? ` ${hm(parts.overlap)} of it done in parallel, counted once.` : ''}`
     : `Nothing given yet, 0% ${of}.`
 
   // What is held, if it is still there: a part whose minutes went to nothing lets go.
@@ -62,6 +79,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
     ? parts.sadhana.find((p) => p.id === pick.id) ?? boxes.find((b) => b.id === pick.id) ?? null
     : pick?.kind === 'cat' ? parts.rest.find((g) => g.key === pick.key) ?? null : null
   const live: Pick = held ? pick : null
+  const parSaid = (p: { minutes: number; parallel: number }) => (p.parallel >= p.minutes ? 'All in parallel' : `${hm(p.parallel)} in parallel`)
   const lit = (id: string, key: CategoryKey) =>
     !live || (live.kind === 'part' ? live.id === id : live.key === key)
   const catLit = (key: CategoryKey, ids: string[]) =>
@@ -100,14 +118,14 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
                 key={p.id}
                 data-id={p.id}
                 className={lit(p.id, 's') ? undefined : 'dim'}
-                style={{ flexGrow: p.minutes, background: shade('s', i, parts.sadhana.length) }}
+                style={{ flexGrow: p.minutes, background: fill(shade('s', i, parts.sadhana.length), p.minutes, p.parallel) }}
                 onClick={() => toggle(partPick(p.id))}
               />
             ))}
           </span>
         )}
-        {split.restMinutes > 0 && (
-          <span className="half rest" style={{ flexGrow: split.restMinutes }}>
+        {restHeld > 0 && (
+          <span className="half rest" style={{ flexGrow: restHeld }}>
             {parts.rest.map((g) => (
               <span key={g.key} className="cat" style={{ flexGrow: g.minutes }}>
                 {g.boxes.map((b, i) => (
@@ -115,7 +133,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
                     key={b.id}
                     data-id={b.id}
                     className={lit(b.id, g.key) ? undefined : 'dim'}
-                    style={{ flexGrow: b.minutes, background: shade(g.key, i, g.boxes.length) }}
+                    style={{ flexGrow: b.minutes, background: fill(shade(g.key, i, g.boxes.length), b.minutes, b.parallel) }}
                     onClick={() => toggle(partPick(b.id))}
                   />
                 ))}
@@ -149,7 +167,8 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
                           </button>
                         </dt>
                         <dd className="t">{hm(p.minutes)}</dd>
-                        <dd className="sz" aria-hidden="true"><i style={{ width: width(p.minutes), background: c }} /></dd>
+                        <dd className="sz" aria-hidden="true"><i style={{ width: width(p.minutes), background: fill(c, p.minutes, p.parallel) }} /></dd>
+                        {p.parallel > 0 && <dd className="of par">{parSaid(p)}</dd>}
                       </div>
                     )
                   })}
@@ -158,7 +177,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
               : <p className="none">No sādhana yet</p>}
           </div>
           <div className="immGroup rest">
-            <p className="gh"><span className="k">The rest</span><b>{hm(split.restMinutes)}</b><small>{share(split.restMinutes)}%</small></p>
+            <p className="gh"><span className="k">The rest</span><b>{hm(restHeld)}</b><small>{share(restHeld)}%</small></p>
             {parts.rest.length > 0
               ? (
                 <dl>
@@ -185,12 +204,13 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
                                     </button>
                                   </dt>
                                   <dd className="t">{hm(b.minutes)}</dd>
+                                  {b.parallel > 0 && <dd className="of par">{parSaid(b)}</dd>}
                                 </div>
                               ))}
                             </dl>
                           </dd>
                         )
-                        : <dd className="of">{g.boxes[0]?.name}</dd>}
+                        : <dd className="of">{g.boxes[0]?.name}{g.boxes[0] && g.boxes[0].parallel > 0 ? `, ${parSaid(g.boxes[0]).toLowerCase()}` : ''}</dd>}
                     </div>
                   ))}
                 </dl>
@@ -198,6 +218,15 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
               : <p className="none">Nothing else yet</p>}
           </div>
         </div>
+      )}
+      {total > 0 && parts.overlap > 0 && (
+        <p className="immShared">
+          <span className="sw" aria-hidden="true" />
+          <span>
+            <b>{hm(parts.overlap)}</b> done in parallel ({sharedParts.map((p) => p.name).join(', ')}), counted once:{' '}
+            {hm(split.sadhanaMinutes + restHeld)} in the boxes, {hm(total)} of time given.
+          </span>
+        </p>
       )}
       {over && (
         <p className="immOver">

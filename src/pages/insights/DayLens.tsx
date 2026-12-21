@@ -69,6 +69,11 @@ export function DayLens({ range }: { range: Range }) {
   // The first day anything outside sādhana was recorded: before it, the rest
   // was not being kept, so it is left out rather than read as none.
   const restSince = used.filter((a) => a.category !== 's').map((a) => sinceOf.get(a.id)!).sort()[0] ?? null
+  // Time done in parallel (hearing during the gym) sits in two boxes. Each box
+  // keeps it in full above; the hours of the day count it once, out of the rest.
+  const sharedRows = settledRecorded.filter((r) => !restSince || r.date >= restSince)
+  const sharedDay = sharedRows.length ? sharedRows.reduce((s, r) => s + r.shared, 0) / sharedRows.length : 0
+  const restTime = Math.max(0, restDay - sharedDay)
 
   const axis = (k: string) => bucketLabel(k, grain)
   const tip = (k: string) => bucketName(k, grain)
@@ -117,14 +122,14 @@ export function DayLens({ range }: { range: Range }) {
   /* ── the 24 hours: asleep from bed to waking, then the two sides, then the rest awake ── */
   const nights = settledRecorded.filter((r) => r.wake != null && r.bedBefore != null).map((r) => r.wake! + 1440 - r.bedBefore!).filter((m) => m > 0 && m < 1440)
   const asleep = nights.length ? nights.reduce((a, b) => a + b, 0) / nights.length : null
-  const open = asleep == null ? null : Math.max(0, 1440 - asleep - sDay - restDay)
+  const open = asleep == null ? null : Math.max(0, 1440 - asleep - sDay - restTime)
 
   return (
     <>
       <Figure
         wide
         title={dayTotal ? `${pc(sShare)} of the time given went to sādhana: ${hm(sDay)} a day, and ${hm(restDay)} to everything else` : `What ${range.label} held`}
-        note={`${hm(allMinutes)} given across ${tracked} of ${settled} days. Each box is averaged over the recorded days from the first day it held time, so a box begun later does not thin the day out; the two sides are those averages added up. Today is shown and not counted.`}
+        note={`${hm(allMinutes)} given across ${tracked} of ${settled} days. Each box is averaged over the recorded days from the first day it held time, so a box begun later does not thin the day out; the two sides are those averages added up.${sharedDay >= 1 ? ` Of it, ${hm(sharedDay)} a day was done in parallel with another box: each box keeps it here, and the hours below count it once.` : ''} Today is shown and not counted.`}
         table={
           <DataTable
             columns={[{ key: 'c', label: 'Category', lead: true }, { key: 'd', label: 'A day' }, { key: 's', label: 'Share' }]}
@@ -149,12 +154,12 @@ export function DayLens({ range }: { range: Range }) {
       {asleep != null && open != null && (
         <Figure
           wide
-          title={`Of the 24 hours, ${hm(asleep)} asleep, ${hm(sDay)} in sādhana, ${hm(restDay)} in the routine`}
-          note={`Asleep is bedtime to the next waking, averaged over the ${daysWord(nights.length)} that hold both. The sādhana and the routine are a recorded day, as above. What is left is time awake that no box holds: meals, travel, rest, the unrecorded.`}
+          title={`Of the 24 hours, ${hm(asleep)} asleep, ${hm(sDay)} in sādhana, ${hm(restTime)} in the routine`}
+          note={`Asleep is bedtime to the next waking, averaged over the ${daysWord(nights.length)} that hold both. The sādhana and the routine are a recorded day, as above${sharedDay >= 1 ? `, with the ${hm(sharedDay)} done in parallel counted once, out of the routine` : ''}. What is left is time awake that no box holds: meals, travel, rest, the unrecorded.`}
           table={
             <DataTable
               columns={[{ key: 'k', label: 'Part of the day', lead: true }, { key: 'v', label: 'A day' }, { key: 's', label: 'Share' }]}
-              rows={[['Asleep', asleep], [SADHANA, sDay], ['The routine', restDay], ['Awake, in no box', open]].map(([k, v], i, all) => ({
+              rows={[['Asleep', asleep], [SADHANA, sDay], ['The routine', restTime], ['Awake, in no box', open]].map(([k, v], i, all) => ({
                 k: k as string,
                 v: hm(v as number),
                 s: `${shares(all.map((x) => x[1] as number))[i]}%`,
@@ -166,18 +171,18 @@ export function DayLens({ range }: { range: Range }) {
             <Donut
               label="The 24 hours"
               format={hm}
-              centre={<><b>{hm(sDay + restDay)}</b><span>in the boxes</span></>}
+              centre={<><b>{hm(sDay + restTime)}</b><span>in the boxes</span></>}
               slices={[
                 { key: 'sleep', name: 'Asleep', value: asleep, colour: 'var(--k-sleep)' },
                 { key: 's', name: SADHANA, value: sDay, colour: 'var(--s)' },
-                { key: 'rest', name: 'The routine', value: restDay, colour: 'var(--ink)' },
+                { key: 'rest', name: 'The routine', value: restTime, colour: 'var(--ink)' },
                 { key: 'open', name: 'Awake, in no box', value: open, colour: 'var(--track)', hollow: true },
               ]}
             />
             <Tiles
               items={[
                 { key: 'awake', value: hm(1440 - asleep), label: 'Awake a day' },
-                { key: 'boxed', value: pc(((sDay + restDay) / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in a box', lit: true },
+                { key: 'boxed', value: pc(((sDay + restTime) / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in a box', lit: true },
                 { key: 'sad', value: pc((sDay / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in sādhana' },
                 { key: 'open', value: hm(open), label: 'Awake, in no box' },
               ]}
