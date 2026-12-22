@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { unfold } from './fold'
+import { unfold, unlock } from './fold'
 
 /**
  * These run on this device only — IndexedDB, no account, no network — which is
@@ -17,6 +17,7 @@ async function open(page: Page, hash = '', { folded = false } = {}) {
   await page.goto(hash ? `/#/${hash}` : '/#/today')
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
   if (!folded) await unfold(page)
+  else await unlock(page)
 }
 
 test('logging minutes moves the mālā, the totals and the chips', async ({ page }) => {

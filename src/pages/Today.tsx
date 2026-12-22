@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Lock, LockOpen } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
   JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
@@ -11,7 +11,7 @@ import { Thread } from '../components/Thread'
 import { Fold } from '../components/Fold'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
 import {
-  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
+  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isLocked, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
   target, toward, withJapaMinutes, withMinutes, withParallel, withProgram,
 } from '../lib/day'
 import { immersionBase, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
@@ -52,10 +52,30 @@ export function Today() {
   const boxes = useMemo(() => activities.filter((a) => a.enabled), [activities])
   const minutesOf = useMemo(() => minutesReader(activities, day), [activities, day])
 
+  /* A day locks at the midnight that ends it, and today when it is locked by
+     hand. A locked day can be opened for one visit: leaving it, for another
+     day or another page, locks it again. Nothing on a locked day saves. */
+  const [openedFor, setOpenedFor] = useState<string | null>(null)
+  const lockedByHand = date === today && day.locked === true
+  const locked = isLocked(day, today) && openedFor !== date
+  const openedNow = isLocked(day, today) && openedFor === date
+
   const change = useCallback(
-    (fn: (d: Day) => Day) => updateDay(date, fn),
-    [updateDay, date],
+    (fn: (d: Day) => Day) => {
+      if (!locked) updateDay(date, fn)
+    },
+    [updateDay, date, locked],
   )
+
+  function flipLock() {
+    if (locked) {
+      // Today's lock was put on by hand, and comes off the same way; a past
+      // day opens for this visit only.
+      if (lockedByHand) updateDay(date, (d) => ({ ...d, locked: false }))
+      else setOpenedFor(date)
+    } else if (openedNow) setOpenedFor(null)
+    else updateDay(date, (d) => ({ ...d, locked: true }))
+  }
 
   // Before noon, the bedtime on today's page is last night's. Going to bed
   // at 02:30 and logging it then must file it on the day that ended, not on
@@ -128,6 +148,7 @@ export function Today() {
   if (openFor !== date) {
     setOpenFor(date)
     setOpened(new Set())
+    setOpenedFor(null)
   }
   const toggle = (key: string) =>
     setOpened((s) => {
@@ -191,15 +212,27 @@ export function Today() {
   )
 
   return (
-    <div className="page today">
+    <div className={locked ? 'page today locked' : 'page today'}>
       <SkyBand label="The day at a glance" className="todaySky">
         <header className="masthead">
           <div className="dateline">
             <p className="weekday">{weekday}</p>
-            <h1>
-              {dayMonth}
-              {!thisYear && <span className="yr"> {date.slice(0, 4)}</span>}
-            </h1>
+            <div className="dateRow">
+              <h1>
+                {dayMonth}
+                {!thisYear && <span className="yr"> {date.slice(0, 4)}</span>}
+              </h1>
+              <button
+                type="button"
+                className="lockBtn"
+                aria-label="Lock this day"
+                aria-pressed={locked}
+                title={locked ? (lockedByHand ? 'Locked by you: tap to unlock' : 'Locked: tap to open it for this visit') : openedNow ? 'Open for this visit: tap to lock it again' : 'Tap to lock this day'}
+                onClick={flipLock}
+              >
+                {locked ? <Lock size={18} aria-hidden="true" /> : <LockOpen size={18} aria-hidden="true" />}
+              </button>
+            </div>
             {ek && (
               <p className="tithi">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.6 10.4A5 5 0 0 1 5.6 4.4a5 5 0 1 0 6 6z" /></svg>
@@ -246,6 +279,15 @@ export function Today() {
           </nav>
         </header>
 
+        <p className={locked || openedNow ? 'lockLine' : 'lockLine none'} role="status">
+          {(locked || openedNow) && (openedNow ? <LockOpen size={15} aria-hidden="true" /> : <Lock size={15} aria-hidden="true" />)}
+          <span>
+            {locked
+              ? lockedByHand ? 'Locked by you. Tap the lock to unlock it.' : 'Locked. Each day locks at midnight; tap the lock to change it.'
+              : openedNow ? 'Open for this visit. It locks again when you leave this day.' : ''}
+          </span>
+        </p>
+
         <div className="hero">
           <Mala activities={boxes} day={day} config={config} isToday={isToday} onPick={focusCategory} onPickBox={(a) => focusBox(a.id)} />
 
@@ -279,7 +321,7 @@ export function Today() {
               </p>
             )}
 
-            <div className="modes" role="group" aria-label="This day">
+            <fieldset className="lockSet modes" disabled={locked} aria-label="This day">
               <Toggle
                 pressed={day.type === 'ek'}
                 onChange={(on) => change((d) => ({ ...d, type: on ? 'ek' : 'reg' }))}
@@ -301,7 +343,7 @@ export function Today() {
               >
                 Gym rest
               </Toggle>
-            </div>
+            </fieldset>
 
             {asking.length > 0 && (
               <div className="asking">
@@ -359,7 +401,9 @@ export function Today() {
             open={isOpen('wake')}
             onToggle={() => toggle('wake')}
           >
-            <WakeAndBed day={day} onChange={change} bed={lastNight} usual={usual} />
+            <fieldset className="lockSet" disabled={locked}>
+              <WakeAndBed day={day} onChange={change} bed={lastNight} usual={usual} />
+            </fieldset>
           </Fold>
           <Fold
             id="sad-japa"
@@ -368,7 +412,9 @@ export function Today() {
             open={isOpen('japa')}
             onToggle={() => toggle('japa')}
           >
-            <JapaStrand day={day} config={config} onChange={change} usual={usual?.rounds} />
+            <fieldset className="lockSet" disabled={locked}>
+              <JapaStrand day={day} config={config} onChange={change} usual={usual?.rounds} />
+            </fieldset>
           </Fold>
           <Fold
             id="sad-program"
@@ -377,13 +423,15 @@ export function Today() {
             open={isOpen('program')}
             onToggle={() => toggle('program')}
           >
-            <MorningProgramLamps
-              program={day.morningProgram}
-              onChange={(next) => change((d) => withProgram(d, next, config))}
-              blooped={day.blooped}
-              bloopNote={day.bloopNote}
-              onBloop={(blooped, note) => change((d) => ({ ...d, blooped, bloopNote: note }))}
-            />
+            <fieldset className="lockSet" disabled={locked}>
+              <MorningProgramLamps
+                program={day.morningProgram}
+                onChange={(next) => change((d) => withProgram(d, next, config))}
+                blooped={day.blooped}
+                bloopNote={day.bloopNote}
+                onBloop={(blooped, note) => change((d) => ({ ...d, blooped, bloopNote: note }))}
+              />
+            </fieldset>
           </Fold>
           <Fold
             id="sad-score"
@@ -423,6 +471,7 @@ export function Today() {
               open={isOpen(g.key)}
               onToggle={() => toggle(g.key)}
             >
+              <fieldset className="lockSet" disabled={locked}>
               <ul className="ledger">
                 {g.items.map((a) => (
                   <Entry
@@ -436,6 +485,7 @@ export function Today() {
                   />
                 ))}
               </ul>
+              </fieldset>
             </Fold>
           ))}
         </div>

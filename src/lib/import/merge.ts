@@ -134,6 +134,8 @@ export function mergeDay(
   const mineParallel = mine.parallel ?? {}
   const theirParallel = theirs.parallel ?? {}
   if (Object.keys(theirParallel).length) out.parallel = { ...theirParallel, ...mineParallel }
+  // A lock on either copy holds.
+  if (theirs.locked) out.locked = true
   if (theirs.legacyScores) out.legacyScores = { ...(mine.legacyScores ?? {}), ...theirs.legacyScores }
 
   return { day: out, conflicts }

@@ -11,6 +11,7 @@ export function blankDay(date: string): Day {
     gymOff: false,
     log: {},
     parallel: {},
+    locked: false,
     wakeAt: null,
     sleepAt: null,
     japaRounds: null,
@@ -229,4 +230,13 @@ export function withProgram(day: Day, next: MorningProgram, config: Config): Day
   const have = Math.round((day.log[ARATI_ID] ?? 0) / 60)
   if (now) return have >= length ? withProgramSet : withMinutes(withProgramSet, ARATI_ID, length)
   return have === length ? withMinutes(withProgramSet, ARATI_ID, 0) : withProgramSet
+}
+
+/**
+ * Whether a day's record is closed to edits. Every day locks at the midnight
+ * that ends it, and today locks when it is locked by hand. A locked day can
+ * be opened for one visit (see Today); nothing here remembers that.
+ */
+export function isLocked(day: Day, today: string): boolean {
+  return day.date < today || day.locked === true
 }

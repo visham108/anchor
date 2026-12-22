@@ -100,6 +100,12 @@ export interface Day {
    * kept before it existed, which reads as none.
    */
   parallel?: Record<string, Parallel>
+  /**
+   * Locked by hand, so its record cannot be changed by mistake. Every day
+   * before today is locked anyway (see isLocked); this is for today. Missing
+   * on days kept before it existed, which reads as not locked.
+   */
+  locked?: boolean
   wakeAt: string | null
   sleepAt: string | null
   japaRounds: number | null

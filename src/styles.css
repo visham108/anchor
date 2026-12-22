@@ -2380,3 +2380,25 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   flex: none; width: 22px; height: 10px; margin-top: 5px; border-radius: 3px;
   background: repeating-linear-gradient(-45deg, var(--ink) 0 2.5px, color-mix(in oklab, var(--ink) 25%, var(--panel)) 2.5px 5px);
 }
+
+/* ── A locked day ──────────────────────────────────────────────────────── */
+/* The editable parts sit in fieldsets that a lock disables in one go; the
+   fieldsets themselves leave no mark on the layout. */
+fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
+/* The lock sits beside the date it locks. */
+.dateRow { display: flex; align-items: center; gap: 12px }
+.dateRow h1 { min-width: 0 }
+.lockBtn {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--mute); cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s var(--ease);
+}
+.lockBtn:hover { background: var(--track) }
+.lockBtn[aria-pressed=true] { color: var(--s); background: color-mix(in srgb, var(--s) 14%, transparent) }
+.lockLine { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: .9rem; color: var(--mute) }
+.lockLine svg { flex: none; color: var(--s) }
+.lockLine.none { margin: 0 }
+/* The thread and the japa beads take a pointer, not a field: on a locked day they rest. */
+.locked .thread, .locked .strand { pointer-events: none }
+.locked .thread { opacity: .75 }
+.locked .eActs { display: none }
