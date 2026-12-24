@@ -243,13 +243,13 @@ test('the range and the lens are still there on the next visit', async ({ page }
   ).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('a lens that was folded away opens the Day lens, and there are four lenses', async ({ page }) => {
+test('a lens that was folded away opens the Day lens, and there are five lenses', async ({ page }) => {
   await logMinutes(page, 'Hearing', 45)
   for (const old of ['boxes', 'balance', 'together']) {
     await page.evaluate((lens) => localStorage.setItem('anchor.insights', JSON.stringify({ preset: '30', lens })), old)
     await openInsights(page)
     const lenses = page.getByRole('group', { name: 'Lens' }).getByRole('button')
-    await expect(lenses).toHaveText(['Sādhana', 'Day', 'Gym', 'Journal'])
+    await expect(lenses).toHaveText(['Sādhana', 'Day', 'Catch up', 'Gym', 'Journal'])
     await expect(lenses.filter({ hasText: 'Day' })).toHaveAttribute('aria-pressed', 'true')
   }
 })

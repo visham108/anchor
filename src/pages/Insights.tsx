@@ -5,15 +5,17 @@ import { useStore } from '../state/store'
 import { SadhanaLens } from './insights/SadhanaLens'
 import { JournalLens } from './insights/JournalLens'
 import { usePageTitle } from '../lib/title'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { DayLens } from './insights/DayLens'
+import { CatchUpLens } from './insights/CatchUpLens'
 import { GymLens } from './insights/GymLens'
 
-type Lens = 'sadhana' | 'day' | 'gym' | 'journal'
+type Lens = 'sadhana' | 'day' | 'catchup' | 'gym' | 'journal'
 
 const LENSES: Array<{ value: Lens; label: string }> = [
   { value: 'sadhana', label: 'Sādhana' },
   { value: 'day', label: 'Day' },
+  { value: 'catchup', label: 'Catch up' },
   { value: 'gym', label: 'Gym' },
   { value: 'journal', label: 'Journal' },
 ]
@@ -55,6 +57,14 @@ export function Insights() {
     if (over === '7' || over === '30' || over === '90') return { ...kept, preset: over, from: undefined, to: undefined }
     return kept
   })
+
+  // A link from one lens to another lands here with the page already open.
+  const { key: visit } = useLocation()
+  useEffect(() => {
+    const lens = params.get('lens')
+    if (LENSES.some((l) => l.value === lens)) setState((s) => (s.lens === lens ? s : { ...s, lens: lens as Lens }))
+    // Only a new visit chooses the lens; the tabs change it without one.
+  }, [visit, params])
 
   useEffect(() => {
     try {
@@ -155,6 +165,7 @@ export function Insights() {
         <p className="lensNote">
           {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
           {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
+          {state.lens === 'catchup' && 'What was asked, what was done, and a feasible way to make up the difference.'}
           {state.lens === 'gym' && 'How steady the gym is: every day not marked a rest day is a planned day.'}
           {state.lens === 'journal' && 'What was written, and what it was about.'}
         </p>
@@ -171,6 +182,7 @@ export function Insights() {
           <h2 className="sr">{LENSES.find((l) => l.value === state.lens)?.label}</h2>
           {state.lens === 'sadhana' && <SadhanaLens range={range} />}
           {state.lens === 'day' && <DayLens range={range} />}
+          {state.lens === 'catchup' && <CatchUpLens range={range} />}
           {state.lens === 'gym' && <GymLens range={range} />}
           {state.lens === 'journal' && <JournalLens range={range} />}
         </div>

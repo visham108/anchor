@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest'
+import { blankDay } from '../../src/lib/day'
+import { addDays, keysBetween } from '../../src/lib/date'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Config, type Day } from '../../src/lib/types'
+import { resolveRange, type Range } from '../../src/lib/insights/range'
+import { boxLedgers, catchUpPlan, planCandidates, standing } from '../../src/lib/insights/catchup'
+
+// A Thursday. With no off days every day asks the work minimum.
+const TODAY = '2026-12-24'
+const EVERY_DAY: Config = { ...DEFAULT_CONFIG, offDays: [] }
+
+function record(entries: Record<string, Partial<Day> & { m?: Record<string, number> }>) {
+  const stored: Record<string, Day> = {}
+  for (const [date, { m, ...rest }] of Object.entries(entries)) {
+    stored[date] = {
+      ...blankDay(date),
+      log: Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [k, v * 60])),
+      ...rest,
+    }
+  }
+  return { stored, dayFor: (d: string) => stored[d] ?? blankDay(d) }
+}
+function ledger(id: string, r: ReturnType<typeof record>, range: Range = resolveRange('7', TODAY), config = EVERY_DAY) {
+  return boxLedgers(DEFAULT_ACTIVITIES, r.stored, r.dayFor, config, range, TODAY).find((l) => l.activity.id === id)
+}
+/** Reading kept before the week, then skipped for the five days before today. */
+const fiveSkipped = () => record({
+  '2026-12-10': { m: { read: 30 } },
+  '2026-12-18': { m: { read: 30 } },
+})
+
+describe('what was done, beyond and wanting', () => {
+  it('thirty minutes skipped for five days is 2h 30m', () => {
+    const l = ledger('read', fiveSkipped())!
+    // Six settled days in "7 days": the 18th kept, the five after it missed.
+    expect(l).toMatchObject({ asked: 180, done: 30, short: 150, over: 0, owed: 150, metDays: 1, missedDays: 5, missedInARow: 5 })
+  })
+
+  it('extra time makes up what was missed before it, and is not saved for later', () => {
+    const l = ledger('read', record({
+      '2026-12-18': { m: { read: 90 } }, // 60 beyond, with nothing owed yet
+      '2026-12-19': { m: {} }, // 30 short
+      '2026-12-20': { m: { read: 50 } }, // 20 beyond, made up
+      '2026-12-21': { m: { read: 30 } },
+      '2026-12-22': { m: { read: 10 } }, // 20 short
+      '2026-12-23': { m: { read: 30 } },
+    }))!
+    expect(l).toMatchObject({ short: 50, over: 80, madeUp: 20, owed: 30, metDays: 4, partDays: 1, missedDays: 1 })
+    expect(l.done + l.short).toBe(l.asked)
+  })
+
+  it('counts from the first day the box ever held time, and leaves out one never begun', () => {
+    const r = record({ '2026-12-22': { m: { seva: 30 } } })
+    expect(ledger('seva', r)).toMatchObject({ askedDays: 2, short: 30 })
+    expect(ledger('idea', r)).toBeUndefined()
+  })
+
+  it('leaves today out, and a resting day asks for nothing', () => {
+    const r = record({
+      '2026-12-18': { m: { gym: 45 } },
+      '2026-12-19': { gymOff: true },
+      '2026-12-20': { gymOff: true },
+      '2026-12-21': { m: { gym: 45 } },
+      '2026-12-22': { gymOff: true },
+      '2026-12-23': { gymOff: true },
+      [TODAY]: { m: {} },
+    })
+    expect(ledger('gym', r)).toMatchObject({ askedDays: 2, short: 0, owed: 0 })
+  })
+
+  it('asks the non-work minimum on a non-work day, and reads japa from its rounds', () => {
+    const r = record({
+      '2026-12-18': { m: { read: 30 }, japaRounds: 16 },
+      '2026-12-20': { japaRounds: 12 }, // a Sunday
+    })
+    const range: Range = { preset: 'custom', from: '2026-12-20', to: '2026-12-20', label: '' }
+    const config = { ...DEFAULT_CONFIG, offDays: [0] }
+    expect(ledger('read', r, range, config)!.short).toBe(60)
+    expect(ledger('japa', r, range, config)!.short).toBe(4 * DEFAULT_CONFIG.minutesPerRound)
+  })
+
+  it('a range already past is credited with what was made up since', () => {
+    const r = record({
+      '2026-12-10': { m: { read: 30 } },
+      '2026-12-11': { m: {} },
+      '2026-12-15': { m: { read: 50 } },
+    })
+    const range: Range = { preset: 'custom', from: '2026-12-10', to: '2026-12-11', label: '' }
+    expect(ledger('read', r, range)).toMatchObject({ short: 30, madeUp: 20, owed: 10 })
+  })
+
+  it('a longer gym session does not make up a missed one', () => {
+    const r = record({ '2026-12-21': { m: { gym: 45 } }, '2026-12-22': { m: {} }, '2026-12-23': { m: { gym: 90 } } })
+    expect(ledger('gym', r)).toMatchObject({ short: 45, over: 45, madeUp: 0, owed: 45 })
+  })
+
+  it('sets the share kept against the window before', () => {
+    const r = record({
+      ...Object.fromEntries(keysBetween('2026-12-11', '2026-12-17').map((d) => [d, { m: { read: 30 } }])),
+      '2026-12-18': { m: { read: 30 } },
+    })
+    const l = ledger('read', r)!
+    expect(l.keptBefore).toBe(100)
+    expect(Math.round(l.kept!)).toBe(17)
+    expect(l.points.map((p) => p.share)).toEqual([100, 0, 0, 0, 0, 0])
+  })
+})
+
+describe('the plan for making it up', () => {
+  const plan = (r: ReturnType<typeof record>, perDay = 30, config = EVERY_DAY, range = resolveRange('7', TODAY)) =>
+    catchUpPlan(planCandidates(boxLedgers(DEFAULT_ACTIVITIES, r.stored, r.dayFor, config, range, TODAY)), r.dayFor, config, TODAY, perDay)
+
+  it('makes up 2h 30m of reading at half an hour a day over five days', () => {
+    const p = plan(fiveSkipped())
+    expect(p.days.map((d) => d.items.map((i) => i.extra))).toEqual([[30], [30], [30], [30], [30], [], []])
+    expect(p.boxes[0]).toMatchObject({ owed: 150, planned: 150, left: 0, clearOn: '2026-12-28' })
+  })
+
+  it('a non-work day takes twice as much, and no box is more than doubled', () => {
+    const p = plan(fiveSkipped(), 30, { ...DEFAULT_CONFIG, offDays: [6, 0] })
+    // Sat and Sun were asked for an hour each, so 3h 30m is owed.
+    expect(p.boxes[0]!.owed).toBe(210)
+    expect(p.days.map((d) => d.items[0]?.extra ?? 0)).toEqual([30, 30, 60, 60, 30, 0, 0])
+    for (const d of plan(fiveSkipped(), 60).days) for (const i of d.items) expect(i.extra).toBeLessThanOrEqual(i.minimum)
+  })
+
+  it('keeps every day inside its limit and says what the week cannot hold', () => {
+    const r = record(Object.fromEntries(
+      ['2026-12-17', '2026-12-18'].map((d) => [d, { japaRounds: 16, m: { japa: 120, read: 30, study: 120, seva: 30 } }]),
+    ))
+    const p = plan(r)
+    for (const d of p.days) expect(d.items.reduce((s, i) => s + i.extra, 0)).toBeLessThanOrEqual(30)
+    // Boxes take turns: japa, then the sādhana, then the rest.
+    expect(p.days.slice(0, 4).map((d) => d.items.map((i) => i.activity.id))).toEqual([['japa'], ['read'], ['seva'], ['study']])
+    const japa = p.boxes.find((b) => b.activity.id === 'japa')!
+    expect(japa.clearOn).toBeNull()
+    expect(japa.planned + japa.left).toBe(japa.owed)
+    for (const b of p.boxes) expect(b.planned).toBeLessThanOrEqual(b.owed)
+  })
+
+  it('japa is made up in whole rounds', () => {
+    const r = record({ ...Object.fromEntries(keysBetween('2026-12-17', '2026-12-22').map((d) => [d, { japaRounds: 16 }])), '2026-12-23': { japaRounds: 13 } })
+    const p = plan(r, 15)
+    expect(p.days.slice(0, 3).map((d) => (d.items[0]?.extra ?? 0) / DEFAULT_CONFIG.minutesPerRound)).toEqual([2, 1, 0])
+    expect(p.boxes[0]!.clearOn).toBe(addDays(TODAY, 1))
+  })
+
+  it('a box long untouched begins again with its minimum, and the gym is not made up in minutes', () => {
+    const r = record({ '2026-12-14': { m: { arati: 15 } }, '2026-12-18': { m: { gym: 45, read: 30 } } })
+    expect(standing(ledger('arati', r)!)).toBe('lapsed')
+    expect(standing(ledger('gym', r)!)).toBe('sessions')
+    expect(plan(r).boxes.map((b) => b.activity.id)).toEqual(['read'])
+  })
+})

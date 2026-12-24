@@ -4,6 +4,7 @@ import { Donut, Tiles } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, hm } from '../../lib/date'
 import { CATEGORIES, type Activity, type CategoryKey } from '../../lib/types'
+import { boxLedgers } from '../../lib/insights/catchup'
 import { boxStats, engagedPerDay, trackedCount } from '../../lib/insights/boxes'
 import { dayRows, habits, settledRows, typicalDay, whatChanged, windowBefore } from '../../lib/insights/routine'
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, type Grain } from '../../lib/insights/trend'
@@ -25,7 +26,7 @@ const THE_REST = 'The rest'
  * have gone quiet. The sādhana's own detail lives in the Sādhana lens.
  */
 export function DayLens({ range }: { range: Range }) {
-  const { activities, config, dayFor, today } = useStore()
+  const { activities, config, dayFor, days: stored, today } = useStore()
   const live = useMemo(() => activities.filter((a) => a.enabled), [activities])
 
   const dates = useMemo(() => rangeDays(range), [range])
@@ -36,6 +37,11 @@ export function DayLens({ range }: { range: Range }) {
   )
   const stats = useMemo(() => boxStats(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
   const totals = useMemo(() => engagedPerDay(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
+
+  const ledger = useMemo(
+    () => new Map(boxLedgers(activities, stored, dayFor, config, range, today).map((l) => [l.activity.id, l])),
+    [activities, stored, dayFor, config, range, today],
+  )
 
   const typical = useMemo(() => typicalDay(rows), [rows])
   const change = useMemo(() => whatChanged(activities, rows, before), [activities, rows, before])
@@ -268,11 +274,14 @@ export function DayLens({ range }: { range: Range }) {
       <Figure
         wide
         title="Each box against its minimum"
-        note="The bar is a recorded day's average from the day the box began; the hairline is the minimum it was asked for, averaged over the days it was asked."
+        note="The bar is a recorded day's average from the day the box began; the hairline is the minimum it was asked for, averaged over the days it was asked. The numbers below add what was left wanting and what went beyond, and the Catch up lens has a plan for making it up."
         table={
           <DataTable
-            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }]}
-            rows={stats.map((b) => ({ b: b.activity.name, a: hm(aDay(b.activity.id)), t: hm(b.askedMinimum) }))}
+            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }, { key: 's', label: 'Wanting in all' }, { key: 'o', label: 'Beyond in all' }]}
+            rows={stats.map((b) => {
+              const l = ledger.get(b.activity.id)
+              return { b: b.activity.name, a: hm(aDay(b.activity.id)), t: hm(b.askedMinimum), s: l ? hm(l.short) : '—', o: l ? hm(l.over) : '—' }
+            })}
           />
         }
       >

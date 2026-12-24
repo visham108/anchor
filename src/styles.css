@@ -1803,6 +1803,60 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .brow .bt u { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 1px; background: var(--ink); opacity: .75 }
 .brow .v { color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums }
 
+/* ── Catch up: done, wanting and beyond; the week's plan; where it fell off ── */
+.cuKey { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 28px 0 4px; padding: 0; list-style: none; color: var(--mute); font-size: 13px }
+.cuKey li { display: flex; align-items: center; gap: 7px }
+.cuKey i { width: 18px; height: 9px; border-radius: 3px; color: var(--ink) }
+.cuKey .b-done, .cuBar .b-done { background: currentColor }
+.cuKey .b-short, .cuBar .b-short {
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--ink) 34%, transparent) 0 1.5px, transparent 1.5px 5px), var(--track);
+}
+.cuKey .b-over, .cuBar .b-over { background: color-mix(in srgb, currentColor 45%, transparent) }
+.cuRows, .cuFall { display: grid }
+.cuRow, .cuF {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 2fr) repeat(3, minmax(0, .8fr)); gap: 12px 18px;
+  align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.cuRow:last-child, .cuF:last-child { border-bottom: 0 }
+.cuRow .nm, .cuF .nm { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 500 }
+.cuRow .nm > span:last-child, .cuF .nm > span:last-child, .cuRow .n, .cuF .n { display: grid; gap: 1px; min-width: 0 }
+.cuRow b, .cuF b { font-weight: 600; font-variant-numeric: tabular-nums }
+.cuRow small, .cuF small { color: var(--mute); font-size: 12px; font-weight: 400 }
+.cuRow .want, .cuF .want { color: var(--gold) }
+.cuBar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden }
+.cuBar i { flex: none; min-width: 3px; border-radius: 3px }
+.cuBar i:first-child { border-radius: 6px 3px 3px 6px }
+.cuBar i:last-child { border-radius: 3px 6px 6px 3px }
+.cuBar i:only-child { border-radius: 6px }
+.cuSpark { display: flex; align-items: flex-end; gap: 2px; height: 30px; min-width: 0 }
+.cuSpark i { flex: 1 1 0; min-width: 0; max-width: 14px; border-radius: 2px; background: currentColor }
+.cuSpark .none { height: 3px; background: var(--line2) }
+.cuSpark .gap { background: none }
+
+.cuSet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 20px }
+.cuPick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0 }
+.cuPick button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; font-weight: 500; color: var(--mute); border-color: var(--line) }
+.cuPick button small { color: var(--mute); font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums }
+.cuPick button .dot { opacity: .35 }
+.cuPick button[aria-pressed=true] { color: var(--ink); border-color: var(--gold) }
+.cuPick button[aria-pressed=true] .dot { opacity: 1 }
+.cuPer { display: flex; align-items: center; gap: 12px }
+.cuPer .lab { margin: 0 }
+.cuDays { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line) }
+.cuDays li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 8px 18px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px }
+.cuDays .when { display: grid; font-weight: 500; font-variant-numeric: tabular-nums }
+.cuDays .what { display: flex; flex-wrap: wrap; gap: 10px 32px }
+.cuDays .it { display: flex; gap: 10px }
+.cuDays .it > .dot { margin-top: 5px }
+.cuDays .it > span:last-child { display: grid; grid-template-columns: auto auto; gap: 1px 8px; justify-content: start }
+.cuDays .it b { font-weight: 600; font-variant-numeric: tabular-nums }
+.cuDays small { color: var(--mute); font-size: 12px; font-weight: 400 }
+.cuDays .it small { grid-column: 1 / -1 }
+.cuDays .quiet { color: var(--mute) }
+.cuDays .quiet .when { font-weight: 400 }
+.cuAdvice { display: grid; gap: 8px; margin: 20px 0 0; padding: 0; list-style: none; max-width: 74ch; font-size: 14px; line-height: 1.5 }
+.cuAdvice b { font-weight: 600 }
+
 .streaks { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5em, 1fr)); gap: 24px 28px }
 .stk { display: grid; gap: 1px; align-content: start; padding-top: 12px; border-top: 1px solid var(--line2) }
 .stk.lit { border-top-color: var(--gold) }
@@ -2167,6 +2221,11 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   /* Name across the top, then the four figures in a row beneath it. */
   .hb { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px }
   .hb .nm { grid-column: 1 / -1 }
+  .cuRow, .cuF { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 10px }
+  .cuRow .nm, .cuF .nm, .cuBar, .cuSpark { grid-column: 1 / -1 }
+  .cuDays li { grid-template-columns: 6.6em minmax(0, 1fr); gap: 8px 12px; align-items: start }
+  .cuDays .what { display: grid }
+  .cuPer { display: grid; justify-items: start; gap: 6px }
   /* Name and figure share a line, the bar goes under them; dense packing puts
      each figure back beside its own name instead of the next row's. */
   .brows { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; gap: 4px 12px }

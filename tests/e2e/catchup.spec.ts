@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test'
+import { unfold } from './fold'
+
+/** A Thursday, pinned: the plan is dated from today. */
+const TODAY = new Date('2026-12-10T12:00:00')
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setSystemTime(TODAY)
+})
+
+async function log(page: Page, date: string, boxes: Record<string, number>) {
+  await page.goto(`/#/day/${date}`)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(`${Number(date.slice(8))} `)
+  await unfold(page)
+  for (const [box, minutes] of Object.entries(boxes)) {
+    await page.getByLabel(`${box} minutes`).fill(String(minutes))
+    await expect(page.getByRole('listitem').filter({ hasText: box }).first()).toContainText(/Minimum met|to go/)
+  }
+}
+
+const open = (page: Page, over = 7) => page.goto(`/#/insights?lens=catchup&over=${over}`)
+const extra = (page: Page) => page.getByRole('group', { name: 'Extra on a work day' })
+const pick = (page: Page) => page.getByRole('group', { name: 'Boxes to make up' })
+
+test('five days of reading skipped is added up, and spread over the days ahead', async ({ page }) => {
+  await log(page, '2026-12-04', { Reading: 30 })
+  await open(page)
+
+  // Six days are over: one kept, five missed.
+  const row = page.locator('.cuRow').filter({ hasText: 'Reading' })
+  await expect(row).toContainText('1 of 6 days in full, 5 missed')
+  await expect(row).toContainText('done of')
+  const owed = await pick(page).getByRole('button', { name: /^Reading/ }).locator('small').innerText()
+  await expect(row).toContainText(owed)
+
+  const days = page.locator('.cuDays li')
+  await expect(days).toHaveCount(7)
+  await expect(days.first()).toContainText('Today')
+  await expect(days.first()).toContainText('Reading +30m')
+  await expect(days.first()).toContainText('1h 00m in all')
+  await expect(page.getByRole('heading', { name: /^All of it can be made up by/ })).toBeVisible()
+  await expect(page.locator('.cuAdvice')).toContainText('Its minimum was met on 1 of 6 days')
+  await expect(page.locator('.cuF').filter({ hasText: 'Reading' })).toContainText('5missed in a row')
+})
+
+test('the extra a day is yours to set, and is kept', async ({ page }) => {
+  await log(page, '2026-12-04', { Reading: 30 })
+  await open(page)
+  await extra(page).getByRole('button', { name: '15m' }).click()
+  await expect(page.locator('.cuDays li').first()).toContainText('Reading +15m')
+  await page.waitForTimeout(900) // the store writes a moment after the keystroke
+  await page.reload()
+  await expect(extra(page).getByRole('button', { name: '15m' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.cuDays li').first()).toContainText('Reading +15m')
+})
+
+test('a box can be taken out of the plan and put back', async ({ page }) => {
+  await log(page, '2026-12-04', { Reading: 30, Hearing: 30 })
+  await open(page)
+  const plan = page.locator('.cuDays')
+  await expect(plan).toContainText('Reading')
+  await expect(plan).toContainText('Hearing')
+  const reading = pick(page).getByRole('button', { name: /^Reading/ })
+  await reading.click()
+  await expect(reading).toHaveAttribute('aria-pressed', 'false')
+  await expect(plan).not.toContainText('Reading')
+  await pick(page).getByRole('button', { name: /^Hearing/ }).click()
+  await expect(page.getByRole('heading', { name: 'Choose a box to make up' })).toBeVisible()
+  await reading.click()
+  await expect(plan).toContainText('Reading')
+})
+
+test('the gym is advised in sessions, not in extra minutes', async ({ page }) => {
+  await log(page, '2026-12-04', { Gym: 60 })
+  await open(page)
+  await expect(page.locator('.cuAdvice')).toContainText('A longer session does not make up a missed one')
+  await expect(page.getByRole('heading', { name: 'Nothing here needs extra time' })).toBeVisible()
+  await page.getByRole('link', { name: 'See the Gym lens' }).click()
+  await expect(page.locator('.gymCal')).toBeVisible()
+})
+
+test('the Day lens says what each box was left wanting', async ({ page }) => {
+  await log(page, '2026-12-09', { Hearing: 20 })
+  await page.goto('/#/insights?lens=day&over=7')
+  const card = page.locator('.card2').filter({ has: page.getByRole('heading', { name: 'Each box against its minimum' }) })
+  await card.getByText('Show the numbers').click()
+  await expect(card.getByRole('row', { name: /^Hearing/ })).toContainText('10m')
+  await expect(card.getByRole('columnheader', { name: 'Wanting in all' })).toBeVisible()
+})
