@@ -274,13 +274,13 @@ export function DayLens({ range }: { range: Range }) {
       <Figure
         wide
         title="Each box against its minimum"
-        note="The bar is a recorded day's average from the day the box began; the hairline is the minimum it was asked for, averaged over the days it was asked. The numbers below add what was left wanting and what went beyond, and the Catch up lens has a plan for making it up."
+        note="The bar is a recorded day's average from the day the box began; the hairline is the minimum it was asked for, averaged over the days it was asked."
         table={
           <DataTable
-            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }, { key: 's', label: 'Wanting in all' }, { key: 'o', label: 'Beyond in all' }]}
+            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }, { key: 's', label: 'Short in all' }]}
             rows={stats.map((b) => {
               const l = ledger.get(b.activity.id)
-              return { b: b.activity.name, a: hm(aDay(b.activity.id)), t: hm(b.askedMinimum), s: l ? hm(l.short) : '—', o: l ? hm(l.over) : '—' }
+              return { b: b.activity.name, a: hm(aDay(b.activity.id)), t: hm(b.askedMinimum), s: l ? hm(l.short) : '—' }
             })}
           />
         }

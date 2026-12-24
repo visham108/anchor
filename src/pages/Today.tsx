@@ -26,7 +26,7 @@ import { useStore } from '../state/store'
 import { TagPicker } from '../components/Tags'
 import { useToast } from '../state/toasts'
 import { usePageTitle } from '../lib/title'
-import type { Activity, CategoryKey, Config, Day } from '../lib/types'
+import { ASKS_SINCE, type Activity, type CategoryKey, type Config, type Day } from '../lib/types'
 
 
 function paranaLabel(parana: { from: string; to: string | null }): string {
@@ -652,7 +652,9 @@ function Entry({
           </svg>
         )}
         <span className="eTxt">
-        {resting
+        {day.date < (ASKS_SINCE[a.id] ?? '')
+          ? m > 0 ? `${hm(m)} given` : 'Not asked for on this day'
+          : resting
           ? m > 0 ? `Resting today, ${hm(m)} given` : 'Resting today'
           : complete
             ? over > 0 && !extra ? `Minimum met, ${hm(over)} beyond` : 'Minimum met'

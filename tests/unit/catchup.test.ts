@@ -3,7 +3,7 @@ import { blankDay } from '../../src/lib/day'
 import { addDays, keysBetween } from '../../src/lib/date'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Config, type Day } from '../../src/lib/types'
 import { resolveRange, type Range } from '../../src/lib/insights/range'
-import { boxLedgers, catchUpPlan, planCandidates, standing } from '../../src/lib/insights/catchup'
+import { boxLedgers, catchUpPlan, pickBoxes, planCandidates } from '../../src/lib/insights/catchup'
 import { extraLeft, planLink, readChoice, todaysExtras } from '../../src/lib/insights/catchupChoice'
 
 // A Thursday. With no off days every day asks the work minimum.
@@ -30,24 +30,29 @@ const fiveSkipped = () => record({
   '2026-12-18': { m: { read: 30 } },
 })
 
-describe('what was done, beyond and wanting', () => {
+describe('where each box stands', () => {
   it('thirty minutes skipped for five days is 2h 30m', () => {
     const l = ledger('read', fiveSkipped())!
     // Six settled days in "7 days": the 18th kept, the five after it missed.
-    expect(l).toMatchObject({ asked: 180, done: 30, short: 150, over: 0, owed: 150, metDays: 1, missedDays: 5, missedInARow: 5 })
+    expect(l).toMatchObject({ asked: 180, given: 30, short: 150, owed: 150, metDays: 1, missedDays: 5, missedInARow: 5 })
   })
 
-  it('extra time makes up what was missed before it, and is not saved for later', () => {
+  it('takes the time as a whole: a long day covers a missed one, before or after it', () => {
     const l = ledger('read', record({
-      '2026-12-18': { m: { read: 90 } }, // 60 beyond, with nothing owed yet
-      '2026-12-19': { m: {} }, // 30 short
-      '2026-12-20': { m: { read: 50 } }, // 20 beyond, made up
+      '2026-12-18': { m: { read: 90 } },
+      '2026-12-19': { m: {} },
+      '2026-12-20': { m: { read: 10 } },
       '2026-12-21': { m: { read: 30 } },
-      '2026-12-22': { m: { read: 10 } }, // 20 short
+      '2026-12-22': { m: { read: 10 } },
       '2026-12-23': { m: { read: 30 } },
     }))!
-    expect(l).toMatchObject({ short: 50, over: 80, madeUp: 20, owed: 30, metDays: 4, partDays: 1, missedDays: 1 })
-    expect(l.done + l.short).toBe(l.asked)
+    expect(l).toMatchObject({ asked: 180, given: 170, short: 10, owed: 10, metDays: 3, missedDays: 1, missedInARow: 0 })
+  })
+
+  it('is never short of less than nothing, and still says what was missed', () => {
+    const l = ledger('read', record({ '2026-12-18': { m: { read: 400 } } }))!
+    expect(l).toMatchObject({ given: 400, short: 0, owed: 0, missedDays: 5, missedInARow: 5 })
+    expect(Math.round(l.share!)).toBe(222)
   })
 
   it('counts from the first day the box ever held time, and leaves out one never begun', () => {
@@ -87,23 +92,17 @@ describe('what was done, beyond and wanting', () => {
       '2026-12-15': { m: { read: 50 } },
     })
     const range: Range = { preset: 'custom', from: '2026-12-10', to: '2026-12-11', label: '' }
-    expect(ledger('read', r, range)).toMatchObject({ short: 30, madeUp: 20, owed: 10 })
+    expect(ledger('read', r, range)).toMatchObject({ short: 30, owed: 10 })
   })
 
-  it('a longer gym session does not make up a missed one', () => {
-    const r = record({ '2026-12-21': { m: { gym: 45 } }, '2026-12-22': { m: {} }, '2026-12-23': { m: { gym: 90 } } })
-    expect(ledger('gym', r)).toMatchObject({ short: 45, over: 45, madeUp: 0, owed: 45 })
-  })
-
-  it('sets the share kept against the window before', () => {
+  it('sets the share given against the window before', () => {
     const r = record({
       ...Object.fromEntries(keysBetween('2026-12-11', '2026-12-17').map((d) => [d, { m: { read: 30 } }])),
       '2026-12-18': { m: { read: 30 } },
     })
     const l = ledger('read', r)!
-    expect(l.keptBefore).toBe(100)
-    expect(Math.round(l.kept!)).toBe(17)
-    expect(l.points.map((p) => p.share)).toEqual([100, 0, 0, 0, 0, 0])
+    expect(l.shareBefore).toBe(100)
+    expect(Math.round(l.share!)).toBe(17)
   })
 })
 
@@ -146,11 +145,14 @@ describe('the plan for making it up', () => {
     expect(p.boxes[0]!.clearOn).toBe(addDays(TODAY, 1))
   })
 
-  it('a box long untouched begins again with its minimum, and the gym is not made up in minutes', () => {
+  it('the gym is never made up in minutes, and a box long untouched waits to be tapped in', () => {
     const r = record({ '2026-12-14': { m: { arati: 15 } }, '2026-12-18': { m: { gym: 45, read: 30 } } })
-    expect(standing(ledger('arati', r)!)).toBe('lapsed')
-    expect(standing(ledger('gym', r)!)).toBe('sessions')
-    expect(plan(r).boxes.map((b) => b.activity.id)).toEqual(['read'])
+    const all = boxLedgers(DEFAULT_ACTIVITIES, r.stored, r.dayFor, EVERY_DAY, resolveRange('7', TODAY), TODAY)
+    const ids = (put: Record<string, boolean>) => pickBoxes(all, put).map((l) => l.activity.id)
+    expect(planCandidates(all).map((l) => l.activity.id).sort()).toEqual(['arati', 'read'])
+    expect(ids({})).toEqual(['read'])
+    expect(ids({ arati: true }).sort()).toEqual(['arati', 'read'])
+    expect(ids({ read: false, gym: true })).toEqual([])
   })
 })
 
@@ -177,9 +179,7 @@ describe('today’s share of the plan', () => {
 
   it('a box begun again today is not handed extra the same day', () => {
     const r = record({ '2026-12-10': { m: { arati: 15 } }, [TODAY]: { m: { arati: 15 } } })
-    const l = ledger('arati', r)!
-    expect(l.daysSince).toBe(0)
-    expect(standing(l)).toBe('lapsed')
+    expect(ledger('arati', r)!.lapsed).toBe(true)
     expect(extras(r).items).toEqual([])
   })
 

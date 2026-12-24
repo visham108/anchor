@@ -31,7 +31,8 @@ A personal daily-minimums tracker. Each core activity has a **daily minimum in m
 | work | Professional work | Focused work | Professional and growth | 120 | 30 |
 | seva | Seva | Serving Guru Mahārāja, Śrīla Prabhupāda and the mission | Spiritual | 30 | 60 |
 | idea | Ideation | Thought leadership: ideas for the movement, ventures and business | Professional and growth | 30 | 30 |
-| teach | Teaching children | Lessons, stories, one-to-one time | Family | 30 | 30 |
+| teach | Teaching children | Lessons, one-to-one time | Family | 30 | 30 |
+| story | Story time | Stories told or read together (asked from 24 December 2026) | Family | 15 | 15 |
 | arati | Ārati and kīrtana | Preferably with the children | Spiritual | 15 | 15 |
 | gym | Gym | Strength and conditioning | Body | 45 | 45 |
 
@@ -286,7 +287,7 @@ from the subject rather than from a palette of the moment:
 - *Entries are gestures.* Tap a bead on the japa strand, light a lamp for each
   part of the morning program, draw a box's thread out to its knot. Each has a
   number field beside it, which is what a keyboard or a screen reader uses.
-- *A list is a ledger.* The thirteen boxes are rows, not cards: name, thread,
+- *A list is a ledger.* The fourteen boxes are rows, not cards: name, thread,
   number, standing. Every thread puts its minimum two thirds of the way along,
   so the knots stand in one column down the page and a glance shows which
   threads reach it. Settings is one long document with its contents kept

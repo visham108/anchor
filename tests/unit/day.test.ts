@@ -42,6 +42,17 @@ describe('daily budgets from SPEC §2', () => {
     expect(target(gym, day({ gymOff: true }), cfg)).toBe(0)
   })
 
+  it('Story time asks for 15 minutes from the day it joined, and leaves earlier days as they were', () => {
+    const story = acts.find((a) => a.id === 'story')!
+    expect(story).toMatchObject({ category: 'f', minWork: 15, minOff: 15, enabled: true })
+    const before = { ...blankDay('2026-12-23'), log: { story: 20 * 60 } }
+    expect(target(story, before, cfg)).toBe(0)
+    expect(mins(story, before)).toBe(20)
+    expect(budget(acts, blankDay('2026-12-23'), cfg)).toBe(650)
+    expect(budget(acts, blankDay('2026-12-24'), cfg)).toBe(665)
+    expect(new Set(acts.map((a) => a.position)).size).toBe(acts.length)
+  })
+
   it('a disabled box drops out entirely', () => {
     const without = acts.map((a) => (a.id === 'pod' ? { ...a, enabled: false } : a))
     expect(budget(without, day(), cfg)).toBe(650 - 30)

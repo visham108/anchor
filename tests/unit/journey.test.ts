@@ -305,6 +305,16 @@ describe('renamed default boxes', () => {
     const ownWords = { ...old, description: 'My own words' }
     expect(renameDefaults([ownWords])[0]).toMatchObject({ name: pod.name, description: 'My own words' })
   })
+
+  it('takes stories out of Teaching children, once, and leaves your own words', () => {
+    const teach = DEFAULT_ACTIVITIES.find((a) => a.id === 'teach')!
+    const old = { ...teach, description: 'Lessons, stories, one-to-one time' }
+    const once = renameDefaults([old])
+    expect(once[0]!.description).toBe('Lessons, one-to-one time')
+    expect(renameDefaults(once)).toBe(once)
+    const mine = [{ ...teach, description: 'Maths' }]
+    expect(renameDefaults(mine)).toBe(mine)
+  })
 })
 
 describe('readingBody', () => {

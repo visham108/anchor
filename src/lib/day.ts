@@ -1,5 +1,5 @@
 import type { Activity, Config, Day, CategoryKey, MorningProgram, Parallel } from './types'
-import { EMPTY_PROGRAM } from './types'
+import { ASKS_SINCE, EMPTY_PROGRAM } from './types'
 import { weekday } from './date'
 
 /** A day with nothing recorded. */
@@ -53,6 +53,7 @@ export function japaMinutes(day: Day, config: Config): number {
 export function target(activity: Activity, day: Day, config: Config): number {
   if (!activity.enabled) return 0
   if (activity.id === 'gym' && day.gymOff) return 0
+  if (day.date < (ASKS_SINCE[activity.id] ?? '')) return 0
   if (activity.id === 'japa') return japaMinutes(day, config)
   return isOffDay(day, config) ? activity.minOff : activity.minWork
 }

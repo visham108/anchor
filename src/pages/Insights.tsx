@@ -5,7 +5,7 @@ import { useStore } from '../state/store'
 import { SadhanaLens } from './insights/SadhanaLens'
 import { JournalLens } from './insights/JournalLens'
 import { usePageTitle } from '../lib/title'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { DayLens } from './insights/DayLens'
 import { CatchUpLens } from './insights/CatchUpLens'
 import { GymLens } from './insights/GymLens'
@@ -59,14 +59,6 @@ export function Insights() {
     }
     return kept
   })
-
-  // A link from one lens to another lands here with the page already open.
-  const { key: visit } = useLocation()
-  useEffect(() => {
-    const lens = params.get('lens')
-    if (LENSES.some((l) => l.value === lens)) setState((s) => (s.lens === lens ? s : { ...s, lens: lens as Lens }))
-    // Only a new visit chooses the lens; the tabs change it without one.
-  }, [visit, params])
 
   useEffect(() => {
     try {
@@ -167,7 +159,7 @@ export function Insights() {
         <p className="lensNote">
           {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
           {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
-          {state.lens === 'catchup' && 'What was asked, what was done, and a feasible way to make up the difference.'}
+          {state.lens === 'catchup' && 'Where each box stands against what was asked, and a week’s plan to make it up.'}
           {state.lens === 'gym' && 'How steady the gym is: every day not marked a rest day is a planned day.'}
           {state.lens === 'journal' && 'What was written, and what it was about.'}
         </p>

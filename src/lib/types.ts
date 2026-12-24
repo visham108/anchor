@@ -207,7 +207,7 @@ export const DEFAULT_CONFIG: Config = {
 }
 
 /**
- * The thirteen boxes, in display order — the twelve of SPEC §2 and one more.
+ * The fourteen boxes, in display order — the twelve of SPEC §2 and two more.
  *
  * Project work is the newest and the only one not in the original spec. It is
  * there because building something of your own had nowhere to go: Professional
@@ -228,18 +228,28 @@ export const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'work', name: 'Professional work', description: 'Focused work', category: 'm', minWork: 120, minOff: 30, position: 7, enabled: true },
   { id: 'seva', name: 'Sevā', description: 'Serving Guru Mahārāja, Śrīla Prabhupāda and the mission', category: 's', minWork: 30, minOff: 60, position: 8, enabled: true },
   { id: 'idea', name: 'Ideation', description: 'Thought leadership: ideas for the movement, ventures and business', category: 'm', minWork: 30, minOff: 30, position: 9, enabled: true },
-  { id: 'teach', name: 'Teaching children', description: 'Lessons, stories, one-to-one time', category: 'f', minWork: 30, minOff: 30, position: 10, enabled: true },
-  { id: 'arati', name: 'Ārati and kīrtana', description: 'Preferably with the children', category: 's', minWork: 15, minOff: 15, position: 11, enabled: true },
-  { id: 'gym', name: 'Gym', description: 'Strength and conditioning', category: 'b', minWork: 45, minOff: 45, position: 12, enabled: true },
-  { id: 'proj', name: 'Project work', description: 'Building your own: apps, writing, ventures', category: 'p', minWork: 30, minOff: 30, position: 13, enabled: true },
+  { id: 'teach', name: 'Teaching children', description: 'Lessons, one-to-one time', category: 'f', minWork: 30, minOff: 30, position: 10, enabled: true },
+  { id: 'story', name: 'Story time', description: 'Stories told or read together', category: 'f', minWork: 15, minOff: 15, position: 11, enabled: true },
+  { id: 'arati', name: 'Ārati and kīrtana', description: 'Preferably with the children', category: 's', minWork: 15, minOff: 15, position: 12, enabled: true },
+  { id: 'gym', name: 'Gym', description: 'Strength and conditioning', category: 'b', minWork: 45, minOff: 45, position: 13, enabled: true },
+  { id: 'proj', name: 'Project work', description: 'Building your own: apps, writing, ventures', category: 'p', minWork: 30, minOff: 30, position: 14, enabled: true },
 ]
 
 /**
- * Default boxes whose name has since changed. A record still holding the old
- * name takes the new one; a name you chose yourself is left alone.
+ * Default boxes that joined later, by the first day they ask for time. A day
+ * from before then is judged by the boxes it had: one that was complete stays
+ * complete. Time put on an earlier day still counts as given.
+ */
+export const ASKS_SINCE: Record<string, string> = { story: '2026-12-24' }
+
+/**
+ * Default boxes whose name or description has since changed. A record still
+ * holding the old words takes the new ones; words you chose are left alone.
  */
 export const RENAMED_DEFAULTS: Array<{ id: string; from: string; fromDescription: string }> = [
   { id: 'pod', from: 'Podcasts and webinars', fromDescription: 'Professional podcasts, webinars, video lessons, articles' },
+  // Stories have a box of their own now.
+  { id: 'teach', from: 'Teaching children', fromDescription: 'Lessons, stories, one-to-one time' },
 ]
 
 /** Old default names brought up to date; a name or description you set yourself stays. */
@@ -249,6 +259,7 @@ export function renameDefaults(activities: Activity[]): Activity[] {
     const rename = RENAMED_DEFAULTS.find((r) => r.id === a.id && r.from === a.name)
     const now = rename && DEFAULT_ACTIVITIES.find((d) => d.id === a.id)
     if (!rename || !now) return a
+    if (a.name === now.name && a.description !== rename.fromDescription) return a
     changed = true
     return { ...a, name: now.name, description: a.description === rename.fromDescription ? now.description : a.description }
   })
