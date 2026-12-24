@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Lock, LockOpen } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
@@ -19,6 +19,7 @@ import { ImmersionBar } from '../components/ImmersionBar'
 import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { usualBed, usualRounds, usualWake } from '../lib/sadhana/usual'
+import { extraLeft, extraWord, keptChoice, planLink, todaysExtras } from '../lib/insights/catchupChoice'
 import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 import { useStore } from '../state/store'
@@ -40,7 +41,7 @@ function paranaLabel(parana: { from: string; to: string | null }): string {
 export function Today() {
   const { date: param } = useParams()
   const navigate = useNavigate()
-  const { activities, config, calendar, today, dayFor, updateDay } = useStore()
+  const { activities, config, calendar, today, days: stored, dayFor, updateDay } = useStore()
   const toast = useToast()
 
   const date = isDayKey(param) ? param : today
@@ -211,6 +212,15 @@ export function Today() {
     [asked, day, config],
   )
 
+  /* Today's share of the Catch up plan. It is worked out from the days that
+     are over, so it stays put while today is filled in. */
+  const [catchUp] = useState(keptChoice)
+  const extras = useMemo(
+    () => (isToday ? todaysExtras(activities, stored, dayFor, config, today, catchUp) : null),
+    [isToday, activities, stored, dayFor, config, today, catchUp],
+  )
+  const extraFor = new Map(extras?.items.map((i) => [i.activity.id, i.extra]))
+
   return (
     <div className={locked ? 'page today locked' : 'page today'}>
       <SkyBand label="The day at a glance" className="todaySky">
@@ -364,6 +374,33 @@ export function Today() {
                 </div>
               </div>
             )}
+
+            {extras && extras.items.length > 0 && (
+              <div className="asking makeUp">
+                <h2>
+                  To make up, from {extras.from}
+                  <Link to={planLink(catchUp)}>See the plan</Link>
+                </h2>
+                <div className="chips">
+                  {extras.items.map((i) => {
+                    const left = extraLeft(i)
+                    return (
+                      <button
+                        key={i.activity.id}
+                        type="button"
+                        className={left ? 'chip' : 'chip made'}
+                        style={{ ['--c' as string]: `var(--${i.activity.category})` }}
+                        title={`${hm(i.minimum + i.extra)} in all today, with its minimum`}
+                        onClick={() => focusBox(i.activity.id)}
+                      >
+                        {i.activity.name}
+                        <b>{left ? `+${extraWord(i.activity.id, left, config.minutesPerRound)}` : 'Made up'}</b>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </SkyBand>
@@ -482,6 +519,7 @@ export function Today() {
                     onChange={change}
                     onEnter={() => nextBox(a.id)}
                     toast={toast}
+                    extra={extraFor.get(a.id) ?? 0}
                   />
                 ))}
               </ul>
@@ -543,7 +581,7 @@ function Given({ toward: t, beyond, open }: { toward: number; beyond: number; op
  * should read as what is left, without hiding what is done.
  */
 function Entry({
-  a, day, config, onChange, onEnter, toast,
+  a, day, config, onChange, onEnter, toast, extra,
 }: {
   a: Activity
   day: Day
@@ -551,6 +589,8 @@ function Entry({
   onChange: (fn: (d: Day) => Day) => void
   onEnter: () => void
   toast: ReturnType<typeof useToast>
+  /** Minutes the Catch up plan asks for beyond the minimum; 0 for none. */
+  extra: number
 }) {
   const t = target(a, day, config)
   const m = mins(a, day)
@@ -571,6 +611,9 @@ function Entry({
   const partGuess = Math.max(5, Math.round(m / 2 / 5) * 5)
   // While the amount is being retyped it may be empty for a moment; the mark keeps its last amount.
   const [blank, setBlank] = useState(false)
+
+  const extraToGo = extraLeft({ extra, minimum: t, soFar: m })
+  const extraSays = (n: number) => extraWord(a.id, n, perRound)
 
   const cls = ['entry', resting ? 'off' : '', complete ? 'done' : '', japa ? 'japa' : '', parOn ? 'par' : ''].filter(Boolean).join(' ')
   const note = a.id === 'japa' && day.japaRounds != null
@@ -608,11 +651,22 @@ function Entry({
             <path d="M4.9 8.3l2 1.9 4.2-4.3" />
           </svg>
         )}
+        <span className="eTxt">
         {resting
           ? m > 0 ? `Resting today, ${hm(m)} given` : 'Resting today'
           : complete
-            ? over > 0 ? `Minimum met, ${hm(over)} beyond` : 'Minimum met'
+            ? over > 0 && !extra ? `Minimum met, ${hm(over)} beyond` : 'Minimum met'
             : `${hm(t - m)} to go`}
+        {extra > 0 && !resting && (
+          <span className={extraToGo ? 'eMake' : 'eMake made'}>
+            {!complete
+              ? `then ${extraSays(extra)} to make up`
+              : extraToGo
+                ? over > 0 ? `${extraSays(extra - extraToGo)} of ${extraSays(extra)} made up` : `${extraSays(extra)} to make up`
+                : `${extraSays(extra)} made up${over > extra ? `, ${hm(over - extra)} beyond` : ''}`}
+          </span>
+        )}
+        </span>
       </span>
 
       <span className="eActs">

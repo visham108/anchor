@@ -785,6 +785,18 @@ section.band { padding-bottom: 110px }
   padding: 4px 9px; border-radius: 999px; background: var(--track);
 }
 
+/* Today's share of the Catch up plan, under what the day itself asks. */
+.makeUp { margin-top: 18px }
+.makeUp h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px }
+.makeUp h2 a { color: var(--ink) }
+.makeUp .chip b { color: var(--gold) }
+.makeUp .chip.made { color: var(--mute) }
+.eTxt { display: grid; gap: 1px; min-width: 0 }
+.eStat:has(.eMake) { align-items: flex-start }
+.eStat.gold:has(.eMake) { color: var(--ink) }
+.eMake { color: var(--gold); font-size: 12.5px }
+.eMake.made { color: var(--mute) }
+
 .today > section { margin-bottom: clamp(52px, 6.6vw, 96px) }
 
 /* ─────────────────── immersion: the day as one bar ─────────────────── */

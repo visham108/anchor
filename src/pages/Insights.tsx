@@ -47,14 +47,16 @@ function remembered(): Remembered {
 export function Insights() {
   usePageTitle('Insights')
   const { today, days: stored, journal } = useStore()
-  // Home links straight to a lens over its own window (#/insights?lens=day&over=30).
+  // Home and Today link straight to a lens over their own window (#/insights?lens=day&over=30).
   const [params] = useSearchParams()
   const [state, setState] = useState<Remembered>(() => {
     const kept = remembered()
     const lens = params.get('lens')
     const over = params.get('over')
     if (LENSES.some((l) => l.value === lens)) kept.lens = lens as Lens
-    if (over === '7' || over === '30' || over === '90') return { ...kept, preset: over, from: undefined, to: undefined }
+    if (PRESETS.some((p) => p.value === over)) {
+      return { ...kept, preset: over as RangePreset, from: params.get('from') ?? undefined, to: params.get('to') ?? undefined }
+    }
     return kept
   })
 

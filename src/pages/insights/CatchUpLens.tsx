@@ -5,41 +5,15 @@ import { Tiles } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, hm } from '../../lib/date'
 import {
-  boxLedgers, catchUpPlan, fallGrain, planCandidates, standing, PLAN_BOXES,
+  boxLedgers, catchUpPlan, fallGrain, pickBoxes, planCandidates, standing,
   type BoxLedger, type PlanBox,
 } from '../../lib/insights/catchup'
+import { extraWord, keepChoice, keptChoice, overOf, PER_DAY, type CatchUpChoice } from '../../lib/insights/catchupChoice'
 import { GYM_ID } from '../../lib/insights/gym'
 import { settledDays, type Range } from '../../lib/insights/range'
 import { plural } from '../../lib/plural'
 import { useStore } from '../../state/store'
 import { ago, pc } from './parts'
-
-const KEY = 'anchor.catchup'
-type PerDay = '15' | '30' | '45' | '60'
-const PER_DAY: Array<{ value: PerDay; label: string }> = [
-  { value: '15', label: '15m' },
-  { value: '30', label: '30m' },
-  { value: '45', label: '45m' },
-  { value: '60', label: '1h' },
-]
-
-interface Choice {
-  perDay: PerDay
-  /** Boxes switched in or out by hand; the rest follow the usual pick. */
-  put: Record<string, boolean>
-}
-
-function remembered(): Choice {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Choice>
-    return {
-      perDay: PER_DAY.some((p) => p.value === raw.perDay) ? raw.perDay! : '30',
-      put: raw.put && typeof raw.put === 'object' ? raw.put : {},
-    }
-  } catch {
-    return { perDay: '30', put: {} }
-  }
-}
 
 const day = (d: string) => formatDay(d, { weekday: 'short', year: undefined })
 
@@ -50,23 +24,17 @@ const day = (d: string) => formatDay(d, { weekday: 'short', year: undefined })
  */
 export function CatchUpLens({ range }: { range: Range }) {
   const { activities, config, dayFor, days: stored, today } = useStore()
-  const [choice, setChoice] = useState<Choice>(remembered)
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(choice))
-    } catch {
-      /* nothing to do if the browser will not keep it */
-    }
-  }, [choice])
+  const [choice, setChoice] = useState<CatchUpChoice>(keptChoice)
+  // Today asks for its extra from the plan as it stands here, range and all.
+  useEffect(() => keepChoice({ ...choice, over: overOf(range) }), [choice, range])
 
   const ledgers = useMemo(
     () => boxLedgers(activities, stored, dayFor, config, range, today),
     [activities, stored, dayFor, config, range, today],
   )
   const candidates = useMemo(() => planCandidates(ledgers), [ledgers])
-  const usual = new Set(candidates.slice(0, PLAN_BOXES).map((l) => l.activity.id))
-  const isIn = (id: string) => choice.put[id] ?? usual.has(id)
-  const chosen = candidates.filter((l) => isIn(l.activity.id))
+  const chosen = pickBoxes(ledgers, choice.put)
+  const isIn = (id: string) => chosen.some((l) => l.activity.id === id)
   const plan = catchUpPlan(chosen, dayFor, config, today, Number(choice.perDay))
 
   if (!ledgers.length) {
@@ -223,7 +191,7 @@ export function CatchUpLens({ range }: { range: Range }) {
           {plan.boxes.map((b) => <li key={b.activity.id}><b>{b.activity.name}.</b> {outcome(b)}{minimumFirst(ledgers.find((l) => l.activity.id === b.activity.id))}</li>)}
           {lapsed.map((l) => (
             <li key={l.activity.id}>
-              <b>{l.activity.name}.</b> Last done {ago(l.daysSince!)}. Begin again with its {hm(l.activity.minWork)} a day; extra time can wait until that holds.
+              <b>{l.activity.name}.</b> {l.daysSince === 0 ? 'Begun again today. Keep to' : `Last done ${ago(l.daysSince!)}. Begin again with`} its {hm(l.activity.minWork)} a day; extra time can wait until that holds.
             </li>
           ))}
           {gym && (
@@ -238,11 +206,6 @@ export function CatchUpLens({ range }: { range: Range }) {
       <FallingOff ledgers={ledgers} range={range} counted={settledDays(range, today).length} />
     </>
   )
-}
-
-/** Japa's extra in rounds, everything else in time. */
-function extraWord(id: string, extra: number, perRound: number): string {
-  return id === 'japa' ? `${plural(Math.round(extra / perRound), 'round')}` : hm(extra)
 }
 
 function outcome(b: PlanBox): string {

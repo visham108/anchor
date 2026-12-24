@@ -4,6 +4,7 @@ import { addDays, keysBetween } from '../../src/lib/date'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Config, type Day } from '../../src/lib/types'
 import { resolveRange, type Range } from '../../src/lib/insights/range'
 import { boxLedgers, catchUpPlan, planCandidates, standing } from '../../src/lib/insights/catchup'
+import { extraLeft, planLink, readChoice, todaysExtras } from '../../src/lib/insights/catchupChoice'
 
 // A Thursday. With no off days every day asks the work minimum.
 const TODAY = '2026-12-24'
@@ -150,5 +151,44 @@ describe('the plan for making it up', () => {
     expect(standing(ledger('arati', r)!)).toBe('lapsed')
     expect(standing(ledger('gym', r)!)).toBe('sessions')
     expect(plan(r).boxes.map((b) => b.activity.id)).toEqual(['read'])
+  })
+})
+
+describe('today’s share of the plan', () => {
+  const extras = (r: ReturnType<typeof record>, raw: string | null = null) =>
+    todaysExtras(DEFAULT_ACTIVITIES, r.stored, r.dayFor, EVERY_DAY, TODAY, readChoice(raw))
+
+  it('asks over the last seven days until told otherwise, and follows the choice made', () => {
+    expect(extras(fiveSkipped())).toMatchObject({ from: 'the last 7 days', items: [{ extra: 30, minimum: 30 }] })
+    expect(extras(fiveSkipped(), '{"perDay":"15"}').items[0]!.extra).toBe(15)
+    expect(extras(fiveSkipped(), '{"put":{"read":false}}').items).toEqual([])
+    expect(extras(fiveSkipped(), '{"over":{"preset":"30"}}').from).toBe('the last 30 days')
+  })
+
+  it('stays put while today is filled in, and what goes beyond the minimum comes off it', () => {
+    const r = fiveSkipped()
+    for (const [minutes, left] of [[0, 30], [30, 30], [40, 20], [60, 0], [90, 0]] as const) {
+      r.stored[TODAY] = { ...blankDay(TODAY), log: { read: minutes * 60 } }
+      const item = extras(r).items[0]!
+      expect(item.extra).toBe(30)
+      expect(extraLeft(item)).toBe(left)
+    }
+  })
+
+  it('a box begun again today is not handed extra the same day', () => {
+    const r = record({ '2026-12-10': { m: { arati: 15 } }, [TODAY]: { m: { arati: 15 } } })
+    const l = ledger('arati', r)!
+    expect(l.daysSince).toBe(0)
+    expect(standing(l)).toBe('lapsed')
+    expect(extras(r).items).toEqual([])
+  })
+
+  it('reads nonsense as the usual choice, and links back to the same range', () => {
+    for (const raw of ['nope', 'null', '{"perDay":"7","put":3,"over":{"preset":"x"}}']) {
+      expect(readChoice(raw)).toEqual({ perDay: '30', put: {}, over: { preset: '7' } })
+    }
+    expect(planLink(readChoice(null))).toBe('/insights?lens=catchup&over=7')
+    const custom = readChoice('{"over":{"preset":"custom","from":"2026-12-01","to":"2026-12-10"}}')
+    expect(planLink(custom)).toBe('/insights?lens=catchup&over=custom&from=2026-12-01&to=2026-12-10')
   })
 })

@@ -51,6 +51,8 @@ export interface BoxLedger {
   missedInARow: number
   lastDone: string | null
   daysSince: number | null
+  /** Untouched for LAPSED_DAYS as today began. Starting again today does not bring extra time with it. */
+  lapsed: boolean
   points: FallPoint[]
 }
 
@@ -158,6 +160,7 @@ export function boxLedgers(
       missedInARow: inARow,
       lastDone,
       daysSince: daysBetween(lastDone, today),
+      lapsed: daysBetween(held.filter((d) => d < today).at(-1) ?? today, today) >= LAPSED_DAYS,
       points: [...groups.values()].map((g) => ({ key: g.key, share: g.asked ? (g.done / g.asked) * 100 : null })),
     })
   }
@@ -188,7 +191,7 @@ export type Standing =
 export function standing(l: BoxLedger): Standing {
   if (l.owed < WORTH) return 'clear'
   if (l.activity.id === GYM_ID) return 'sessions'
-  return l.daysSince != null && l.daysSince >= LAPSED_DAYS ? 'lapsed' : 'behind'
+  return l.lapsed ? 'lapsed' : 'behind'
 }
 
 /** Boxes a plan can take on: japa first, then the rest of the sādhana, then by how many days' worth is owed. */
@@ -198,6 +201,11 @@ export function planCandidates(ledgers: BoxLedger[]): BoxLedger[] {
   return ledgers
     .filter((l) => standing(l) === 'behind')
     .sort((x, y) => rank(x) - rank(y) || worth(y) - worth(x) || x.activity.position - y.activity.position)
+}
+
+/** The boxes a plan takes on: those switched in by hand, and the first few of the rest. */
+export function pickBoxes(ledgers: BoxLedger[], put: Record<string, boolean>): BoxLedger[] {
+  return planCandidates(ledgers).filter((l, i) => put[l.activity.id] ?? i < PLAN_BOXES)
 }
 
 export interface PlanItem {

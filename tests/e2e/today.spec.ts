@@ -411,21 +411,28 @@ test('one round fewer from one round records nought, not nothing', async ({ page
   await expect(page.getByLabel('Japa rounds', { exact: true })).toHaveValue('0')
 })
 
-test('a calendar that fails to load once is tried again when the network returns', async ({ page }) => {
-  let refused = 0
-  await page.route(/new-delhi-[^/]*\.js$/, (route) => {
-    refused++
-    return route.abort('internetdisconnected')
-  })
-  await page.goto(`/#/day/${EKADASI}`)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
-  await expect.poll(() => refused).toBeGreaterThan(0)
-  const ek = page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' })
-  await expect(ek).toHaveAttribute('aria-pressed', 'false')
+test.describe('with the network away', () => {
+  // A request the offline worker makes is one page.route never sees, and the
+  // worker sometimes takes the page over before the calendar is asked for.
+  // Without it, the outage below is always a real one.
+  test.use({ serviceWorkers: 'block' })
 
-  await page.unroute(/new-delhi-[^/]*\.js$/)
-  await page.evaluate(() => window.dispatchEvent(new Event('online')))
-  await expect(ek).toHaveAttribute('aria-pressed', 'true')
+  test('a calendar that fails to load once is tried again when the network returns', async ({ page }) => {
+    let refused = 0
+    await page.route(/new-delhi-[^/]*\.js$/, (route) => {
+      refused++
+      return route.abort('internetdisconnected')
+    })
+    await page.goto(`/#/day/${EKADASI}`)
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/\d{1,2} [A-Z][a-z]+/)
+    await expect.poll(() => refused).toBeGreaterThan(0)
+    const ek = page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Ekādaśī' })
+    await expect(ek).toHaveAttribute('aria-pressed', 'false')
+
+    await page.unroute(/new-delhi-[^/]*\.js$/)
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await expect(ek).toHaveAttribute('aria-pressed', 'true')
+  })
 })
 
 test('a phone woken after midnight shows the new day at once, not after the next check', async ({ page }) => {

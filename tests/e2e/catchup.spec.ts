@@ -87,3 +87,41 @@ test('the Day lens says what each box was left wanting', async ({ page }) => {
   await expect(card.getByRole('row', { name: /^Hearing/ })).toContainText('10m')
   await expect(card.getByRole('columnheader', { name: 'Wanting in all' })).toBeVisible()
 })
+
+test('Today shows its share of the plan, counts it down, and links back to it', async ({ page }) => {
+  await log(page, '2026-12-04', { Reading: 30 })
+  await page.goto('/#/today')
+  const make = page.locator('.makeUp')
+  await expect(make).toContainText('To make up, from the last 7 days')
+  await expect(make.getByRole('button', { name: 'Reading +30m' })).toBeVisible()
+
+  // The chip opens the folded group and lands in the box.
+  await make.getByRole('button', { name: /^Reading/ }).click()
+  const field = page.getByLabel('Reading minutes')
+  await expect(field).toBeFocused()
+  const entry = page.locator('.entry').filter({ hasText: 'Reading' })
+  await expect(entry).toContainText('30m to go')
+  await expect(entry).toContainText('then 30m to make up')
+  await field.fill('40')
+  await expect(entry).toContainText('10m of 30m made up')
+  await expect(make.getByRole('button', { name: 'Reading +20m' })).toBeVisible()
+  await field.fill('60')
+  await expect(entry).toContainText('30m made up')
+  await expect(make.getByRole('button', { name: 'Reading Made up' })).toBeVisible()
+
+  await make.getByRole('link', { name: 'See the plan' }).click()
+  await expect(page.locator('.cuDays li').first()).toContainText('Reading +30m')
+  await expect(page.locator('.cuDays li').first()).toContainText('1h 00m so far')
+})
+
+test('Today follows the range and the extra chosen in Catch up, and only today carries it', async ({ page }) => {
+  await log(page, '2026-12-04', { Reading: 30 })
+  await open(page, 30)
+  await extra(page).getByRole('button', { name: '15m' }).click()
+  await page.goto('/#/today')
+  await expect(page.locator('.makeUp')).toContainText('from the last 30 days')
+  await expect(page.locator('.makeUp')).toContainText('+15m')
+  await page.goto('/#/day/2026-12-09')
+  await expect(page.locator('.fold').first()).toBeVisible()
+  await expect(page.locator('.makeUp')).toHaveCount(0)
+})
