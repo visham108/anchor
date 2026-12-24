@@ -1,13 +1,14 @@
 import type { Activity, Config, Day } from '../types'
-import { addDays, daysBetween } from '../date'
+import { daysBetween, hm } from '../date'
 import { isOffDay, mins, target } from '../day'
+import { plural } from '../plural'
 import { GYM_ID } from './gym'
-import { rangeDays, settledDays, type Range } from './range'
+import { rangeDays, resolveRange, settledDays, type Range } from './range'
 import { windowBefore } from './routine'
 
 /**
- * What each box was asked for against the time it was given, and a week's
- * plan for making up the difference.
+ * What each box was asked for against the time it was given, and what
+ * today can do about the difference.
  *
  * The rules, in one place:
  * - A day asks a box for that day's own minimum. A resting day asks nothing.
@@ -29,8 +30,6 @@ export interface BoxLedger {
   asked: number
   given: number
   short: number
-  /** What is still to make up: short, less any extra given since a range that has ended. */
-  owed: number
   /** The time given as a share of what was asked, and the same in the window before. */
   share: number | null
   shareBefore: number | null
@@ -81,9 +80,6 @@ export function boxLedgers(
   const dates = settledDays(range, today).filter((d) => d < today)
   const before = range.preset === 'all' ? [] : windowBefore(rangeDays(range))
   const kept = Object.keys(stored).filter((d) => d <= today).sort()
-  // A range that ended in the past may have been made up since.
-  const after: string[] = []
-  for (let d = addDays(range.to, 1); d < today; d = addDays(d, 1)) after.push(d)
 
   const out: BoxLedger[] = []
   for (const a of activities) {
@@ -95,10 +91,6 @@ export function boxLedgers(
     if (!now.askedDays && !now.given) continue
     const was = total(a, before.filter((d) => d >= since), dayFor, config)
     const short = Math.max(0, now.asked - now.given)
-    const madeUp = after.reduce((s, d) => {
-      const day = dayFor(d)
-      return s + Math.max(0, given(a, day, config) - target(a, day, config))
-    }, 0)
     out.push({
       activity: a,
       askedDays: now.askedDays,
@@ -107,7 +99,6 @@ export function boxLedgers(
       asked: now.asked,
       given: now.given,
       short,
-      owed: Math.max(0, short - madeUp),
       share: now.share,
       // One or two days are not a habit to have fallen from.
       shareBefore: was.askedDays >= 3 ? was.share : null,
@@ -118,131 +109,81 @@ export function boxLedgers(
   return out.sort((x, y) => y.short - x.short || x.activity.position - y.activity.position)
 }
 
-/* ─────────────────────────── the week's plan ─────────────────────────── */
+/* ─────────────────────────── today's extra ─────────────────────────── */
 
-/** How far ahead a plan looks, today included. */
-export const PLAN_DAYS = 7
 /** After this many days untouched, a box needs its minimum back before any extra. */
-export const LAPSED_DAYS = 10
-/** How many boxes the plan takes on unless told which. */
-export const PLAN_BOXES = 3
-/** Less than this is not worth a plan. */
+const LAPSED_DAYS = 10
+/** How many boxes a day's extra is shared between, at most. */
+const EXTRA_BOXES = 3
+/** Extra minutes in all on a work day; a non-work day takes twice this. */
+const EXTRA = 30
+/** Less than this is not worth asking for. */
 const WORTH = 5
 
-/**
- * Boxes a plan can take on: japa first, then the rest of the sādhana, then by
- * how many days' worth is owed. Never the gym, where a missed session is not
- * made up by a longer one.
- */
-export function planCandidates(ledgers: BoxLedger[]): BoxLedger[] {
-  const rank = (l: BoxLedger) => (l.activity.id === 'japa' ? 0 : l.activity.category === 's' ? 1 : 2)
-  const worth = (l: BoxLedger) => l.owed / Math.max(1, l.asked / Math.max(1, l.askedDays))
-  return ledgers
-    .filter((l) => l.owed >= WORTH && l.activity.id !== GYM_ID)
-    .sort((x, y) => rank(x) - rank(y) || worth(y) - worth(x) || x.activity.position - y.activity.position)
-}
-
-/**
- * The boxes a plan takes on: those switched in by hand, and otherwise the
- * first few that are still being kept up. One long untouched waits to be
- * switched in, since its minimum comes before any extra.
- */
-export function pickBoxes(ledgers: BoxLedger[], put: Record<string, boolean>): BoxLedger[] {
-  const all = planCandidates(ledgers)
-  const usual = new Set(all.filter((l) => !l.lapsed).slice(0, PLAN_BOXES).map((l) => l.activity.id))
-  return all.filter((l) => put[l.activity.id] ?? usual.has(l.activity.id))
-}
-
-export interface PlanItem {
+export interface ExtraItem {
   activity: Activity
   /** Minutes on top of the day's minimum. */
   extra: number
   minimum: number
-  /** Already in the box that day: today's, as it is filled. */
+  /** Already in the box today. */
   soFar: number
 }
 
-export interface PlanDay {
-  date: string
-  off: boolean
-  items: PlanItem[]
-}
-
-export interface PlanBox {
-  activity: Activity
-  owed: number
-  /** What the week makes up, never more than is owed. */
-  planned: number
-  left: number
-  /** The day it is all made up; null when the week cannot hold it. */
-  clearOn: string | null
-}
-
-export interface CatchUpPlan {
-  days: PlanDay[]
-  boxes: PlanBox[]
-}
-
 /**
- * Spreads what is owed over the next seven days, today included.
+ * What today can make up of the last seven days, on top of its minimums.
  *
- * A day takes `perDay` extra minutes in all, twice that on a non-work day,
- * and no box is asked for more than double its own minimum. Boxes take turns,
- * so a day holds one or two extras and not a little of everything. Japa goes
- * in whole rounds, the rest in fives.
+ * Japa comes first, then the rest of the sādhana, then whatever is most days
+ * behind. No box is asked for more than double its minimum. Japa goes in
+ * whole rounds, the rest in fives. A box untouched for ten days or more gets
+ * none, since its minimum comes first, and neither does the gym, where a
+ * missed session is not made up by a longer one.
  */
-export function catchUpPlan(
-  boxes: BoxLedger[],
+export function todaysExtras(
+  activities: Activity[],
+  stored: Record<string, Day>,
   dayFor: DayLookup,
   config: Config,
   today: string,
-  perDay: number,
-): CatchUpPlan {
-  const state = boxes.map((l, i) => ({ l, i, left: l.owed, planned: 0, turns: 0, clearOn: null as string | null }))
-  const days: PlanDay[] = []
+): ExtraItem[] {
+  const rank = (l: BoxLedger) => (l.activity.id === 'japa' ? 0 : l.activity.category === 's' ? 1 : 2)
+  const worth = (l: BoxLedger) => l.short / Math.max(1, l.asked / Math.max(1, l.askedDays))
+  const boxes = boxLedgers(activities, stored, dayFor, config, resolveRange('7', today), today)
+    .filter((l) => l.short >= WORTH && l.activity.id !== GYM_ID && !l.lapsed)
+    .sort((x, y) => rank(x) - rank(y) || worth(y) - worth(x) || x.activity.position - y.activity.position)
+    .slice(0, EXTRA_BOXES)
 
-  for (let n = 0; n < PLAN_DAYS; n++) {
-    const date = addDays(today, n)
-    const day = dayFor(date)
-    const off = isOffDay(day, config)
-    let room = off ? perDay * 2 : perDay
-    const extras = new Map<number, number>()
-
-    const order = state.slice().sort((x, y) => x.turns - y.turns || x.i - y.i)
-    // Once round at the everyday amount, then again for a day with room left.
-    for (const limit of [perDay, Infinity]) {
-      for (const s of order) {
-        if (s.left <= 0) continue
-        const a = s.l.activity
-        const already = extras.get(s.i) ?? 0
-        const most = Math.min(room, limit - already, target(a, day, config) - already)
-        const step = a.id === 'japa' ? config.minutesPerRound : 5
-        const give = Math.min(Math.ceil(s.left / step), Math.floor(most / step)) * step
-        // A few leftover minutes are not worth a turn unless they finish the box.
-        if (give <= 0 || (give < 10 && give < s.left)) continue
-        extras.set(s.i, already + give)
-        room -= give
-        s.planned += Math.min(give, s.left)
-        s.left = Math.max(0, s.left - give)
-        if (s.left === 0) s.clearOn = date
-      }
+  const day = dayFor(today)
+  const extras = new Map<string, number>()
+  let room = isOffDay(day, config) ? EXTRA * 2 : EXTRA
+  // Once round at the everyday amount, then again for a day with room left.
+  for (const limit of [EXTRA, Infinity]) {
+    for (const { activity: a, short } of boxes) {
+      const already = extras.get(a.id) ?? 0
+      const left = short - already
+      if (left <= 0) continue
+      const most = Math.min(room, limit - already, target(a, day, config) - already)
+      const step = a.id === 'japa' ? config.minutesPerRound : 5
+      const give = Math.min(Math.ceil(left / step), Math.floor(most / step)) * step
+      // A few leftover minutes are not worth asking for unless they finish the box.
+      if (give <= 0 || (give < 10 && give < left)) continue
+      extras.set(a.id, already + give)
+      room -= give
     }
-    for (const i of extras.keys()) state[i]!.turns++
-
-    days.push({
-      date,
-      off,
-      items: state.filter((s) => extras.has(s.i)).map((s) => ({
-        activity: s.l.activity,
-        extra: extras.get(s.i)!,
-        minimum: target(s.l.activity, day, config),
-        soFar: given(s.l.activity, day, config),
-      })),
-    })
   }
+  return boxes.filter((l) => extras.has(l.activity.id)).map(({ activity }) => ({
+    activity,
+    extra: extras.get(activity.id)!,
+    minimum: target(activity, day, config),
+    soFar: given(activity, day, config),
+  }))
+}
 
-  return {
-    days,
-    boxes: state.map((s) => ({ activity: s.l.activity, owed: s.l.owed, planned: s.planned, left: s.left, clearOn: s.clearOn })),
-  }
+/** Japa's extra in rounds, everything else in time. */
+export function extraWord(id: string, extra: number, perRound: number): string {
+  return id === 'japa' && perRound > 0 ? plural(Math.round(extra / perRound), 'round') : hm(extra)
+}
+
+/** What is left of an extra once the minimum is met: time beyond it comes off. */
+export function extraLeft(i: Pick<ExtraItem, 'extra' | 'minimum' | 'soFar'>): number {
+  return Math.max(0, i.extra - Math.max(0, i.soFar - i.minimum))
 }

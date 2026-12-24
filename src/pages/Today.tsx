@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Lock, LockOpen } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
@@ -19,7 +19,7 @@ import { ImmersionBar } from '../components/ImmersionBar'
 import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { usualBed, usualRounds, usualWake } from '../lib/sadhana/usual'
-import { extraLeft, extraWord, keptChoice, planLink, todaysExtras } from '../lib/insights/catchupChoice'
+import { extraLeft, extraWord, todaysExtras } from '../lib/insights/catchup'
 import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
 import { useStore } from '../state/store'
@@ -212,14 +212,13 @@ export function Today() {
     [asked, day, config],
   )
 
-  /* Today's share of the Catch up plan. It is worked out from the days that
-     are over, so it stays put while today is filled in. */
-  const [catchUp] = useState(keptChoice)
+  /* What today can make up of the last seven days. It is worked out from the
+     days that are over, so it stays put while today is filled in. */
   const extras = useMemo(
-    () => (isToday ? todaysExtras(activities, stored, dayFor, config, today, catchUp) : null),
-    [isToday, activities, stored, dayFor, config, today, catchUp],
+    () => (isToday ? todaysExtras(activities, stored, dayFor, config, today) : []),
+    [isToday, activities, stored, dayFor, config, today],
   )
-  const extraFor = new Map(extras?.items.map((i) => [i.activity.id, i.extra]))
+  const extraFor = new Map(extras.map((i) => [i.activity.id, i.extra]))
 
   return (
     <div className={locked ? 'page today locked' : 'page today'}>
@@ -375,14 +374,11 @@ export function Today() {
               </div>
             )}
 
-            {extras && extras.items.length > 0 && (
+            {extras.length > 0 && (
               <div className="asking makeUp">
-                <h2>
-                  To make up, from {extras.from}
-                  <Link to={planLink(catchUp)}>See the plan</Link>
-                </h2>
+                <h2>To make up, from the last 7 days</h2>
                 <div className="chips">
-                  {extras.items.map((i) => {
+                  {extras.map((i) => {
                     const left = extraLeft(i)
                     return (
                       <button
@@ -589,7 +585,7 @@ function Entry({
   onChange: (fn: (d: Day) => Day) => void
   onEnter: () => void
   toast: ReturnType<typeof useToast>
-  /** Minutes the Catch up plan asks for beyond the minimum; 0 for none. */
+  /** Minutes to make up beyond the minimum; 0 for none. */
   extra: number
 }) {
   const t = target(a, day, config)

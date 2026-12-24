@@ -47,16 +47,14 @@ function remembered(): Remembered {
 export function Insights() {
   usePageTitle('Insights')
   const { today, days: stored, journal } = useStore()
-  // Home and Today link straight to a lens over their own window (#/insights?lens=day&over=30).
+  // Home links straight to a lens over their own window (#/insights?lens=day&over=30).
   const [params] = useSearchParams()
   const [state, setState] = useState<Remembered>(() => {
     const kept = remembered()
     const lens = params.get('lens')
     const over = params.get('over')
     if (LENSES.some((l) => l.value === lens)) kept.lens = lens as Lens
-    if (PRESETS.some((p) => p.value === over)) {
-      return { ...kept, preset: over as RangePreset, from: params.get('from') ?? undefined, to: params.get('to') ?? undefined }
-    }
+    if (over === '7' || over === '30' || over === '90') return { ...kept, preset: over, from: undefined, to: undefined }
     return kept
   })
 
@@ -159,7 +157,7 @@ export function Insights() {
         <p className="lensNote">
           {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
           {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
-          {state.lens === 'catchup' && 'Where each box stands against what was asked, and a week’s plan to make it up.'}
+          {state.lens === 'catchup' && 'Where each box stands against what was asked.'}
           {state.lens === 'gym' && 'How steady the gym is: every day not marked a rest day is a planned day.'}
           {state.lens === 'journal' && 'What was written, and what it was about.'}
         </p>

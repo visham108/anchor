@@ -785,10 +785,8 @@ section.band { padding-bottom: 110px }
   padding: 4px 9px; border-radius: 999px; background: var(--track);
 }
 
-/* Today's share of the Catch up plan, under what the day itself asks. */
+/* What today can make up of the last week, under what the day itself asks. */
 .makeUp { margin-top: 18px }
-.makeUp h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px }
-.makeUp h2 a { color: var(--ink) }
 .makeUp .chip b { color: var(--gold) }
 .makeUp .chip.made { color: var(--mute) }
 .eTxt { display: grid; gap: 1px; min-width: 0 }
@@ -1815,7 +1813,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .brow .bt u { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 1px; background: var(--ink); opacity: .75 }
 .brow .v { color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums }
 
-/* ── Catch up: where each box stands, and the week's plan ── */
+/* ── Catch up: where each box stands ── */
 .cuRows { display: grid }
 .cuRow {
   display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.8fr) repeat(4, minmax(0, .8fr)); gap: 12px 18px;
@@ -1830,26 +1828,6 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .cuBar { position: relative; height: 8px; border-radius: 999px; background: var(--track) }
 .cuBar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px }
 .cuBar u { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -2px; border-radius: 1px; background: var(--ink); opacity: .75 }
-
-.cuSet { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 20px }
-.cuPick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0 }
-.cuPick button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; font-weight: 500; color: var(--mute); border-color: var(--line) }
-.cuPick button small { color: var(--mute); font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums }
-.cuPick button .dot { opacity: .35 }
-.cuPick button[aria-pressed=true] { color: var(--ink); border-color: var(--gold) }
-.cuPick button[aria-pressed=true] .dot { opacity: 1 }
-.cuPer { display: flex; align-items: center; gap: 12px }
-.cuPer .lab { margin: 0 }
-.cuDays { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line) }
-.cuDays li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 8px 18px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px }
-.cuDays .when { display: grid; font-weight: 500; font-variant-numeric: tabular-nums }
-.cuDays .what { display: flex; flex-wrap: wrap; gap: 10px 32px }
-.cuDays .it { display: flex; gap: 10px }
-.cuDays .it > .dot { margin-top: 5px }
-.cuDays .it > span:last-child { display: grid; grid-template-columns: auto auto; gap: 1px 8px; justify-content: start }
-.cuDays .it b { font-weight: 600; font-variant-numeric: tabular-nums }
-.cuDays small { color: var(--mute); font-size: 12px; font-weight: 400 }
-.cuDays .it small { grid-column: 1 / -1 }
 
 .streaks { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5em, 1fr)); gap: 24px 28px }
 .stk { display: grid; gap: 1px; align-content: start; padding-top: 12px; border-top: 1px solid var(--line2) }
@@ -2217,9 +2195,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .hb .nm { grid-column: 1 / -1 }
   .cuRow { grid-template-columns: 1.15fr 1fr 1fr auto; gap: 9px 10px }
   .cuRow .nm, .cuBar { grid-column: 1 / -1 }
-  .cuDays li { grid-template-columns: 6.6em minmax(0, 1fr); gap: 8px 12px; align-items: start }
-  .cuDays .what { display: grid }
-  .cuPer { display: grid; justify-items: start; gap: 6px }
   /* Name and figure share a line, the bar goes under them; dense packing puts
      each figure back beside its own name instead of the next row's. */
   .brows { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; gap: 4px 12px }
