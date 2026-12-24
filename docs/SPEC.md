@@ -308,6 +308,12 @@ thirteen; the sādhana instruments sit together, with the score beside them
 rather than below; and the boxes are gathered under their five categories with
 a running count each. A met box keeps its place rather than disappearing.
 
+**A day can be marked as entered.** The mark under the date is put on by hand
+once everything for the day is in, on a locked day too. It says only that:
+nothing is scored by it and it does not lock the day. The page names the days
+before today that are not marked yet, counted from the first day ever marked,
+and Home ticks the marked days in the week.
+
 **The morning program keeps no clock times.** Each part is attended or not, and
 the program as a whole keeps one figure: the total minutes spent there. An old
 record that held arrival times reads them as attended. Maṅgala Ārati still

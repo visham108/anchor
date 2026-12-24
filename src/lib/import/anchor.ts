@@ -76,6 +76,7 @@ function readDay(raw: unknown): Day | null {
     log,
     parallel: safeParallel(raw.parallel),
     locked: raw.locked === true,
+    entered: raw.entered === true,
     wakeAt: time(raw.wakeAt),
     sleepAt: time(raw.sleepAt),
     japaRounds: count(raw.japaRounds, 200),

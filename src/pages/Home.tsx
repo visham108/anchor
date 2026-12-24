@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Check } from 'lucide-react'
 import { DayRing } from '../components/Mala'
 import { Seg, SkyBand } from '../components/ui'
 import { ImmersionBar, ImmersionDays, type ImmersionDay } from '../components/ImmersionBar'
@@ -261,13 +262,14 @@ export function Home() {
             const said = d.logged
               ? `${name}: score ${d.score == null ? 'none' : d.score.toFixed(0)}${d.blooped ? ', a bloop' : ''}${d.ekadasi ? ', Ekādaśī' : ''}`
               : `${name}: not filled in`
+            const mark = d.entered ? ', everything entered' : ''
             return (
               <li key={d.date}>
                 <Link
                   to={d.isToday ? '/today' : `/day/${d.date}`}
                   className={['wd', d.logged ? 'in' : 'gap', d.isToday ? 'now' : ''].filter(Boolean).join(' ')}
                 >
-                  <span className="sr">{said}</span>
+                  <span className="sr">{said}{mark}</span>
                   <span className="dn" aria-hidden="true">{d.isToday ? 'Today' : formatDay(d.date, { weekday: 'short', month: undefined, day: undefined, year: undefined })}</span>
                   <span className="wr" aria-hidden="true">
                     <MiniRing value={d.logged && d.score != null ? d.score : null} />
@@ -276,15 +278,17 @@ export function Home() {
                   <span className="wm" aria-hidden="true">
                     {d.blooped && <i className="bl" title="A bloop" />}
                     {d.ekadasi && <i className="ek" title="Ekādaśī" />}
-                    {!d.logged && !d.isToday && <span>Fill in</span>}
+                    {d.entered && <Check size={13} strokeWidth={2.6} />}
+                    {!d.logged && !d.isToday && !d.entered && <span>Fill in</span>}
                   </span>
                 </Link>
               </li>
             )
           })}
         </ol>
-        {(week.some((d) => d.blooped) || week.some((d) => d.ekadasi)) && (
+        {week.some((d) => d.blooped || d.ekadasi || d.entered) && (
           <p className="weekKey" aria-hidden="true">
+            {week.some((d) => d.entered) && <span><Check size={13} strokeWidth={2.6} />Everything entered</span>}
             {week.some((d) => d.blooped) && <span><i className="bl" />A bloop</span>}
             {week.some((d) => d.ekadasi) && <span><i className="ek" />Ekādaśī</span>}
           </p>

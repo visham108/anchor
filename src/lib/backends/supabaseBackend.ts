@@ -38,6 +38,8 @@ type DayRow = {
   parallel?: unknown
   /** Absent until the day-lock migration has run. */
   locked?: boolean | null
+  /** Absent until the day-entered migration has run. */
+  entered?: boolean | null
   wake_at: string | null
   sleep_at: string | null
   japa_rounds: number | null
@@ -90,6 +92,7 @@ function toDay(row: DayRow): Day {
     log: row.log ?? {},
     parallel: safeParallel(row.parallel),
     locked: row.locked === true,
+    entered: row.entered === true,
     wakeAt: hhmm(row.wake_at),
     sleepAt: hhmm(row.sleep_at),
     japaRounds: row.japa_rounds,
@@ -111,6 +114,7 @@ function fromDay(raw: Day, userId: string) {
     log: day.log,
     parallel: day.parallel ?? {},
     locked: day.locked === true,
+    entered: day.entered === true,
     wake_at: day.wakeAt,
     sleep_at: day.sleepAt,
     japa_rounds: day.japaRounds,

@@ -78,8 +78,9 @@ export function safeDay(day: Day): Day {
   const parallel = safeParallel(day.parallel)
   const parallelSame = JSON.stringify(parallel) === JSON.stringify(day.parallel ?? {})
   const locked = day.locked === true
-  if (log === day.log && rounds === day.japaRounds && type === day.type && parallelSame && locked === (day.locked ?? false)) return day
-  return { ...day, log: log ?? {}, japaRounds: rounds, type, parallel, locked }
+  const entered = day.entered === true
+  if (log === day.log && rounds === day.japaRounds && type === day.type && parallelSame && locked === (day.locked ?? false) && entered === (day.entered ?? false)) return day
+  return { ...day, log: log ?? {}, japaRounds: rounds, type, parallel, locked, entered }
 }
 
 /** Tags as the database keeps them: unique, at most fifty. */

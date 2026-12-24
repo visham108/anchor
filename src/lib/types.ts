@@ -106,6 +106,12 @@ export interface Day {
    * on days kept before it existed, which reads as not locked.
    */
   locked?: boolean
+  /**
+   * Marked by hand once everything for the day is in. It says so and no more:
+   * nothing is scored by it, and the day can still be changed. Missing on
+   * days kept before it existed, which reads as not marked.
+   */
+  entered?: boolean
   wakeAt: string | null
   sleepAt: string | null
   japaRounds: number | null

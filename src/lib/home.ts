@@ -206,6 +206,8 @@ export interface WeekDay {
   score: number | null
   blooped: boolean
   ekadasi: boolean
+  /** Marked by hand as having everything in. */
+  entered: boolean
 }
 
 /** The last seven days, today last. */
@@ -221,6 +223,7 @@ export function weekStrip(activities: Activity[], dayFor: (date: string) => Day,
       score: logged ? scoreDay(d, config, minutesReader(live, d)).overall : null,
       blooped: d.blooped,
       ekadasi: d.type === 'ek',
+      entered: d.entered === true,
     }
   })
 }

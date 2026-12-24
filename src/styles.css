@@ -2426,6 +2426,12 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
 .lockLine { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: .9rem; color: var(--mute) }
 .lockLine svg { flex: none; color: var(--s) }
 .lockLine.none { margin: 0 }
+/* Everything for the day is in: said by hand, under the date. */
+.enteredRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 14px }
+.enteredBtn { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink) }
+.enteredBtn.on { color: var(--gold); border-color: var(--gold); background: var(--goldwash) }
+.unmarked { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0; font-size: 13.5px; color: var(--mute) }
+.unmarked a { display: inline-flex; align-items: center; min-height: 32px; color: var(--ink) }
 /* The thread and the japa beads take a pointer, not a field: on a locked day they rest. */
 .locked .thread, .locked .strand { pointer-events: none }
 .locked .thread { opacity: .75 }

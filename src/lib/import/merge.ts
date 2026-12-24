@@ -136,6 +136,8 @@ export function mergeDay(
   if (Object.keys(theirParallel).length) out.parallel = { ...theirParallel, ...mineParallel }
   // A lock on either copy holds.
   if (theirs.locked) out.locked = true
+  // So does the mark that everything is in.
+  if (theirs.entered) out.entered = true
   if (theirs.legacyScores) out.legacyScores = { ...(mine.legacyScores ?? {}), ...theirs.legacyScores }
 
   return { day: out, conflicts }

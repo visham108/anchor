@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Lock, LockOpen } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Circle, CircleCheck, Lock, LockOpen } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
   JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
@@ -12,7 +12,7 @@ import { Fold } from '../components/Fold'
 import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
 import {
   BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isLocked, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
-  target, toward, withJapaMinutes, withMinutes, withParallel, withProgram,
+  target, toward, unmarkedDays, withJapaMinutes, withMinutes, withParallel, withProgram,
 } from '../lib/day'
 import { immersionBase, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
 import { ImmersionBar } from '../components/ImmersionBar'
@@ -67,6 +67,10 @@ export function Today() {
     },
     [updateDay, date, locked],
   )
+
+  /* The mark says only that the day is all in, so a locked day takes it too. */
+  const entered = day.entered === true
+  const unmarked = useMemo(() => unmarkedDays(stored, today).filter((d) => d !== date), [stored, today, date])
 
   function flipLock() {
     if (locked) {
@@ -296,6 +300,27 @@ export function Today() {
               : openedNow ? 'Open for this visit. It locks again when you leave this day.' : ''}
           </span>
         </p>
+
+        <div className="enteredRow">
+          <button
+            type="button"
+            className={entered ? 'enteredBtn on' : 'enteredBtn'}
+            title={entered ? 'Tap to take the mark off' : 'Tap once everything for this day is in'}
+            onClick={() => updateDay(date, (d) => ({ ...d, entered: !entered }))}
+          >
+            {entered ? <CircleCheck size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
+            {entered ? 'Everything entered' : 'Mark as entered'}
+          </button>
+          {unmarked.length > 0 && (
+            <p className="unmarked">
+              <span>Not marked yet:</span>
+              {unmarked.slice(0, 3).map((d) => (
+                <Link key={d} to={`/day/${d}`}>{formatDay(d, { weekday: 'short', year: undefined })}</Link>
+              ))}
+              {unmarked.length > 3 && <span>and {unmarked.length - 3} more</span>}
+            </p>
+          )}
+        </div>
 
         <div className="hero">
           <Mala activities={boxes} day={day} config={config} isToday={isToday} onPick={focusCategory} onPickBox={(a) => focusBox(a.id)} />
