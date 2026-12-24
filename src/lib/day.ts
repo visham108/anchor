@@ -1,6 +1,6 @@
 import type { Activity, Config, Day, CategoryKey, MorningProgram, Parallel } from './types'
 import { ASKS_SINCE, EMPTY_PROGRAM } from './types'
-import { addDays, weekday } from './date'
+import { weekday } from './date'
 
 /** A day with nothing recorded. */
 export function blankDay(date: string): Day {
@@ -241,17 +241,4 @@ export function withProgram(day: Day, next: MorningProgram, config: Config): Day
  */
 export function isLocked(day: Day, today: string): boolean {
   return day.date < today || day.locked === true
-}
-
-/**
- * Days before today not yet marked as entered, the latest first. Counted from
- * the first day ever marked, so a record that never uses the mark is not
- * asked about it.
- */
-export function unmarkedDays(days: Record<string, Day>, today: string): string[] {
-  let first = today
-  for (const d of Object.values(days)) if (d.entered && d.date < first) first = d.date
-  const out: string[] = []
-  for (let d = addDays(today, -1); d > first; d = addDays(d, -1)) if (!days[d]?.entered) out.push(d)
-  return out
 }

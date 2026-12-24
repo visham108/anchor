@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { blankDay, isLocked, isTracked, unmarkedDays } from '../../src/lib/day'
+import { blankDay, isLocked, isTracked } from '../../src/lib/day'
 import { safeDay } from '../../src/lib/limits'
 import { mergeDay } from '../../src/lib/import/merge'
 import type { Day } from '../../src/lib/types'
 
 /** Made-up days only. */
-const record = (marks: Record<string, boolean>): Record<string, Day> =>
-  Object.fromEntries(Object.entries(marks).map(([d, entered]) => [d, { ...blankDay(d), entered }]))
-
 describe('days marked as entered', () => {
-  it('asks about nothing until a first day is marked', () => {
-    expect(unmarkedDays({}, '2026-12-10')).toEqual([])
-    expect(unmarkedDays(record({ '2026-12-08': false }), '2026-12-10')).toEqual([])
-  })
-
-  it('lists the days since then without a mark, latest first, never today', () => {
-    const days = record({ '2026-12-05': true, '2026-12-06': false, '2026-12-08': true })
-    expect(unmarkedDays(days, '2026-12-10')).toEqual(['2026-12-09', '2026-12-07', '2026-12-06'])
-    expect(unmarkedDays(record({ '2026-12-10': true }), '2026-12-10')).toEqual([])
-  })
-
   it('says nothing about the lock or whether anything was kept', () => {
     const d = { ...blankDay('2026-12-10'), entered: true }
     expect(isLocked(d, '2026-12-10')).toBe(false)

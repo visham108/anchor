@@ -12,39 +12,51 @@ test.beforeEach(async ({ page }) => {
 
 test('a past day is marked without unlocking it, and the mark stays and comes off', async ({ page }) => {
   await page.goto('/#/day/2026-12-09')
-  await page.getByRole('button', { name: 'Mark as entered' }).click()
-  const on = page.getByRole('button', { name: 'Everything entered' })
-  await expect(on).toBeVisible()
+  const mark = page.getByRole('button', { name: 'Everything entered' })
+  await expect(mark).toHaveAttribute('aria-pressed', 'false')
+  await mark.click()
+  await expect(mark).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Lock this day' })).toHaveAttribute('aria-pressed', 'true')
 
   await page.waitForTimeout(900)
   await page.reload()
-  await expect(on).toBeVisible()
-  await on.click()
-  await expect(page.getByRole('button', { name: 'Mark as entered' })).toBeVisible()
+  await expect(mark).toHaveAttribute('aria-pressed', 'true')
+  await mark.click()
+  await expect(mark).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('days missed since the first mark are named, and lead to their page', async ({ page }) => {
-  await page.goto('/#/day/2026-12-10')
-  await expect(page.getByRole('button', { name: 'Mark as entered' })).toBeVisible()
-  await expect(page.locator('.unmarked')).toHaveCount(0)
+test('the mark is a symbol beside the lock, and belongs to its own day', async ({ page }) => {
+  await page.goto('/#/day/2026-12-09')
+  const mark = page.getByRole('button', { name: 'Everything entered' })
+  await expect(mark).toHaveText('')
+  const m = (await mark.boundingBox())!
+  const l = (await page.getByRole('button', { name: 'Lock this day' }).boundingBox())!
+  expect(Math.abs(m.y + m.height / 2 - (l.y + l.height / 2))).toBeLessThan(2)
+  expect(m.x).toBeGreaterThanOrEqual(l.x + l.width)
+  expect(m.x - (l.x + l.width)).toBeLessThan(16)
 
-  await page.goto('/#/day/2026-12-07')
-  await page.getByRole('button', { name: 'Mark as entered' }).click()
-  await expect(page.locator('.unmarked a')).toHaveCount(2)
-  await page.locator('.unmarked a').last().click()
+  await mark.click()
+  await page.getByRole('button', { name: 'Previous day' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('8 December')
-  await page.getByRole('button', { name: 'Mark as entered' }).click()
-  // The day on screen is not named in its own line.
-  await expect(page.locator('.unmarked a')).toHaveCount(1)
-  await page.locator('.unmarked a').click()
-  await page.getByRole('button', { name: 'Mark as entered' }).click()
-  await expect(page.locator('.unmarked')).toHaveCount(0)
+  await expect(mark).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('the longest date keeps to one line beside both symbols, on a small phone too', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 760 })
+  await page.goto('/#/day/2026-09-30')
+  const h1 = page.getByRole('heading', { level: 1 })
+  await expect(h1).toContainText('30 September')
+  const { lines, over } = await h1.evaluate((h) => ({
+    lines: Math.round((h as HTMLElement).offsetHeight / parseFloat(getComputedStyle(h).lineHeight)),
+    over: document.documentElement.scrollWidth - innerWidth,
+  }))
+  expect(lines).toBe(1)
+  expect(over).toBe(0)
 })
 
 test('Home ticks the marked days in the week', async ({ page }) => {
   await page.goto('/#/day/2026-12-09')
-  await page.getByRole('button', { name: 'Mark as entered' }).click()
+  await page.getByRole('button', { name: 'Everything entered' }).click()
   await page.waitForTimeout(900)
   await page.goto('/#/')
   await expect(page.locator('.wd', { hasText: 'everything entered' })).toHaveCount(1)

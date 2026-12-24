@@ -2421,17 +2421,25 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
   border: 0; border-radius: 50%; background: transparent; color: var(--mute); cursor: pointer;
   transition: background-color .2s var(--ease), color .2s var(--ease);
 }
-.lockBtn:hover { background: var(--track) }
+@media (hover: hover) { .lockBtn:hover { background: var(--track) } }
 .lockBtn[aria-pressed=true] { color: var(--s); background: color-mix(in srgb, var(--s) 14%, transparent) }
 .lockLine { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: .9rem; color: var(--mute) }
 .lockLine svg { flex: none; color: var(--s) }
 .lockLine.none { margin: 0 }
-/* Everything for the day is in: said by hand, under the date. */
-.enteredRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 14px }
-.enteredBtn { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 16px 0 12px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--ink) }
-.enteredBtn.on { color: var(--gold); border-color: var(--gold); background: var(--goldwash) }
-.unmarked { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0; font-size: 13.5px; color: var(--mute) }
-.unmarked a { display: inline-flex; align-items: center; min-height: 32px; color: var(--ink) }
+/* Everything for the day is in: an empty circle, then a solid gold tick. */
+.enteredBtn { margin-left: -8px }
+.enteredBtn[aria-pressed=true] { color: var(--gold); background: none }
+@media (hover: hover) { .enteredBtn[aria-pressed=true]:hover { background: var(--track) } }
+.enteredBtn[aria-pressed=true] circle { fill: currentColor }
+.enteredBtn[aria-pressed=true] path { stroke: var(--panel) }
+/* On a phone the longest date keeps to one line, with both symbols beside it. */
+.dateRow .dm { white-space: nowrap }
+@media (max-width: 600px) {
+  .dateRow { gap: 6px }
+  .dateRow h1 { font-size: min(48px, 11vw) }
+  .dateRow .lockBtn { width: 36px }
+  .enteredBtn { margin-left: -6px }
+}
 /* The thread and the japa beads take a pointer, not a field: on a locked day they rest. */
 .locked .thread, .locked .strand { pointer-events: none }
 .locked .thread { opacity: .75 }
