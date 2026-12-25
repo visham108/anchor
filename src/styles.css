@@ -95,10 +95,10 @@
            light-dark(0 2px 6px rgba(20, 26, 51, .06), 0 2px 6px rgba(0, 0, 0, .3)),
            light-dark(0 30px 60px -28px rgba(20, 26, 51, .32), 0 34px 70px -30px rgba(0, 0, 0, .9));
 
-  /* Radius follows rank. */
-  --r-hero: 28px;
-  --r-card: 20px;
-  --r-in: 14px;
+  /* A box has a 12px corner and what sits inside one 8px; pills and rings stay round. */
+  --r-hero: 12px;
+  --r-card: 12px;
+  --r-in: 8px;
 
   /* One type scale, from the smallest note to the figure read across a room. */
   --t-1: 12px;
@@ -262,7 +262,7 @@ button[disabled] { opacity: .38; cursor: default }
 }
 .icon {
   min-height: 34px; min-width: 34px; padding: 0; border: 0;
-  border-radius: 10px; color: var(--mute);
+  border-radius: var(--r-in); color: var(--mute);
 }
 .icon:hover:not([disabled]) { color: var(--ink); background: var(--track) }
 .icon[aria-pressed=true] { color: var(--gold) }
@@ -441,7 +441,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
   display: grid; gap: 1px;
   background: var(--ink); color: var(--bg);
   font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums;
-  padding: 8px 12px; border-radius: 12px; white-space: nowrap;
+  padding: 8px 12px; border-radius: var(--r-in); white-space: nowrap;
   box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .55);
 }
 .tip b { font-weight: 600 }
@@ -513,7 +513,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
 .infoBtn:hover:not([disabled]), .infoBtn[aria-expanded=true] { color: var(--gold); background: var(--goldwash); border: 0 }
 .infoPop {
   position: fixed; z-index: 60; display: block;
-  padding: 14px 16px; border-radius: 16px;
+  padding: 14px 16px; border-radius: var(--r-card);
   background: var(--s2); color: var(--ink); box-shadow: var(--float);
   font-family: var(--sans); font-size: var(--t-2); font-weight: 400; line-height: 1.5;
   letter-spacing: 0; text-align: left; white-space: normal;
@@ -528,7 +528,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 48px; padding: 0 4px;
   color: var(--mute); font-size: var(--t-2); font-weight: 500;
-  border-radius: 12px; -webkit-tap-highlight-color: transparent;
+  border-radius: var(--r-in); -webkit-tap-highlight-color: transparent;
   transition: color .2s var(--ease);
 }
 .reveal > summary::-webkit-details-marker { display: none }
@@ -599,7 +599,7 @@ input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin
   gap: 5px;
   width: 58px;
   padding: 10px 0 8px;
-  border-radius: 18px;
+  border-radius: var(--r-in);
   color: var(--mute);
   text-decoration: none;
   font-size: 11.5px;
@@ -680,7 +680,7 @@ section.band { padding-bottom: 110px }
 /* Today opens on the sky: the date, the mālā and the day's figures on it. */
 .todaySky { padding: clamp(24px, 4vw, 52px) }
 .todaySky .masthead { margin-bottom: clamp(18px, 2.6vw, 30px) }
-.todaySky .stats { border: 0; background: color-mix(in srgb, var(--s1) 55%, transparent); border-radius: 20px; padding: 2px 6px; backdrop-filter: blur(6px) }
+.todaySky .stats { border: 0; background: color-mix(in srgb, var(--s1) 55%, transparent); border-radius: var(--r-in); padding: 2px 6px; backdrop-filter: blur(6px) }
 .todaySky .stats > div { padding: 12px 14px }
 .todaySky .stats > div:first-child { padding-left: 14px }
 .todaySky .chip { background: color-mix(in srgb, var(--s1) 70%, transparent); border-color: transparent }
@@ -831,7 +831,7 @@ section.band { padding-bottom: 110px }
 /* The bar is the time given: sādhana, then the rest, each cut into its parts. */
 .immBar {
   display: flex; gap: 5px; height: clamp(30px, 4vw, 40px);
-  border-radius: 12px; overflow: hidden;
+  border-radius: 6px; overflow: hidden;
 }
 .immBar:empty { background: var(--track) }
 .immBar .half { display: flex; gap: 2px; flex-basis: 0; min-width: 8px }
@@ -979,7 +979,7 @@ section.band { padding-bottom: 110px }
 .lamps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
 .lamp {
   display: grid; justify-items: center; align-content: start; gap: 4px;
-  min-height: 0; padding: 14px 8px 12px; border-radius: 22px;
+  min-height: 0; padding: 14px 8px 12px; border-radius: var(--r-in);
   background: var(--panel2); border-color: var(--line); color: var(--ink); text-align: center;
 }
 .lamp .nm { font-size: 13px; font-weight: 500; line-height: 1.3; margin-top: 2px }
@@ -1065,7 +1065,7 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
   min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
   font: inherit; color: inherit; letter-spacing: inherit;
 }
-.cToggle::after { content: ''; position: absolute; inset: 0; border-radius: 14px }
+.cToggle::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-in) }
 .cToggle:hover:not([disabled]) { border: 0 }
 .cToggle:active:not([disabled]) { transform: none; filter: none }
 .cToggle:focus-visible { outline: none }
@@ -1118,7 +1118,7 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
   .eStep:hover:not([disabled]) { border: 0; color: var(--ink); background: color-mix(in srgb, var(--c) 18%, var(--track)) }
 }
 input.eIn {
-  grid-area: num; width: 100%; height: 40px; min-height: 0; padding: 0 2px; border: 0; border-radius: 10px;
+  grid-area: num; width: 100%; height: 40px; min-height: 0; padding: 0 2px; border: 0; border-radius: var(--r-in);
   background: transparent; text-align: center;
   font-family: var(--serif); font-size: 36px; font-weight: 500; line-height: 1;
   font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em;
@@ -1350,7 +1350,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .jphotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px }
 .jphotos .ph {
   position: relative; display: block; min-height: 0; padding: 0; border: 1px solid var(--line);
-  border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--track); cursor: zoom-in;
+  border-radius: var(--r-in); overflow: hidden; aspect-ratio: 4 / 3; background: var(--track); cursor: zoom-in;
 }
 .jphotos .ph img { display: block; width: 100%; height: 100%; object-fit: cover }
 .jphotos .ph:hover:not([disabled]) { border-color: var(--line2) }
@@ -1415,7 +1415,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
   font-size: clamp(30px, 3.4vw, 44px); letter-spacing: -.015em;
 }
 .homeAhead { margin: -8px 0 0; color: var(--mute); font-size: var(--t-4) }
-.homeNow .stats { width: 100%; max-width: 520px; border: 0; background: color-mix(in srgb, var(--s1) 55%, transparent); border-radius: 20px; padding: 4px 6px; backdrop-filter: blur(6px) }
+.homeNow .stats { width: 100%; max-width: 520px; border: 0; background: color-mix(in srgb, var(--s1) 55%, transparent); border-radius: var(--r-in); padding: 4px 6px; backdrop-filter: blur(6px) }
 .homeNow .stats > div { padding: 12px 16px }
 .homeNow .stats > div:first-child { padding-left: 16px }
 .homeNow .stats > div + div { border-left-color: var(--line) }
@@ -1562,7 +1562,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .standouts h2 { margin-bottom: 18px }
 .standouts ul { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; background: var(--s1); border-radius: var(--r-card); box-shadow: var(--lift) }
 .standouts a {
-  display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: 15px;
+  display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: var(--r-in);
   font-size: var(--t-3); line-height: 1.45; text-decoration: none;
   transition: background-color .2s var(--ease);
 }
@@ -1581,7 +1581,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
   background: var(--s1); border-radius: var(--r-hero); box-shadow: var(--lift);
 }
 .wd {
-  display: grid; justify-items: center; gap: 8px; padding: 14px 4px 12px; border-radius: 20px;
+  display: grid; justify-items: center; gap: 8px; padding: 14px 4px 12px; border-radius: var(--r-in);
   text-decoration: none; color: inherit; min-height: 100%;
   transition: background-color .2s var(--ease), transform .14s var(--ease);
 }
@@ -1693,8 +1693,8 @@ button.fchip[aria-busy=true] { opacity: .7 }
   .overStats dd { font-size: 20px }
   .splitKey { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .overPair { grid-template-columns: minmax(0, 1fr) }
-  .week { gap: 0; padding: 6px; border-radius: 24px }
-  .wd { padding: 10px 0 8px; border-radius: 16px; gap: 6px }
+  .week { gap: 0; padding: 6px; border-radius: var(--r-hero) }
+  .wd { padding: 10px 0 8px; border-radius: var(--r-in); gap: 6px }
   .wd .wr { width: min(10.5vw, 44px) }
   .wd b { font-size: 16px }
   .wd .dn { font-size: 11.5px }
@@ -1770,7 +1770,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .fig2 > svg { position: absolute; inset: 0; width: 100%; height: 100% }
 .fig2 svg text { font-family: var(--sans); font-variant-numeric: tabular-nums }
 
-.tableWrap { max-height: 380px; overflow: auto; border: 0; border-radius: 16px; background: var(--panel2) }
+.tableWrap { max-height: 380px; overflow: auto; border: 0; border-radius: var(--r-in); background: var(--panel2) }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; font-variant-numeric: tabular-nums }
 .table caption { padding: 0 0 10px }
 .table thead th {
@@ -1801,12 +1801,12 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .hb small { color: var(--mute); font-size: 12px; font-weight: 400 }
 .hb.late .last b { color: var(--gold) }
 
-.split { display: flex; gap: 3px; height: 30px; margin: 4px 0 18px; border-radius: 10px; overflow: hidden }
+.split { display: flex; gap: 3px; height: 30px; margin: 4px 0 18px; border-radius: 6px; overflow: hidden }
 .split .sg { display: block; height: 100%; min-width: 6px; min-height: 0; padding: 0; border: 0; border-radius: 0; transition: opacity .2s ease, filter .2s ease }
 /* The end blocks round with the bar, so a ring drawn inside them follows its corners. */
-.split .sg:first-child { border-radius: 10px 0 0 10px }
-.split .sg:last-child { border-radius: 0 10px 10px 0 }
-.split .sg:only-child { border-radius: 10px }
+.split .sg:first-child { border-radius: 6px 0 0 6px }
+.split .sg:last-child { border-radius: 0 6px 6px 0 }
+.split .sg:only-child { border-radius: 6px }
 .split .sg:hover:not([disabled]) { filter: brightness(1.08); border: 0 }
 .split .sg:active:not([disabled]) { transform: none }
 .split .sg.dim, .splitk .sk.dim { opacity: .32 }
@@ -1816,7 +1816,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
   display: grid; align-content: start; justify-items: start; gap: 2px;
   /* Margin, border and padding cancel out, so the text stands where the tiles' text does. */
   margin: -8px -10px; padding: 7px 9px; min-height: 0; border-color: transparent;
-  border-radius: 16px; text-align: left; font-weight: 400;
+  border-radius: var(--r-in); text-align: left; font-weight: 400;
   /* A button centres its content by default; a key reads from the left. */
   justify-content: start; justify-self: stretch;
   /* The outline of the chosen item is the feedback; a tap needs no flash. */
@@ -2002,7 +2002,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .setFoot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 6px 0; margin: 0 }
 .big { font-size: 16px; margin: 0 }
 .warn {
-  margin: 0; padding: 12px 16px; border-radius: 16px; font-size: 14px;
+  margin: 0; padding: 12px 16px; border-radius: var(--r-in); font-size: 14px;
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
 }
@@ -2089,7 +2089,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   background: light-dark(rgba(236, 238, 245, .66), rgba(5, 8, 18, .66)); backdrop-filter: blur(8px);
 }
 .palette .box {
-  width: min(640px, 92vw); overflow: hidden; border-radius: 26px;
+  width: min(640px, 92vw); overflow: hidden; border-radius: var(--r-hero);
   background: var(--panel); border: 1px solid var(--line2); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7);
   animation: riseBox .22s cubic-bezier(.2, .8, .2, 1);
 }
@@ -2102,7 +2102,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 .palette ul { list-style: none; margin: 0; padding: 8px; max-height: 52vh; overflow: auto }
 .palette li {
   display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px;
-  border-radius: 14px; font-weight: 500; cursor: pointer;
+  border-radius: var(--r-in); font-weight: 500; cursor: pointer;
 }
 .palette li[aria-selected=true] { background: var(--track) }
 .palette li span { margin-left: auto; color: var(--mute); font-size: 12.5px; font-weight: 400 }
@@ -2158,7 +2158,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     inset: auto 10px calc(8px + env(safe-area-inset-bottom)) 10px; width: auto; height: 66px;
     flex-direction: row; justify-content: space-around; align-items: center; gap: 2px;
     padding: 6px;
-    border-radius: 24px;
+    border-radius: var(--r-hero);
     background: color-mix(in srgb, var(--s1) 80%, transparent);
     backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4);
     box-shadow: var(--float);
@@ -2168,7 +2168,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     display: grid; position: absolute; z-index: 2;
     top: calc(12px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
   }
-  .rail a { flex: 1; width: auto; max-width: 96px; height: 100%; padding: 6px 0 4px; gap: 3px; font-size: 11.5px; border-radius: 18px; align-content: center }
+  .rail a { flex: 1; width: auto; max-width: 96px; height: 100%; padding: 6px 0 4px; gap: 3px; font-size: 11.5px; border-radius: var(--r-in); align-content: center }
   .rail a:hover { background: transparent }
   .rail a[aria-current=page] { background: var(--goldwash) }
   .main {
@@ -2191,7 +2191,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   /* A wrapped tray reads as one block, not a lozenge. */
   .pills { border-radius: 20px }
   .tabs button { font-size: 18px; min-height: 44px }
-  .controls { top: calc(6px + env(safe-area-inset-top)); border-radius: 22px; padding: 4px 6px 6px 16px; margin: 0 -6px }
+  .controls { top: calc(6px + env(safe-area-inset-top)); border-radius: var(--r-card); padding: 4px 6px 6px 16px; margin: 0 -6px }
   .controls .tabs { width: 100% }
   .controls .tabs button { font-size: 19px; min-height: 40px }
   /* The row scrolls sideways; its far edge fades so the rest reads as more. */
@@ -2433,7 +2433,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 .entry .eActs { flex-wrap: wrap }
 .ePar {
   grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
-  margin-top: 10px; padding: 10px 14px; border-radius: 12px;
+  margin-top: 10px; padding: 10px 14px; border-radius: var(--r-in);
   background: color-mix(in oklab, var(--c) 7%, var(--panel)); border: 1px solid color-mix(in oklab, var(--c) 22%, var(--panel));
 }
 .ePar .pLine { display: flex; gap: 8px; align-items: flex-start; margin: 0; flex: 1 1 18em; font-size: 13px; color: var(--ink) }
