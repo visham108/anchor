@@ -5,7 +5,6 @@ import { resolveRange } from '../../src/lib/insights/range'
 import {
   bloopRuns, contributions, COMPONENTS, periodFigures, sadhanaBuckets, sadhanaSeries, scoreByWeekday,
 } from '../../src/lib/insights/sadhana'
-import { routineDays, weekdayByCategory } from '../../src/lib/insights/boxes'
 import { bucketize, bucketKey, defaultGrain, extremes } from '../../src/lib/insights/trend'
 import { routineMinutes, sadhanaMinutes, immersionInputs, sadhanaShare } from '../../src/lib/sadhana/immersion'
 
@@ -117,9 +116,9 @@ describe('the sādhana lens figures', () => {
     expect(avg.bloops).toBe(1)
     expect(avg.bloopFree).toBe(2)
     expect(avg.bloopRate).toBeCloseTo(100 / 3)
-    // Six past days in range, three of them unlogged: the average counts those
+    // Seven past days in range, four of them unlogged: the average counts those
     // as zero, the median reads only the logged three.
-    expect(avg.hearing).toBeCloseTo((60 + 15) / 6)
+    expect(avg.hearing).toBeCloseTo((60 + 15) / 7)
     expect(med.hearing).toBe(15)
   })
 
@@ -127,26 +126,6 @@ describe('the sādhana lens figures', () => {
     const w = scoreByWeekday(rows)
     expect(w.map((x) => x.weekday)).toEqual([1, 2, 3, 4, 5, 6, 0])
     expect(w[0].days).toBe(1)
-  })
-})
-
-describe('the routine lens figures', () => {
-  const dayFor = lookup({
-    '2026-12-08': { log: { japa: 7200, work: 10800, gym: 2700, teach: 1800 } },
-    '2026-12-09': { log: { read: 1800, proj: 3600 } },
-  })
-  const days = routineDays(live, dayFor, resolveRange('7', TODAY), TODAY)
-
-  it('splits each day by category', () => {
-    const d = days.find((x) => x.date === '2026-12-08')!
-    expect(d.byCategory).toEqual({ s: 120, m: 180, f: 30, b: 45, p: 0 })
-    expect(d.minutes).toBe(375)
-  })
-
-  it('reads the week Monday first, by category', () => {
-    const w = weekdayByCategory(days)
-    expect(w[1].name).toBe('Tue')
-    expect(w[1].byCategory.m).toBe(180)
   })
 })
 

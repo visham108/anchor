@@ -106,3 +106,8 @@ export function formatDayLong(key: string): string {
 }
 
 export const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+
+/** The time of day a moment fell on, on the 24-hour clock the whole app reads by. */
+export function timeOfDay(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+}

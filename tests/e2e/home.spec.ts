@@ -41,7 +41,7 @@ test('the figures read the record, and the window switches and is remembered', a
   const japa = kpi(page, 'Japa target met')
   await expect(japa.locator('.kv')).toHaveText(/^2\s*of 30 days$/)
   await expect(japa).toContainText('2 days running')
-  await expect(kpi(page, 'Rising').locator('.kv b')).toHaveText('04:20')
+  await expect(kpi(page, 'Wake-up').locator('.kv b')).toHaveText('04:20')
 
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()
   await expect(japa.locator('.kv')).toHaveText(/^2\s*of 7 days$/)
@@ -50,9 +50,9 @@ test('the figures read the record, and the window switches and is remembered', a
   await expect(japa.locator('.kv')).toHaveText(/^2\s*of 7 days$/)
 
   // A card opens the lens behind it, over the same stretch.
-  await kpi(page, 'Rising').click()
+  await kpi(page, 'Wake-up').click()
   await expect(page).toHaveURL(/#\/insights\?lens=sadhana&over=7$/)
-  await expect(page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Sādhana' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Sādhana' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('group', { name: 'Range' }).getByRole('button', { name: '7 days' })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -99,7 +99,7 @@ test('where the day goes: sādhana practice by practice, from the record', async
   await logDay(page, '2026-12-09', 16, '04:10')
   await page.goto('/#/')
   const section = page.getByRole('region', { name: 'Where the day goes' })
-  await expect(section).toContainText('from 2 days filled in')
+  await expect(section).toContainText('An average day over the last 30 days. 2 are filled in, and the others count as zero.')
   const japa = section.locator('.boxList li').filter({ hasText: 'Japa' })
   await expect(japa.locator('.bl1 b')).toHaveText('2h 00m')
   await expect(japa).toContainText('met 2 of 2 days')
@@ -186,4 +186,33 @@ test('immersion leads Home: today as a bar across the day, then the window, a co
 
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '30 days' }).click()
   await expect(band.locator('.immCols .col')).toHaveCount(31)
+})
+
+test('Home and Insights give the same figures for the same days', async ({ page }) => {
+  await logDay(page, '2026-12-07', 16, '04:00')
+  await logDay(page, '2026-12-08', 16, '05:30')
+  await logDay(page, '2026-12-09', 8, '04:10')
+  await page.goto('/#/day/2026-12-08')
+  await unfold(page)
+  await page.getByRole('switch', { name: 'Bloop' }).click()
+  await page.waitForTimeout(700)
+
+  await page.goto('/#/')
+  await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()
+  // 40 rounds are 300 minutes; over seven days, whichever card says it.
+  const aDay = '43m'
+  await expect(kpi(page, 'Sādhana a day').locator('.kv b')).toHaveText(aDay)
+  const over = page.locator('.overview')
+  await expect(over.locator('.overBig b')).toHaveText(aDay)
+  await expect(over.locator('.splitKey li', { hasText: 'Spiritual' }).locator('b')).toHaveText(aDay)
+  await expect(over).toContainText('An average day over the last 7 days. 3 are filled in, and the others count as zero.')
+  await expect(kpi(page, 'Wake-up').locator('.kv b')).toHaveText('04:10')
+  await expect(kpi(page, 'Since the last bloop').locator('.kv')).toHaveText(/^2\s*days$/)
+
+  await kpi(page, 'Wake-up').click()
+  await page.getByText('More on the score').click()
+  const glance = page.locator('.card2', { hasText: 'The period at a glance' })
+  await expect(glance.locator('.tile', { hasText: 'Wake-up' }).locator('b')).toHaveText('04:10')
+  await expect(page.locator('.tile', { hasText: 'Bloop-free days' })).toContainText('2 days since the last bloop')
+  await expect(page.getByText('3 of 7 past days are filled in.')).toBeVisible()
 })

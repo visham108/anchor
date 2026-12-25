@@ -109,7 +109,7 @@ export function Insights() {
       {/* One bar that stays at the top while the page moves: which lens, and over how long. */}
       <div className="controls">
         <Seg
-          label="Lens"
+          label="View"
           look="tabs"
           value={state.lens}
           options={LENSES}
@@ -155,8 +155,8 @@ export function Insights() {
           </div>
         )}
         <p className="lensNote">
-          {state.lens === 'day' && 'The whole day: sādhana beside the routine of work, family, body and projects, in time given. Today is shown but never counted.'}
-          {state.lens === 'sadhana' && 'An unlogged past day counts as zero, as it always did.'}
+          {state.lens === 'day' && 'Sādhana beside the rest: work, family, body and projects. Averages are over the days filled in; today is shown but never counted.'}
+          {state.lens === 'sadhana' && 'Every past day counts, one not filled in as zero. Today is shown but never counted.'}
           {state.lens === 'catchup' && 'Where each box stands against what was asked.'}
           {state.lens === 'gym' && 'How steady the gym is: every day not marked a rest day is a planned day.'}
           {state.lens === 'journal' && 'What was written, and what it was about.'}

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { addDays } from '../../src/lib/date'
-import { blankDay } from '../../src/lib/day'
+import { blankDay, budget, toward } from '../../src/lib/day'
+import { percent } from '../../src/lib/percent'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
+import { boxLedgers } from '../../src/lib/insights/catchup'
+import { resolveRange } from '../../src/lib/insights/range'
 import { sadhanaSeries } from '../../src/lib/insights/sadhana'
 import { badgeHistory } from '../../src/lib/sadhana/badges'
 import {
@@ -16,6 +19,9 @@ function lookup(entries: Record<string, Partial<Day>>): (date: string) => Day {
   return (date) => ({ ...blankDay(date), ...(entries[date] ?? {}) })
 }
 const log = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v * 60]))
+/** The same days as the store holds them. */
+const kept = (entries: Record<string, Partial<Day>>): Record<string, Day> =>
+  Object.fromEntries(Object.entries(entries).map(([d, e]) => [d, { ...blankDay(d), ...e }]))
 const back = (n: number) => addDays(TODAY, -n)
 
 describe('the two windows', () => {
@@ -120,12 +126,13 @@ describe('the runs', () => {
 
 describe('what stands out', () => {
   const w = windows(TODAY, 7)
+  const over = (e: Record<string, Partial<Day>>) => overview(live, kept(e), lookup(e), C, w, TODAY)
 
   it('names the biggest mover and the box left longest', () => {
     const entries: Record<string, Partial<Day>> = {}
     for (let i = 8; i <= 13; i++) entries[back(i)] = { log: log({ read: 60, gym: 15 }) }
     for (let i = 1; i <= 6; i++) entries[back(i)] = { log: log({ read: 20 }) }
-    const s = standouts(live, lookup(entries), C, null, w, TODAY)
+    const s = standouts(live, lookup(entries), C, over(entries), null, w.now, TODAY)
     const mover = s.find((x) => x.kind === 'mover')
     expect(mover).toMatchObject({ name: 'Reading' })
     expect(mover && mover.kind === 'mover' && mover.delta).toBeLessThan(0)
@@ -135,7 +142,7 @@ describe('what stands out', () => {
   })
 
   it('says nothing when nothing moved', () => {
-    expect(standouts(live, lookup({}), C, null, w, TODAY)).toEqual([])
+    expect(standouts(live, lookup({}), C, over({}), null, w.now, TODAY)).toEqual([])
   })
 })
 
@@ -153,7 +160,12 @@ describe('the week', () => {
 describe('today', () => {
   it('starts, continues and completes', () => {
     expect(todayState(live, blankDay(TODAY), C).state).toBe('start')
-    expect(todayState(live, { ...blankDay(TODAY), japaRounds: 4 }, C).state).toBe('continue')
+    const some = todayState(live, { ...blankDay(TODAY), japaRounds: 4 }, C)
+    expect(some.state).toBe('continue')
+    // The share is of the time asked, as Today's ring reads it, not of the boxes.
+    const day = { ...blankDay(TODAY), japaRounds: 4, log: log({ japa: 30 }) }
+    expect(todayState(live, day, C).pct).toBe(percent(toward(live, day, C), budget(live, day, C)))
+    expect(some.met).toBe(0)
     const full = Object.fromEntries(live.filter((a) => a.enabled).map((a) => [a.id, 900 * 60]))
     expect(todayState(live, { ...blankDay(TODAY), log: full, japaRounds: 120 }, C).state).toBe('complete')
   })
@@ -172,31 +184,61 @@ describe('seals within reach', () => {
 })
 
 describe('where the day goes', () => {
-  // Six days of japa; reading on four; the routine kept only from two days
-  // ago, so those two days alone speak for it; a week before at half rounds.
+  // Seven past days, six of them filled in: japa on six, reading on four, the
+  // gym begun two days ago; a week before with one day at half rounds.
   const entries: Record<string, Partial<Day>> = {}
   for (let i = 1; i <= 6; i++) entries[back(i)] = { japaRounds: 16 }
   for (let i = 1; i <= 4; i++) entries[back(i)] = { ...entries[back(i)], wakeAt: '04:00', log: log({ read: 30, ...(i <= 2 ? { gym: 60 } : {}) }) }
   for (let i = 2; i <= 5; i++) entries[back(i)] = { ...entries[back(i)], sleepAt: '22:00' }
   entries[back(9)] = { japaRounds: 8 }
-  const o = overview(live, lookup(entries), C, windows(TODAY, 7), TODAY)!
+  const w = windows(TODAY, 7)
+  const o = overview(live, kept(entries), lookup(entries), C, w, TODAY)!
 
-  it('averages sādhana over every day kept, against the stretch before', () => {
-    expect(o.days).toBe(6)
+  it('counts every past day, one not filled in as nothing given', () => {
+    expect(o).toMatchObject({ days: 7, filled: 6 })
+    // 720 of japa, 120 of reading and 120 at the gym, over seven days.
+    expect(o.perDay).toBeCloseTo(960 / 7)
     const japa = o.sadhana.find((b) => b.activity.id === 'japa')!
-    expect(japa.perDay).toBe(120)
-    expect(japa.before).toBe(60)
-    expect(japa.metDays).toBe(6)
-    expect(japa.askedDays).toBe(6)
-    expect(o.sadhana.find((b) => b.activity.id === 'read')!.perDay).toBe(20)
+    expect(japa.perDay).toBeCloseTo(720 / 7)
+    expect(japa).toMatchObject({ metDays: 6, askedDays: 7 })
+    // Japa began on the second-last day of the week before, so that is the stretch it is read over.
+    expect(japa.before).toBeCloseTo(60 / 2)
   })
 
-  it('averages the routine only from the day it was first kept', () => {
-    expect(o.routine[0]).toMatchObject({ perDay: 60, before: null })
+  it('gives the same sādhana a day as the card at the top of the page', () => {
+    const rows = sadhanaSeries(live, lookup(entries), C, w.now, TODAY)
+    expect(kpis(rows, [], lookup(entries), C, TODAY).sadhana.value).toBeCloseTo(o.categories.find((c) => c.key === 's')!.perDay)
+    const spiritual = rows.filter((r) => !r.isToday)
+    expect(o.perDay).toBeCloseTo(spiritual.reduce((s, r) => s + r.totalMinutes, 0) / spiritual.length)
+  })
+
+  it('averages a box from the day it began, and says so', () => {
+    expect(o.routine[0]).toMatchObject({ perDay: 60, before: null, askedDays: 2, metDays: 2 })
     expect(o.routine[0]!.activity.id).toBe('gym')
-    expect(o.categories.find((c) => c.key === 's')!.perDay).toBe(140)
-    expect(o.categories.find((c) => c.key === 'b')!.perDay).toBe(60)
-    expect(o.perDay).toBe(200)
+    expect(o.begunLater).toBe(true)
+    // Its category is a day in seven, so the parts still add up to the whole.
+    expect(o.categories.find((c) => c.key === 'b')!.perDay).toBeCloseTo(120 / 7)
+    expect(o.categories.reduce((s, c) => s + c.perDay, 0)).toBeCloseTo(o.perDay + o.shared)
+  })
+
+  it('meets and misses minimums on the same days as Catch up', () => {
+    const range = resolveRange('7', TODAY)
+    for (const l of boxLedgers(live, kept(entries), lookup(entries), C, range, TODAY)) {
+      const b = [...o.sadhana, ...o.routine].find((x) => x.activity.id === l.activity.id)!
+      expect([l.activity.id, b.metDays, b.askedDays]).toEqual([l.activity.id, l.metDays, l.askedDays])
+    }
+  })
+
+  it('counts a full Ekādaśī as met', () => {
+    const e = { [back(1)]: { type: 'ek' as const, japaRounds: 25 } }
+    expect(overview(live, kept(e), lookup(e), C, w, TODAY)!.sadhana[0]).toMatchObject({ metDays: 1, askedDays: 1 })
+  })
+
+  it('counts time done in two boxes at once a single time in the total', () => {
+    const e = { [back(1)]: { log: log({ read: 60, gym: 60 }), parallel: { gym: 'all' as const } } }
+    const p = overview(live, kept(e), lookup(e), C, w, TODAY)!
+    expect(p.perDay).toBeCloseTo(60 / 7)
+    expect(p.shared).toBeCloseTo(60 / 7)
   })
 
   it('reads sleep as the middle night, and the minimums met as a share', () => {
@@ -206,6 +248,6 @@ describe('where the day goes', () => {
   })
 
   it('says nothing with nothing kept', () => {
-    expect(overview(live, lookup({}), C, windows(TODAY, 7), TODAY)).toBeNull()
+    expect(overview(live, {}, lookup({}), C, w, TODAY)).toBeNull()
   })
 })

@@ -38,8 +38,9 @@ export function spanLabel(from: string, to: string): string {
 }
 
 /**
- * Turns a choice into two dates. A number of days counts back from today and
- * includes it, so "7 days" is today and the six before it.
+ * Turns a choice into two dates. "7 days" is seven whole days and today:
+ * today is drawn but never counted, so a figure over 7 days counts seven, and
+ * Home and Insights mean the same days by the same words.
  */
 export function resolveRange(
   preset: RangePreset,
@@ -72,7 +73,7 @@ export function resolveRange(
       return { preset, from, to, label: spanLabel(from, to) }
     }
     const to = b ?? today
-    const from = a && a <= to ? a : addDays(to, -29)
+    const from = a && a <= to ? a : addDays(to, to === today ? -30 : -29)
     return { preset, from, to, label: spanLabel(from, to) }
   }
   if (preset === 'month') {
@@ -82,7 +83,7 @@ export function resolveRange(
     return { preset, from: `${today.slice(0, 4)}-01-01`, to: today, label: 'this year' }
   }
   const n = Number(preset)
-  return { preset, from: addDays(today, -(n - 1)), to: today, label: `the last ${n} days` }
+  return { preset, from: addDays(today, -n), to: today, label: `the last ${n} days` }
 }
 
 /** Every day in the range, today included. */

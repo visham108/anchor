@@ -4,9 +4,9 @@ import {
   scoreMorningProgram, scoreSection, scoreInputs, barometerTier, PROGRAM_SECTIONS,
 } from '../../src/lib/sadhana/scoring'
 import {
-  immersionBase, immersionForDay, immersionPct, sadhanaMinutes, wakingMinutes,
+  immersionBase, immersionInputs, immersionPct, sadhanaMinutes, wakingMinutes,
 } from '../../src/lib/sadhana/immersion'
-import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, readProgram } from '../../src/lib/types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, readProgram, type Config } from '../../src/lib/types'
 import { blankDay } from '../../src/lib/day'
 
 const program = (p: Partial<typeof EMPTY_PROGRAM>) => ({ ...EMPTY_PROGRAM, ...p })
@@ -165,8 +165,8 @@ describe('immersion', () => {
   describe('on a whole day', () => {
     const minutes = (log: Record<string, number>) => (id: string) => log[id] ?? 0
     const sixteen = { ...blankDay('2026-12-07'), japaRounds: 16 }
-    const of = (day: typeof sixteen, log: Record<string, number> = {}) =>
-      immersionForDay(day, DEFAULT_CONFIG, minutes(log), DEFAULT_ACTIVITIES)
+    const of = (day: typeof sixteen, log: Record<string, number> = {}, config: Config = DEFAULT_CONFIG) =>
+      immersionPct(immersionInputs(day, config, minutes(log), DEFAULT_ACTIVITIES), immersionBase(day, config))
 
     it('takes japa from its rounds, never from its box', () => {
       // The box holds the same time as the rounds; reading both would double it.
@@ -198,7 +198,7 @@ describe('immersion', () => {
       expect(immersionBase(awake, DEFAULT_CONFIG)).toBe(1440)
       // Without both times there is no waking day to measure, so the whole day stands.
       expect(immersionBase(sixteen, waking)).toBe(1440)
-      expect(immersionForDay(awake, waking, () => 0, DEFAULT_ACTIVITIES)).toBeCloseTo((120 / 1050) * 100, 6)
+      expect(of(awake, {}, waking)).toBeCloseTo((120 / 1050) * 100, 6)
     })
   })
 

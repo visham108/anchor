@@ -44,7 +44,7 @@ describe('a custom range', () => {
 
   it('refuses a date in the future, today being the last day there is', () => {
     expect(of('2026-11-10', '2027-06-01').to).toBe(today)
-    expect(of('2027-06-01', undefined).from).toBe('2026-11-10')
+    expect(of('2027-06-01', undefined).from).toBe('2026-11-09')
   })
 
   it('ignores something that is not a date at all', () => {

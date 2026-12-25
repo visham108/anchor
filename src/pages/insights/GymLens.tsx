@@ -36,7 +36,7 @@ export function GymLens({ range }: { range: Range }) {
   if (!first) {
     return (
       <p className="empty wide">
-        No gym time recorded yet. <Link to="/today">Log a session on Today</Link>, or mark a gym rest day, and this lens starts to fill.
+        No gym time recorded yet. <Link to="/today">Log a session on Today</Link>, or mark a gym rest day, and this view starts to fill.
       </p>
     )
   }

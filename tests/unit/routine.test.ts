@@ -37,11 +37,13 @@ describe('a typical day', () => {
 
 describe('what changed', () => {
   const dates = keysBetween('2026-12-04', TODAY)
-  it('takes the window before as the same number of days, ending the day before', () => {
-    const before = windowBefore(dates)
-    expect(before).toHaveLength(dates.length)
-    expect(before[0]).toBe('2026-11-27')
+  it('takes the window before as many days as are counted, today not among them, ending the day before', () => {
+    const before = windowBefore(dates, TODAY)
+    expect(before).toHaveLength(dates.length - 1)
+    expect(before[0]).toBe('2026-11-28')
     expect(before.at(-1)).toBe('2026-12-03')
+    // A window that ends before today has no day to leave out.
+    expect(windowBefore(keysBetween('2026-12-01', '2026-12-05'), TODAY)).toHaveLength(5)
   })
 
   it('sets a recorded day now against one before, box by box, and names a new box', () => {
@@ -51,7 +53,7 @@ describe('what changed', () => {
       '2026-12-05': { log: log({ read: 30, study: 120 }) },
     }
     const now = dayRows(live, lookup(entries), DEFAULT_CONFIG, dates, TODAY)
-    const before = dayRows(live, lookup(entries), DEFAULT_CONFIG, windowBefore(dates), TODAY)
+    const before = dayRows(live, lookup(entries), DEFAULT_CONFIG, windowBefore(dates, TODAY), TODAY)
     const c = whatChanged(live, now, before)!
     expect(c.now).toBe(150)
     expect(c.before).toBe(75)
@@ -65,7 +67,7 @@ describe('what changed', () => {
   it('says nothing when the window before holds nothing', () => {
     const entries = { '2026-12-05': { log: log({ read: 30 }) } }
     const now = dayRows(live, lookup(entries), DEFAULT_CONFIG, dates, TODAY)
-    const before = dayRows(live, lookup(entries), DEFAULT_CONFIG, windowBefore(dates), TODAY)
+    const before = dayRows(live, lookup(entries), DEFAULT_CONFIG, windowBefore(dates, TODAY), TODAY)
     expect(whatChanged(live, now, before)).toBeNull()
   })
 })

@@ -127,7 +127,7 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
     <section className={`card2${wide ? ' wide' : ''}${flex ? ' flex' : ''}`}>
       <div className="hd3">
         <div>
-          <h3>{title}</h3>
+          <h3>{whole(title)}</h3>
           {lead && (
             <p className="cap">
               {/* The mark is held to the last word, so it never falls on a line of its own. */}
@@ -154,6 +154,9 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
     </section>
   )
 }
+
+/** A time such as 3h 24m stays on one line of a heading. */
+const whole = (title: string) => title.replace(/(\d+h) (\d\dm)/g, '$1\u00a0$2')
 
 /** The first sentence of a note, and what follows it. */
 export function splitNote(note: string): [string, string | null] {

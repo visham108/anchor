@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CloudSun, MapPin, Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide-react'
 import { NoteAttachments } from '../components/Photos'
 import { AttachButton, AttachmentList, useAttachments, useDropFiles } from '../components/Attach'
-import { addDays, formatDay, formatDayLong, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
+import { addDays, formatDay, formatDayLong, timeOfDay, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
 import {
   extractTags, groupByDay, highlight, longestWritingRun, monthDay, newEntry, quickRanges, readingBody,
   searchEntries, tagCounts, tagsAtoZ, tagsMatching, wordCount, writingHeat, writingStreak,
@@ -17,7 +17,7 @@ import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
 import { DateField, Seg } from '../components/ui'
 import type { NoteOrder } from '../lib/journal'
-import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
+import { dropDraft, isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
 const HEAT_WEEKS = 26
 /** How many tags the row under the search shows before "Show all". */
@@ -36,10 +36,9 @@ function rememberedOrder(): NoteOrder {
   }
 }
 
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+/** A map that scrolls opens on its latest weeks. */
+const toEnd = (el: HTMLDivElement | null) => {
+  if (el) el.scrollLeft = el.scrollWidth
 }
 
 /** Marks the matched words without ever building HTML from user text. */
@@ -138,7 +137,7 @@ export function Journal() {
         <p className="sub">
           {journal.length === 0
             ? 'Nothing written yet. The first line goes in the box below.'
-            : `${journal.length} ${journal.length === 1 ? 'entry' : 'entries'}, ${words.toLocaleString('en-IN')} words.`}
+            : `${plural(journal.length, 'note')}, ${words.toLocaleString('en-IN')} words.`}
           {streak > 0 && ` Writing ${streak} ${streak === 1 ? 'day' : 'days'} running.`}
         </p>
       </header>
@@ -149,11 +148,11 @@ export function Journal() {
         </div>
 
         {journal.length > 0 && (
-          <section className="card2 heatCard" aria-labelledby="heat-h">
+          <section className="card2 heatCard">
             <div>
               <h2 id="heat-h">Half a year of writing</h2>
               <p className="cap">{written} of {heat.length} days have something on them.</p>
-              <div className="heatWrap" tabIndex={0} role="region" aria-labelledby="heat-h">
+              <div className="heatWrap" ref={toEnd} tabIndex={0} role="region" aria-labelledby="heat-h">
                 <div className="heatDays" aria-hidden="true">
                   <span />
                   {/* The columns run Monday to Sunday; label Mon, Wed, Fri. */}
@@ -164,17 +163,19 @@ export function Journal() {
                 <div className="heatCols">
                   <div className="heatMonths" aria-hidden="true">
                     {weeks.map((w, i) => {
-                      const month = w[0].date.slice(5, 7)
-                      const previous = i > 0 ? weeks[i - 1][0].date.slice(5, 7) : null
-                      return <span key={w[0].date}>{month === previous ? '' : MONTH_SHORT[Number(month) - 1]}</span>
+                      const month = w[0].date.slice(0, 7)
+                      const turns = i === 0 || weeks[i - 1][0].date.slice(0, 7) !== month
+                      // The first month is named only if the next is not close enough to crowd it.
+                      const crowded = i === 0 && weeks.slice(1, 3).some((x) => x[0].date.slice(0, 7) !== month)
+                      return <span key={w[0].date}>{turns && !crowded ? formatDay(w[0].date, { day: undefined, year: undefined }) : ''}</span>
                     })}
                   </div>
-                  <div className="heat" role="img" aria-label={`Entries a day since ${formatDay(heatFrom)}.`}>
+                  <div className="heat" role="img" aria-label={`Notes a day since ${formatDay(heatFrom)}.`}>
                     {heat.map((d) => (
                       <i
                         key={d.date}
                         data-n={d.count === 0 ? undefined : Math.min(3, d.count)}
-                        title={`${formatDay(d.date)}: ${d.count === 0 ? 'nothing written' : `${d.count} ${d.count === 1 ? 'entry' : 'entries'}`}`}
+                        title={`${formatDay(d.date)}: ${d.count === 0 ? 'nothing written' : plural(d.count, 'note')}`}
                       />
                     ))}
                   </div>
@@ -192,7 +193,7 @@ export function Journal() {
                 <dd>
                   {longest ? `${longest.days} ${longest.days === 1 ? 'day' : 'days'}` : '—'}
                   {longest && longest.days > 1 && (
-                    <small>{formatDay(longest.from, { year: undefined })} to {formatDay(longest.to, { year: undefined })}</small>
+                    <small>{formatDay(longest.from, { year: undefined })} – {formatDay(longest.to, { year: undefined })}</small>
                   )}
                 </dd>
               </div>
@@ -348,14 +349,14 @@ export function Journal() {
                     className={e.pinned ? 'jcard pin' : 'jcard'}
                   >
                     <div className="meta">
-                      <time dateTime={e.at}>{clock(e.at)}</time>
+                      <time dateTime={e.at}>{timeOfDay(e.at)}</time>
                       <span>{wordCount(e.body)} words</span>
                       {e.updatedAt !== e.createdAt && <span>edited</span>}
                       <div className="jacts">
                         <button
                           type="button"
                           className="icon"
-                          aria-label={`Edit the note written at ${clock(e.at)}`}
+                          aria-label={`Edit the note written at ${timeOfDay(e.at)}`}
                           aria-expanded={editing === e.id}
                           onClick={() => setEditing(editing === e.id ? null : e.id)}
                         >
@@ -376,6 +377,7 @@ export function Journal() {
                           aria-label={`Delete the note from ${formatDay(date)}`}
                           onClick={() => {
                             removeEntry(e.id)
+                            dropDraft(`edit:${e.id}`)
                             toast.show('Note deleted', () => addEntry(e))
                           }}
                         >
@@ -406,7 +408,7 @@ export function Journal() {
                     )}
 
                     {e.photos && e.photos.length > 0 && editing !== e.id && (
-                      <NoteAttachments files={e.photos} about={`the note of ${formatDay(date)}, ${clock(e.at)}`} />
+                      <NoteAttachments files={e.photos} about={`the note of ${formatDay(date)}, ${timeOfDay(e.at)}`} />
                     )}
 
                     {e.tags.length > 0 && (

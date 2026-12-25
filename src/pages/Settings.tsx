@@ -210,6 +210,7 @@ function Boxes({ activities, config, onChange }: {
       title="The boxes"
       note="A minimum is a floor, not a target. Turn one off and it stops being asked for; the mālā and every count follow."
     >
+      <div className="boxWrap">
       <p className="cap keyline">
         Each box carries two minimums: the <b>work day</b> one, then the <b>non-work day</b> one.
       </p>
@@ -219,7 +220,7 @@ function Boxes({ activities, config, onChange }: {
           <span />
           <span>Box, and what it is</span>
           <span>Category</span>
-          <span className="mins"><span>Work day</span><span>Off day</span></span>
+          <span className="mins"><span>Work day</span><span>Non-work day</span></span>
           <span />
         </li>
         {[...activities].sort((a, b) => a.position - b.position).map((a, i, all) => (
@@ -283,6 +284,7 @@ function Boxes({ activities, config, onChange }: {
           </li>
         ))}
       </ul>
+      </div>
 
       <div className="row between">
         <span className="lab">A work day asks for {hm(total)} across {activities.filter((a) => a.enabled).length} boxes.</span>

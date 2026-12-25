@@ -194,66 +194,6 @@ export function Gauge({ value, tier }: { value: number | null; tier: string | nu
   )
 }
 
-/** A web of values on a shared 0–100 scale, one spoke per name. */
-export function Radar({ points, colour = 'var(--s)', format, height = 300 }: {
-  points: Array<{ key: string; label: string; value: number; title?: string }>
-  colour?: string
-  format: (v: number) => string
-  height?: number
-}) {
-  const [ref, { w, h }] = useSize<HTMLDivElement>()
-  const cx = w / 2
-  const cy = h / 2
-  // The side labels sit beside the web, so on a narrow screen the web
-  // shrinks until the widest of them fits rather than running off the edge.
-  const labelW = Math.max(0, ...points.map((p) => (p.label.length + format(p.value).length) * 7 + 5))
-  const R = Math.max(10, Math.min(h / 2 - 40, w / 2 - 24 - labelW))
-  const n = points.length
-  const angle = (i: number) => (i / n) * Math.PI * 2
-  const ring = (f: number) => points.map((_, i) => at(cx, cy, R * f, angle(i)).join(',')).join(' ')
-  const best = points.reduce((a, b) => (b.value > a.value ? b : a), points[0])
-
-  return (
-    <div className="fig2" ref={ref} style={{ height }}>
-      {w > 0 && n > 2 && (
-        <svg width={w} height={h} role="img" aria-label={points.map((p) => `${p.label} ${format(p.value)}`).join(', ')}>
-          {[0.25, 0.5, 0.75, 1].map((f) => (
-            <polygon key={f} points={ring(f)} fill="none" stroke="var(--line)" strokeWidth="1" />
-          ))}
-          {points.map((p, i) => {
-            const [x, y] = at(cx, cy, R, angle(i))
-            return <line key={p.key} x1={cx} y1={cy} x2={x} y2={y} stroke="var(--line)" strokeWidth="1" />
-          })}
-          <polygon
-            points={points.map((p, i) => at(cx, cy, R * Math.min(1, p.value / 100), angle(i)).join(',')).join(' ')}
-            fill={colour}
-            fillOpacity="0.14"
-            stroke={colour}
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          {points.map((p, i) => {
-            const [x, y] = at(cx, cy, R * Math.min(1, p.value / 100), angle(i))
-            const [lx, ly] = at(cx, cy, R + 20, angle(i))
-            const anchor = Math.abs(lx - cx) < 8 ? 'middle' : lx > cx ? 'start' : 'end'
-            return (
-              <g key={p.key}>
-                <title>{p.title ?? `${p.label}: ${format(p.value)}`}</title>
-                <circle cx={x} cy={y} r="6" fill="var(--panel)" />
-                <circle cx={x} cy={y} r="4" fill={colour} />
-                <text x={lx} y={ly} textAnchor={anchor} fontSize="12" fill="var(--mute)">
-                  <tspan fontWeight="600" fill="var(--ink)">{p.label}</tspan>
-                  <tspan dx="5" fontWeight={p === best ? 600 : 400}>{format(p.value)}</tspan>
-                </text>
-              </g>
-            )
-          })}
-        </svg>
-      )}
-    </div>
-  )
-}
-
 const SPAD = { top: 14, right: 16, bottom: 26 }
 
 /** The number of columns that leaves the last row full, or as nearly full as can be. */

@@ -96,11 +96,13 @@ export function settledRows(rows: DayRow[]): DayRow[] {
   return rows.filter((r) => r.tracked && !r.isToday)
 }
 
-/** The same number of days, ending the day before this window starts. */
-export function windowBefore(dates: string[]): string[] {
-  if (!dates.length) return []
-  const first = dates[0]!
-  return dates.map((_, i) => addDays(first, i - dates.length))
+/**
+ * As many days as the window counts, ending the day before it starts. Today
+ * is not counted, so it does not lengthen the stretch it is set against.
+ */
+export function windowBefore(dates: string[], today: string): string[] {
+  const n = dates.filter((d) => d !== today).length
+  return Array.from({ length: n }, (_, i) => addDays(dates[0]!, i - n))
 }
 
 function quantile(sorted: number[], q: number): number {

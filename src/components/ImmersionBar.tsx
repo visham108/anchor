@@ -288,7 +288,7 @@ export function ImmersionDays({ days, label }: { days: ImmersionDay[]; label: st
           ? shown.logged
             ? <><b>{shown.label}</b> total {pct(shown.sadhanaPct + shown.restPct)}: sādhana {pct(shown.sadhanaPct)}, the rest {pct(shown.restPct)}</>
             : <><b>{shown.label}</b> nothing recorded</>
-          : <span className="hint">Point at a day, or focus the chart and use the arrow keys</span>}
+          : <span className="hint">Point at or tap a day for its figures</span>}
       </div>
       <div className="immPlot">
         <div className="immAxis" aria-hidden="true">

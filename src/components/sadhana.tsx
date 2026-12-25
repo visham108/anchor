@@ -226,10 +226,11 @@ export function JapaStrand({ day, config, onChange, usual }: {
  * already stored is kept, and shows again if the field comes back.
  */
 export function MorningProgramLamps({
-  program, onChange, blooped, bloopNote, onBloop,
+  program, onChange, isToday, blooped, bloopNote, onBloop,
 }: {
   program: MorningProgram
   onChange: (next: MorningProgram) => void
+  isToday: boolean
   blooped: boolean
   bloopNote: string
   onBloop: (blooped: boolean, note: string) => void
@@ -280,8 +281,8 @@ export function MorningProgramLamps({
           </button>
           <span className="hint" id={hintId}>
             {blooped
-              ? 'Marked for today. Tap again to take it back.'
-              : 'Slipped today? Tap to mark it.'}{' '}
+              ? `Marked for ${isToday ? 'today' : 'that day'}. Tap again to take it back.`
+              : `${isToday ? 'Slipped today' : 'Slipped that day'}? Tap to mark it.`}{' '}
             Counted on its own, never in the score.
           </span>
         </div>

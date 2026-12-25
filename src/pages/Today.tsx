@@ -9,7 +9,7 @@ import { DateField, Info, NumberField, SkyBand, Toggle } from '../components/ui'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { Thread } from '../components/Thread'
 import { Fold } from '../components/Fold'
-import { addDays, formatDay, fromKey, hm, isDayKey } from '../lib/date'
+import { addDays, formatDay, fromKey, hm, isDayKey, timeOfDay } from '../lib/date'
 import {
   BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isLocked, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
   target, toward, withJapaMinutes, withMinutes, withParallel, withProgram,
@@ -473,6 +473,7 @@ export function Today() {
               <MorningProgramLamps
                 program={day.morningProgram}
                 onChange={(next) => change((d) => withProgram(d, next, config))}
+                isToday={date === today}
                 blooped={day.blooped}
                 bloopNote={day.bloopNote}
                 onBloop={(blooped, note) => change((d) => ({ ...d, blooped, bloopNote: note }))}
@@ -496,7 +497,7 @@ export function Today() {
         <div className="secHead">
           <h2 id="boxes-h">
             Time boxes
-            <Info label="the time boxes">Every group starts folded; tap its name to open it. Drag a thread, or type the minutes.</Info>
+            <Info label="the time boxes">Every group starts folded; tap its name to open it. Drag a thread, tap plus or minus, or type the minutes.</Info>
           </h2>
           <p>
             <b>{hm(engaged)}</b> given, <b>{hm(open)}</b> still open
@@ -848,7 +849,7 @@ function NoteBand({ date, isToday, open, onToggle }: { date: string; isToday: bo
               <article key={e.id} className={e.pinned ? 'jcard pin' : 'jcard'}>
                 <div className="meta">
                   <time dateTime={e.at}>
-                    {new Date(e.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                    {timeOfDay(e.at)}
                   </time>
                   {e.tags.length > 0 && <span className="tags">{e.tags.map((t) => `#${t}`).join(' ')}</span>}
                 </div>

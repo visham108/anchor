@@ -76,8 +76,8 @@ export function Home() {
   const immWin = useMemo(() => immersionWindow(series.now, series.before), [series])
   const todayRow = series.now.find((r) => r.isToday) ?? null
   const todayParts = useMemo(() => immersionParts(day, config, minutesReader(activities, day), activities), [day, config, activities])
-  const over = useMemo(() => overview(activities, dayFor, config, win, today), [activities, dayFor, config, win, today])
-  const stand = useMemo(() => standouts(activities, dayFor, config, calendar, win, today), [activities, dayFor, config, calendar, win, today])
+  const over = useMemo(() => overview(activities, stored, dayFor, config, win, today), [activities, stored, dayFor, config, win, today])
+  const stand = useMemo(() => standouts(activities, dayFor, config, over, calendar, win.now, today), [activities, dayFor, config, over, calendar, win, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
   const seals = useMemo(() => sealsInReach(badgeHistory(stored, activities, config, today), config, today), [stored, activities, config, today])
   const firstGym = useMemo(() => firstGymDay(stored), [stored])
@@ -118,8 +118,7 @@ export function Home() {
     )
   }
 
-  const pct = now.asked ? Math.round((now.met / now.asked) * 100) : 100
-  const cta = now.state === 'start' ? 'Start today' : now.state === 'complete' ? 'Look at today' : 'Continue today'
+  const cta = now.state === 'start' ? 'Start today' : now.state === 'complete' ? 'Open today' : 'Continue today'
   const lead = now.state === 'start'
     ? 'Begin the day'
     : now.state === 'complete'
@@ -155,13 +154,13 @@ export function Home() {
               <dd>{now.rounds ?? 0}<span> of {now.roundTarget}</span></dd>
             </div>
             <div>
-              <dt>Woke</dt>
+              <dt>Wake-up</dt>
               <dd>{now.wakeAt ?? '—'}</dd>
             </div>
           </dl>
           <Link className="btn go" to="/today">{cta}</Link>
         </div>
-        <Link to="/today" className="ringLink" aria-label={now.state === 'start' ? `${now.roundTarget} rounds ahead today. Open today` : `${pct}% of today's minimums. Open today`}>
+        <Link to="/today" className="ringLink" aria-label={now.state === 'start' ? `${now.roundTarget} rounds ahead today. Open today` : `${now.pct}% of the time asked today. Open today`}>
           <DayRing activities={live} day={day} config={config}>
             {now.state === 'start' ? (
               <>
@@ -170,8 +169,8 @@ export function Home() {
               </>
             ) : (
               <>
-                <b className={now.state === 'complete' ? 'gold' : undefined}><CountUp to={pct} />%</b>{' '}
-                <span>of today's minimums</span>
+                <b className={now.state === 'complete' ? 'gold' : undefined}><CountUp to={now.pct} />%</b>{' '}
+                <span>of the time asked</span>
               </>
             )}
           </DayRing>
@@ -213,14 +212,14 @@ export function Home() {
         />
         <KpiCard
           to={`/insights?lens=sadhana&over=${n}`}
-          label="Rising"
+          label="Wake-up"
           value={clockOf(figures.wake.value)}
           sub="The middle morning"
           change={delta(figures.wake, 1, (d) => `${hm(Math.abs(d))} ${d < 0 ? 'earlier' : 'later'}`, stretch, true, true)}
           spark={figures.wake.spark.map((v) => (v == null ? null : -v))}
         />
         <KpiCard
-          to={`/insights?lens=day&over=${n}`}
+          to={`/insights?lens=sadhana&over=${n}`}
           label="Sādhana a day"
           value={figures.sadhana.value == null ? '—' : hm(figures.sadhana.value)}
           sub={figures.sadhana.share == null ? 'Of the time given' : `${Math.round(figures.sadhana.share)}% of the time given`}
@@ -296,8 +295,12 @@ export function Home() {
       </section>
 
       <div className="homePair">
-        <section className="card2 sealsNear" aria-labelledby="seals-h">
-          <h2 id="seals-h">Seals within reach</h2>
+        <section aria-labelledby="seals-h">
+          <div className="homeBar">
+            <h2 id="seals-h">Seals within reach</h2>
+            <Link className="more" to="/insights?lens=sadhana">All seals</Link>
+          </div>
+          <div className="card2 sealsNear">
           {seals.length ? (
             <ul>
               {seals.map((s) => {
@@ -317,11 +320,15 @@ export function Home() {
           ) : (
             <p className="cap">No run under way. A seal begins with the first day that qualifies.</p>
           )}
-          <Link className="more" to="/insights?lens=sadhana">All seals</Link>
+          </div>
         </section>
 
-        <section className="card2 lastNote" aria-labelledby="note-h">
-          <h2 id="note-h">The journal</h2>
+        <section aria-labelledby="note-h">
+          <div className="homeBar">
+            <h2 id="note-h">The journal</h2>
+            <Link className="more" to="/journal">All notes</Link>
+          </div>
+          <div className="card2 lastNote">
           {latest ? (
             <Link className="noteLine" to={`/journal/${latest.id}`}>
               <small>{formatDay(latest.date, { weekday: 'short', year: undefined })}</small>
@@ -331,6 +338,7 @@ export function Home() {
             <p className="cap">Nothing written yet.</p>
           )}
           <Link className="btn" to="/journal">Write a note</Link>
+          </div>
         </section>
       </div>
     </div>
@@ -360,11 +368,12 @@ function HomeGym({ s, n }: { s: GymStats; n: number }) {
       ? `${plural(s.breakNow, 'planned day')} missed in a row`
       : 'Nothing running yet'
   return (
-    <section className="card2 homeGym" aria-labelledby="gym-h">
-      <div className="hgHead">
+    <section className="gymSec" aria-labelledby="gym-h">
+      <div className="homeBar">
         <h2 id="gym-h">The gym</h2>
-        <Link className="more" to={`/insights?lens=gym&over=${n}`}>See the Gym lens</Link>
+        <Link className="more" to={`/insights?lens=gym&over=${n}`}>More on the gym</Link>
       </div>
+      <div className="card2 homeGym">
       <div className="hgBody">
         <p className="hgCon">
           <b>{s.consistency == null ? '—' : `${Math.round(s.consistency)}%`}</b>
@@ -378,6 +387,7 @@ function HomeGym({ s, n }: { s: GymStats; n: number }) {
       </div>
       <GymStrip days={days} summary={summary} />
       <GymKey days={days} />
+      </div>
     </section>
   )
 }
@@ -632,7 +642,9 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
     <section className="overview" aria-labelledby="over-h">
       <div className="homeBar">
         <h2 id="over-h">Where the day goes</h2>
-        <p className="cap">An average day over the last {n} days, from {plural(o.days, 'day')} filled in</p>
+        <p className="cap">{o.filled === o.days
+          ? `An average day over the last ${n} days`
+          : `An average day over the last ${n} days. ${o.filled} are filled in, and the others count as zero.`}</p>
       </div>
       <div className="card2 overMain">
         <div className="overTop">
@@ -672,9 +684,9 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
         </ul>
         <div className={o.sadhana.length && o.routine.length ? 'overPair' : 'overPair one'}>
           <BoxList title="Sādhana, practice by practice" boxes={o.sadhana} stretch={stretch} />
-          <BoxList title="The routine, box by box" boxes={o.routine} stretch={stretch} />
+          <BoxList title="The rest, box by box" boxes={o.routine} stretch={stretch} />
         </div>
-        <p className="cap boxNote">A day on average; the arrow is against {stretch}, and the tick is the minimum.</p>
+        <p className="cap boxNote">The arrow is against {stretch}, and the tick is the minimum.{o.shared >= 1 && ` ${hm(o.shared)} a day was done in two boxes at once: each box keeps it, and the total counts it once.`}{o.begunLater && ' A box begun part-way through is averaged from its first day, so it can read higher than its category.'}</p>
       </div>
     </section>
   )

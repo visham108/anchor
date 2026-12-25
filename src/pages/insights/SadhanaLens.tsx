@@ -9,13 +9,14 @@ import { barometerTier, type ScoreComponent } from '../../lib/sadhana/scoring'
 import { spiritualBoxes } from '../../lib/sadhana/immersion'
 import type { Activity } from '../../lib/types'
 import {
-  bloopRuns, COMPONENTS, counted, periodFigures, sadhanaBuckets, sadhanaSeries, sadhanaSummary, scoreByWeekday,
+  bloopRuns, COMPONENTS, periodFigures, sadhanaBuckets, sadhanaSeries, sadhanaSummary, scoreByWeekday,
   type Measure, type SadhanaRow,
 } from '../../lib/insights/sadhana'
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Grain } from '../../lib/insights/trend'
 import { rangeDays, type Range } from '../../lib/insights/range'
 import { dayRows, habits } from '../../lib/insights/routine'
-import { HabitsFigure } from './parts'
+import { bloopFreeRun, lastBloop } from '../../lib/home'
+import { HabitsFigure, NothingYet, THE_REST } from './parts'
 import { useStore } from '../../state/store'
 import { plural } from '../../lib/plural'
 import { shares } from '../../lib/percent'
@@ -72,8 +73,10 @@ const PER: Record<Unit, number> = { hours: 60, days: 1440, weeks: 10080, years: 
 
 function inUnit(minutes: number, unit: Unit): string {
   const v = minutes / PER[unit]
-  const digits = unit === 'hours' ? (v >= 100 ? 0 : 1) : unit === 'days' ? 1 : unit === 'weeks' ? 2 : 3
-  const word = unit === 'hours' ? 'h' : unit === 'days' ? (v === 1 ? 'day' : 'days') : unit === 'weeks' ? 'wk' : 'yr'
+  // Hours read as they do everywhere else, and past a hundred to the hour.
+  if (unit === 'hours') return v >= 100 ? `${Math.round(v).toLocaleString('en-IN')}h` : hm(minutes)
+  const digits = unit === 'days' ? 1 : unit === 'weeks' ? 2 : 3
+  const word = unit === 'days' ? (v === 1 ? 'day' : 'days') : unit === 'weeks' ? 'wk' : 'yr'
   return `${v.toLocaleString('en-IN', { maximumFractionDigits: digits, minimumFractionDigits: digits })} ${word}`
 }
 
@@ -82,7 +85,7 @@ const pct = (v: number | null | undefined, digits = 1) => (v == null ? '—' : `
 export function SadhanaLens({ range }: { range: Range }) {
   const { activities, config, dayFor, days: stored, today } = useStore()
   const [unit, setUnit] = useState<Unit>('hours')
-  const [measure, setMeasure] = useState<Measure>('average')
+  const [measure, setMeasure] = useState<Measure>('median')
   const span = useMemo(() => sadhanaSeries(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
   const [grainChoice, setGrain] = useState<Grain | null>(null)
   const grain = grainChoice ?? defaultGrain(span.length)
@@ -98,6 +101,10 @@ export function SadhanaLens({ range }: { range: Range }) {
   const summary = useMemo(() => sadhanaSummary(rows), [rows])
   const runs = useMemo(() => bloopRuns(rows), [rows])
   const figures = useMemo(() => periodFigures(rows, measure), [rows, measure])
+  // The charts below are averages whichever way the period is being read.
+  const averages = useMemo(() => periodFigures(rows, 'average'), [rows])
+  // Home's own count, so the two never differ: whole days since the last bloop.
+  const sinceBloop = useMemo(() => bloopSaid(lastBloop(dayFor, today), bloopFreeRun(dayFor, today)), [dayFor, today])
   const buckets = useMemo(() => sadhanaBuckets(rows, grain), [rows, grain])
   const weekdays = useMemo(() => scoreByWeekday(rows), [rows])
   const kept = useMemo(
@@ -107,7 +114,7 @@ export function SadhanaLens({ range }: { range: Range }) {
 
   // Badges read the whole history, not the range — a lifetime is a lifetime.
   const badges = useMemo(
-    () => evaluateBadges(badgeHistory(stored, activities, config, today), config.devoteeType, today),
+    () => evaluateBadges(badgeHistory(stored, activities, config, today), config, today),
     [stored, activities, config, today],
   )
 
@@ -116,11 +123,12 @@ export function SadhanaLens({ range }: { range: Range }) {
   const logged = rows.filter((r) => !r.isToday && r.logged)
 
   if (!logged.length) {
-    return <p className="empty wide">Nothing was recorded in {range.label}. Try a wider range.</p>
+    return <NothingYet label={range.label} todayOnly={rows.some((r) => r.isToday && r.logged)} />
   }
 
   // The period's time, added up: what it held, what was given, and how much of that was sādhana.
-  const inPeriod = counted(rows)
+  // Today is left out, as everywhere: counted while it is being lived, it would pull every share down each morning.
+  const inPeriod = rows.filter((r) => !r.isToday)
   const baseMinutes = inPeriod.reduce((s, r) => s + r.base, 0)
   const givenMinutes = inPeriod.reduce((s, r) => s + (r.logged ? r.totalMinutes : 0), 0)
   const sadhanaMins = inPeriod.reduce((s, r) => s + (r.logged ? r.immersionMinutes : 0), 0)
@@ -152,16 +160,14 @@ export function SadhanaLens({ range }: { range: Range }) {
   return (
     <>
       <div className="insBar wide">
-        <p className="lab">Lines and bars over time, by</p>
-        <Seg label="Indicators by" value={grain} options={GRAINS} onChange={setGrain} />
+        <h2>How the practice is going</h2>
+        <Seg label="Draw the charts by" value={grain} options={GRAINS} onChange={setGrain} />
       </div>
-
-      <h2 className="chapter wide">How the practice is going</h2>
 
       <Figure
         wide
         title={`${summary.meanScore == null ? '—' : summary.meanScore.toFixed(1)} on average over ${range.label}`}
-        note={`${summary.loggedDays} of ${summary.days} past days carry an entry. An unlogged day counts as zero, which is how the old app counted it and why the series stays comparable.`}
+        note={`${summary.loggedDays} of ${summary.days} past days are filled in. A day not filled in counts as zero.`}
         table={
           <DataTable
             columns={[{ key: 'c', label: 'Component', lead: true }, { key: 'v', label: 'Average' }]}
@@ -253,11 +259,11 @@ export function SadhanaLens({ range }: { range: Range }) {
 
           <Figure
             wide
-            title={`The period at a glance, as ${measure === 'average' ? 'an average' : 'a median'}`}
+            title={measure === 'average' ? 'The period at a glance: the average day' : 'The period at a glance: the middle day'}
             note={measure === 'average'
               ? 'Minutes and the morning program are averaged over every past day, an unlogged one as zero; clock times and rounds over the days that hold them. A bedtime after midnight is the night of the day before.'
-              : 'The middle value of the logged days, which a few missing or unusual days do not move.'}
-            aside={<Seg label="Measure" value={measure} options={[{ value: 'average', label: 'Average' }, { value: 'median', label: 'Median' }]} onChange={setMeasure} />}
+              : 'The middle value of the days filled in, which a few missing or unusual days do not move. Home reads your wake-up time the same way.'}
+            aside={<Seg label="Measure" value={measure} options={[{ value: 'median', label: 'Middle' }, { value: 'average', label: 'Average' }]} onChange={setMeasure} />}
           >
             <Tiles
               items={[
@@ -273,9 +279,9 @@ export function SadhanaLens({ range }: { range: Range }) {
                   return { key: p.id, value: v == null ? '—' : hm(v), label: p.name, note: 'in immersion, not the score' }
                 }),
                 { key: 'bloops', value: String(figures.bloops), label: 'Bloops', note: `in ${summary.loggedDays} logged days` },
-                { key: 'free', value: String(bloopFree), label: 'Bloop-free days', note: `${summary.bloopFreeRun} in a row now`, lit: figures.bloops === 0 },
+                { key: 'free', value: String(bloopFree), label: 'Bloop-free days', note: sinceBloop, lit: figures.bloops === 0 },
                 { key: 'rate', value: pct(figures.bloopRate), label: 'Bloop rate' },
-                { key: 'freeRun', value: runs.longestFree ? dayCount(runs.longestFree.length) : '—', label: 'Longest bloop-free run', note: runs.longestFree ? runSpan(runs.longestFree) : undefined, lit: runs.longestFree != null && runs.longestFree.length === summary.bloopFreeRun },
+                { key: 'freeRun', value: runs.longestFree ? dayCount(runs.longestFree.length) : '—', label: 'Longest bloop-free run', note: runs.longestFree ? runSpan(runs.longestFree) : undefined },
                 { key: 'bloopRun', value: runs.longestBloop ? dayCount(runs.longestBloop.length) : '—', label: 'Longest run of bloops', note: runs.longestBloop ? runSpan(runs.longestBloop) : 'none in range' },
                 { key: 'slip', value: runs.typicalSlip == null ? '—' : dayCount(runs.typicalSlip), label: 'A slip usually lasts', note: runs.afterBloop == null || runs.afterClear == null ? undefined : `${Math.round(runs.afterBloop)}% of bloops are followed by another, against ${Math.round(runs.afterClear)}% of clear days` },
               ]}
@@ -296,7 +302,7 @@ export function SadhanaLens({ range }: { range: Range }) {
             columns={[{ key: 'k', label: 'Measure', lead: true }, { key: 'v', label: 'Time' }, { key: 's', label: 'Share' }]}
             rows={[
               { k: waking ? 'Hours awake' : 'Hours in the period', v: inUnit(baseMinutes, unit), s: '100%' },
-              { k: 'Given to the routine', v: inUnit(givenMinutes, unit), s: pct(totalImm) },
+              { k: 'Time given', v: inUnit(givenMinutes, unit), s: pct(totalImm) },
               { k: 'Of which sādhana', v: inUnit(sadhanaMins, unit), s: pct(sadhanaImm) },
               { k: 'Sādhana share of the time given', v: '', s: pct(share, 0) },
             ]}
@@ -310,7 +316,7 @@ export function SadhanaLens({ range }: { range: Range }) {
             centre={<><b>{pct(totalImm)}</b><span>total immersion</span></>}
             slices={[
               { key: 'sadhana', name: 'Sādhana', value: sadhanaMins, colour: 'var(--s)' },
-              { key: 'rest', name: 'Rest of the routine', value: Math.max(0, givenMinutes - sadhanaMins), colour: 'var(--m)' },
+              { key: 'rest', name: THE_REST, value: Math.max(0, givenMinutes - sadhanaMins), colour: 'var(--imm-rest)' },
               { key: 'open', name: waking ? 'Awake, not in a box' : 'Not in a box', value: Math.max(0, baseMinutes - givenMinutes), colour: 'var(--track)', hollow: true },
             ] satisfies Slice[]}
           />
@@ -344,7 +350,7 @@ export function SadhanaLens({ range }: { range: Range }) {
               tipLabel={tip}
               marks="sadhana"
               series={[
-                { id: 'total', name: 'Total immersion', colour: 'var(--m)', ...line, points: buckets.map((b) => ({ x: b.key, y: b.totalImmersion })) },
+                { id: 'total', name: 'Total immersion', colour: 'var(--imm-rest)', ...line, points: buckets.map((b) => ({ x: b.key, y: b.totalImmersion })) },
                 { id: 'sadhana', name: 'Sādhana immersion', colour: 'var(--s)', area: true, ...line, points: buckets.map((b) => ({ x: b.key, y: b.immersion })) },
               ]}
             />
@@ -352,7 +358,7 @@ export function SadhanaLens({ range }: { range: Range }) {
 
           <Figure
             wide
-            title={practiceTitle(practices, figures.practice)}
+            title={practiceTitle(practices, averages.practice)}
             note={`Minutes a day in each practice, ${grainWord}${grain === 'day' ? '' : ' on average'}. Pick a name below to bring its line forward. A day with nothing recorded counts as zero and is a gap in the line; a practice's line begins on its first day. ${unscored.length ? `${unscored.map((p) => p.name).join(' and ')} count in sādhana immersion, not in the score.` : ''}`}
             table={
               <DataTable
@@ -423,7 +429,7 @@ export function SadhanaLens({ range }: { range: Range }) {
 
       <Figure
         title={figures.bloops === 0 ? 'No bloops in range' : `${pct(100 - (figures.bloopRate ?? 0), 0)} of the logged days were bloop-free`}
-        note={`Over the ${summary.loggedDays} logged days. The bloop-free run stands at ${summary.bloopFreeRun}.`}
+        note={`Over the ${summary.loggedDays} logged days.  Now: ${sinceBloop}.`}
         table={
           <DataTable
             columns={[{ key: 'k', label: 'Days', lead: true }, { key: 'n', label: 'Count' }]}
@@ -467,13 +473,13 @@ export function SadhanaLens({ range }: { range: Range }) {
 
       <h2 className="chapter wide">Habits</h2>
 
-      <HabitsFigure habits={kept} from={range.from} rangeLabel={range.label} what="spiritual" />
+      <HabitsFigure habits={kept} from={range.from} rangeLabel={range.label} what="spiritual box" />
 
       <h2 className="chapter wide">Seals</h2>
 
       <Figure
         wide
-        title={`${badges.filter((b) => b.active).length} seals are live, ${badges.reduce((s, b) => s + b.timesWon, 0)} have ever been won`}
+        title={sealsTitle(badges.filter((b) => b.active).length, badges.reduce((s, b) => s + b.timesWon, 0))}
         note="A run counts once, not once a day, and can be won again after it breaks. Read over the whole history, not the range."
         table={
           <DataTable
@@ -513,11 +519,11 @@ export function SadhanaLens({ range }: { range: Range }) {
           ))}
         </div>
       </Figure>
-      <Reveal className="wide tray" summary="Every day, entry by entry">
+      <Reveal className="wide tray" summary="Every day, one row each">
         <div className="ins inner">
           <Figure
             wide
-            title="Daily entries"
+            title="Day by day"
             note="Newest first. A date opens that day."
           >
             <EntriesTable rows={newestFirst} extra={unscored} />
@@ -528,17 +534,29 @@ export function SadhanaLens({ range }: { range: Range }) {
   )
 }
 
+/** The bloop-free run as it stands, whatever the range: Home's figure, in words. */
+function bloopSaid(last: string | null, run: number | null): string {
+  if (!last) return 'no bloop on record'
+  return run ? `${plural(run, 'day')} since the last bloop` : 'the last bloop was today'
+}
+
+/** "No seal is live, 5 have been won in all"; "1 seal is live, …". */
+function sealsTitle(live: number, won: number): string {
+  const now = live === 0 ? 'No seal is live' : live === 1 ? '1 seal is live' : `${live} seals are live`
+  return `${now}, ${won === 0 ? 'and none has been won yet' : `and ${won} ${won === 1 ? 'has' : 'have'} been won in all`}`
+}
+
 /** The old app's entries table: one row a day, every figure that went into the score. */
 function EntriesTable({ rows, extra }: { rows: SadhanaRow[]; extra: Array<Pick<Activity, 'id' | 'name'>> }) {
   return (
-    <div className="tableWrap entries" tabIndex={0} role="region" aria-label="Every day, entry by entry">
+    <div className="tableWrap entries" tabIndex={0} role="region" aria-label="Every day in the range">
       <table className="table">
         <thead>
           <tr>
             <th scope="col" style={{ textAlign: 'left' }}>Date</th>
             <th scope="col">Bloop</th>
             <th scope="col">Score</th>
-            <th scope="col">Wake</th>
+            <th scope="col">Wake-up</th>
             <th scope="col">In bed</th>
             <th scope="col">Japa</th>
             <th scope="col">Morning p.</th>

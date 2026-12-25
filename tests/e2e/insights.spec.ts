@@ -32,7 +32,7 @@ async function logMinutes(page: Page, box: string, minutes: number) {
 async function openInsights(page: Page, lens?: string) {
   await page.goto('/#/insights')
   await expect(page.getByRole('heading', { name: 'Insights', level: 1 })).toBeVisible()
-  if (lens) await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: lens, exact: true }).click()
+  if (lens) await page.getByRole('group', { name: 'View' }).getByRole('button', { name: lens, exact: true }).click()
 }
 
 test('an empty record says so rather than drawing empty charts', async ({ page }) => {
@@ -57,7 +57,7 @@ test('logged minutes reach the Day lens, and it speaks in days and hours', async
   await logMinutes(page, 'Gym', 45)
 
   await openInsights(page, 'Day')
-  await expect(page.getByRole('heading', { name: '0% of the time given went to sādhana: 0m a day, and 2h 45m to everything else' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '0% of the time given went to sādhana: 0m a day, and 2h 45m to the rest' })).toBeVisible()
   await expect(page.locator('.tile', { hasText: 'A typical day' })).toContainText('2h 45m')
   const rest = page.locator('.side', { hasText: 'The rest' })
   await expect(rest.locator('.bx', { hasText: 'Professional study' })).toContainText('2h 00m')
@@ -148,7 +148,7 @@ test('the Day lens sets a period against the one before', async ({ page }) => {
   await openInsights(page, 'Day')
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: '7 days' }).click()
   // Reading is the sādhana, study the rest; each side set against the week before.
-  await expect(page.getByRole('heading', { name: '25% of the time given went to sādhana: 30m a day, and 1h 30m to everything else' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '25% of the time given went to sādhana: 30m a day, and 1h 30m to the rest' })).toBeVisible()
   await expect(page.locator('.tile', { hasText: 'Sādhana a day' })).toContainText('−30m on the 7 days before')
   await expect(page.locator('.tile', { hasText: 'The rest a day' })).toContainText('begun in this period')
 })
@@ -200,7 +200,7 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
   await expect(card.getByRole('button', { name: 'Japa' })).toHaveClass(/\bdim\b/)
   await expect(page.locator('.barometer')).not.toContainText('Ārati')
   // A bedtime after midnight is written as the clock reads, and said so.
-  await page.getByText('Every day, entry by entry').click()
+  await page.getByText('Every day, one row each').click()
   const row = page.locator('.entries tr', { hasText: '12 Nov' })
   await expect(row).toContainText('00:30')
   await expect(row).toContainText('after midnight')
@@ -209,7 +209,7 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
   await expect(page.getByRole('heading', { name: 'Ārati and kīrtana has not been touched in 28 days' })).toBeVisible()
 
   // Nothing outside sādhana was kept, so the Day lens says so.
-  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Day', exact: true }).click()
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Day', exact: true }).click()
   await expect(page.getByText('Nothing outside sādhana was recorded in the last 30 days.')).toBeVisible()
 })
 
@@ -219,7 +219,7 @@ test('the Sādhana lens scores what was entered, and says what it counted', asyn
   await page.getByLabel('Japa rounds').fill('16')
 
   await openInsights(page, 'Sādhana')
-  await expect(page.getByText('An unlogged past day counts as zero, as it always did.')).toBeVisible()
+  await expect(page.getByText('Every past day counts, one not filled in as zero. Today is shown but never counted.')).toBeVisible()
   // Japa alone, at the target: 100 for that one component, nothing for the
   // other six, which is 100 ÷ 7 on one day out of the range.
   const barometer = page.locator('.barometer')
@@ -238,7 +238,7 @@ test('the range and the lens are still there on the next visit', async ({ page }
   await page.reload()
   await expect(page.getByText('What the record shows over the last 90 days.')).toBeVisible()
   await expect(
-    page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Journal', exact: true }),
+    page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Journal', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -247,7 +247,7 @@ test('a lens that was folded away opens the Day lens, and there are five lenses'
   for (const old of ['boxes', 'balance', 'together']) {
     await page.evaluate((lens) => localStorage.setItem('anchor.insights', JSON.stringify({ preset: '30', lens })), old)
     await openInsights(page)
-    const lenses = page.getByRole('group', { name: 'Lens' }).getByRole('button')
+    const lenses = page.getByRole('group', { name: 'View' }).getByRole('button')
     await expect(lenses).toHaveText(['Sādhana', 'Day', 'Catch up', 'Gym', 'Journal'])
     await expect(lenses.filter({ hasText: 'Day' })).toHaveAttribute('aria-pressed', 'true')
   }
@@ -313,7 +313,7 @@ test('the Sādhana lens gives total immersion, and sādhana as a part of it', as
   await expect(card.locator('.tile', { hasText: 'Sādhana immersion' })).toContainText('0.1 days of sādhana')
 })
 
-test('the period summary switches between the average and the median', async ({ page }) => {
+test('the period summary opens on the middle day, as Home does, and switches to the average', async ({ page }) => {
   await page.goto(`/#/day/${DAY}`)
   await unfold(page)
   await page.getByLabel('Japa rounds').fill('16')
@@ -321,10 +321,10 @@ test('the period summary switches between the average and the median', async ({ 
   await page.getByText('More on the score').click()
 
   const card = page.locator('.card2', { hasText: 'The period at a glance' })
-  await expect(card.getByRole('heading')).toHaveText('The period at a glance, as an average')
+  await expect(card.getByRole('heading')).toHaveText('The period at a glance: the middle day')
   await expect(card.locator('.tile', { hasText: 'Japa rounds' })).toContainText('16')
-  await card.getByRole('button', { name: 'Median' }).click()
-  await expect(card.getByRole('heading')).toHaveText('The period at a glance, as a median')
+  await card.getByRole('button', { name: 'Average' }).click()
+  await expect(card.getByRole('heading')).toHaveText('The period at a glance: the average day')
   await expect(card.locator('.tile', { hasText: 'Japa rounds' })).toContainText('16')
 })
 
@@ -334,7 +334,7 @@ test('the indicators can be read by day, week, month or year', async ({ page }) 
   await page.getByLabel('Japa rounds').fill('16')
   await openInsights(page, 'Sādhana')
 
-  const grain = page.getByRole('group', { name: 'Indicators by' })
+  const grain = page.getByRole('group', { name: 'Draw the charts by' })
   await expect(grain.getByRole('button', { name: 'Daily' })).toHaveAttribute('aria-pressed', 'true')
   // The score's line is folded under the summary; opening it draws the line.
   await page.getByText('More on the score').click()
@@ -352,7 +352,7 @@ test('the daily entries open the day they stand for', async ({ page }) => {
   await page.getByLabel('Japa rounds').fill('17')
   await openInsights(page, 'Sādhana')
 
-  await page.getByText('Every day, entry by entry').click()
+  await page.getByText('Every day, one row each').click()
   const row = page.locator('.entries tr', { hasText: '12 Nov' })
   await expect(row).toContainText('17/16')
   await row.getByRole('link').click()
@@ -364,7 +364,7 @@ test('the Day lens sets the sādhana against the rest of the day, box by box', a
   await logMinutes(page, 'Reading', 30)
   await openInsights(page, 'Day')
 
-  await expect(page.getByRole('heading', { name: '20% of the time given went to sādhana: 30m a day, and 2h 00m to everything else' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '20% of the time given went to sādhana: 30m a day, and 2h 00m to the rest' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Reading leads the sādhana at 30m a day; Professional work leads the rest at 2h 00m' })).toBeVisible()
   const box = page.locator('.side', { hasText: 'The rest' }).locator('.bx', { hasText: 'Professional work' })
   await expect(box).toContainText('2h 00m')
@@ -376,7 +376,7 @@ test('the Day lens sets the sādhana against the rest of the day, box by box', a
   await expect(page.getByRole('heading', { name: 'Professional work has not been touched in 28 days' })).toBeVisible()
   await expect(page.locator('.habits')).not.toContainText('Reading')
 
-  await page.getByRole('group', { name: 'Show by' }).getByRole('button', { name: 'Weekly' }).click()
+  await page.getByRole('group', { name: 'Draw the charts by' }).getByRole('button', { name: 'Weekly' }).click()
   await expect(page.getByRole('heading', { name: 'Sādhana and the rest, weekly' })).toBeVisible()
 })
 
@@ -386,4 +386,18 @@ test('All time starts where the record starts', async ({ page }) => {
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'All time' }).click()
   await expect(page.getByText('What the record shows over all time.')).toBeVisible()
   await expect(page.getByText(/45m given across 1 of \d+ days/)).toBeVisible()
+})
+
+test('the Day and Sādhana views add the same days to the same total', async ({ page }) => {
+  // Seventeen rounds are 127.5 minutes: rounding each day before adding would drift by a minute.
+  for (const d of ['2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09']) {
+    await page.goto(`/#/day/${d}`)
+    await unfold(page)
+    await page.getByLabel('Japa rounds', { exact: true }).fill('17')
+    await page.waitForTimeout(700)
+  }
+  await openInsights(page, 'Day')
+  await expect(page.getByText(/^8h 30m given across 4 of 30 days/)).toBeVisible()
+  await openInsights(page, 'Sādhana')
+  await expect(page.locator('.tile', { hasText: 'Total immersion' })).toContainText('8h 30m given')
 })

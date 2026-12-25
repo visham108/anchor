@@ -33,7 +33,7 @@ test('a Journey ZIP brings notes with their photos, place, weather and tags', as
   await expect(page.getByText('Brought in your Journey export')).toBeVisible()
 
   await journal(page)
-  await expect(page.locator('.pageHead .sub')).toContainText('3 entries')
+  await expect(page.locator('.pageHead .sub')).toContainText('3 notes')
   const lake = page.locator('.jcard', { hasText: 'walked to the lake' })
   await expect(lake.locator('.jwhere')).toHaveText(/Lakeside Road, Sample Town\s*18 °C, light mist/)
   await expect(lake).toHaveClass(/pin/)
@@ -108,7 +108,7 @@ test('a Journey PDF brings the notes, and the ZIP afterwards replaces them with 
   await expect(page.locator('.prev .big')).toHaveText('It brings 3 notes brought in before up to date, with 3 photos.')
   await page.getByRole('button', { name: 'Bring it in' }).click()
   await journal(page)
-  await expect(page.locator('.pageHead .sub')).toContainText('3 entries')
+  await expect(page.locator('.pageHead .sub')).toContainText('3 notes')
   await expect(garden.locator('.jwhere')).toHaveText(/Hill Station\s*21 °C, broken clouds/)
   await garden.getByRole('button', { name: /Open photo 1 of 2/ }).click()
   await expect.poll(() => page.locator('.lightbox .lbImg img').evaluate((i: HTMLImageElement) => i.naturalHeight)).toBe(1600)
@@ -158,7 +158,7 @@ test('the journal runs either way, and a stretch of it is one tap away', async (
   await pick('Past 30 days').click()
   await expect(pick('Past 30 days')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.jcard')).toHaveCount(2)
-  await expect(page.getByLabel('From date')).toHaveValue('2026-11-14')
+  await expect(page.getByLabel('From date')).toHaveValue('2026-11-13')
   await expect(page.locator('.dates')).toContainText('2 of 3 shown')
 
   // Typing a date of one's own unlights the pick.

@@ -1,5 +1,5 @@
-import { addDays, formatDay, fromKey, hm } from '../lib/date'
-import { weekStart, type GymDay, type GymMark } from '../lib/insights/gym'
+import { addDays, formatDay, fromKey, hm, weekStart } from '../lib/date'
+import { type GymDay, type GymMark } from '../lib/insights/gym'
 import { plural } from '../lib/plural'
 
 /** What each mark is called, in the key, in a cell's title and in tables. */

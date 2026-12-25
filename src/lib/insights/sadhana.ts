@@ -121,7 +121,6 @@ export interface SadhanaSummary {
   medianSleep: string | null
   medianRounds: number | null
   bloopDays: number
-  bloopFreeRun: number
   component: Record<ScoreComponent, number>
 }
 
@@ -144,14 +143,6 @@ export function sadhanaSummary(rows: SadhanaRow[]): SadhanaSummary {
     component[key] = meanOf((r) => (r.logged ? r.score.components[key] ?? 0 : 0))
   }
 
-  // The bloop-free run as it stands, counted back from the latest past day.
-  let bloopFree = 0
-  for (let i = past.length - 1; i >= 0; i--) {
-    if (!past[i].logged) break
-    if (past[i].blooped) break
-    bloopFree++
-  }
-
   const wake = median(logged.map((r) => r.wakeMinutes).filter((v): v is number => v != null))
   const sleep = median(logged.map((r) => r.sleepMinutes).filter((v): v is number => v != null))
 
@@ -168,7 +159,6 @@ export function sadhanaSummary(rows: SadhanaRow[]): SadhanaSummary {
     medianSleep: sleep == null ? null : fromMinutes(sleep),
     medianRounds: median(logged.map((r) => r.rounds).filter((v): v is number => v != null)),
     bloopDays: logged.filter((r) => r.blooped).length,
-    bloopFreeRun: bloopFree,
     component,
   }
 }

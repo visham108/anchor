@@ -219,8 +219,8 @@ export function monthDay(key: string): string {
  */
 export function quickRanges(entries: JournalEntry[], today: string): QuickRange[] {
   const within = (from: string, to: string) => entries.filter((e) => e.date >= from && e.date <= to).length
-  const week = addDays(today, -6)
-  const month = addDays(today, -29)
+  const week = addDays(today, -7)
+  const month = addDays(today, -30)
   const md = monthDay(today)
   const years = [...new Set(entries.map((e) => e.date.slice(0, 4)))].sort().reverse()
   return [

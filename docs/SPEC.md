@@ -281,14 +281,17 @@ from the subject rather than from a palette of the moment:
 - *The mark.* An anchor whose arms are a strand of japa beads and whose ring is
   the head bead, drawn in two optical sizes: nine beads from 64px up, seven
   below.
-- *One memorable thing.* The day is a mālā of 108 beads, shared out among the
-  categories by their minimums, lit as time is given, with the head bead lit
-  gold when every minimum is met. Everything around it stays quiet.
+- *One memorable thing.* The day is a ring with a section for each box, sized
+  by its minimum, that fills as time is given. Its percentage is the share of
+  the time asked, on Home and Today alike. Everything around it stays quiet.
 - *Entries are gestures.* Tap a bead on the japa strand, light a lamp for each
   part of the morning program, draw a box's thread out to its knot. Each has a
   number field beside it, which is what a keyboard or a screen reader uses.
-- *A list is a ledger.* The fourteen boxes are rows, not cards: name, thread,
-  number, standing. Every thread puts its minimum two thirds of the way along,
+- *Shape.* Cards and bars take 12px corners and what sits inside them 8px;
+  only rings and what is pressed are round. Every fold points down when closed
+  and up when open.
+- *A list is a ledger.* The boxes are rows, not cards: name, thread, number
+  with less and more beside it, standing. Every thread puts its minimum two thirds of the way along,
   so the knots stand in one column down the page and a glance shows which
   threads reach it. Settings is one long document with its contents kept
   beside it, divided by hairlines rather than boxed.
@@ -302,11 +305,10 @@ deuteranopia at ΔE 9.0 against a target of 8, clears the normal-vision floor at
 the condition that makes that acceptable.
 
 **Today was restructured.** The heading is the date, because that is what the
-page is about. Beside the mālā, one statement gives the day's state at display
-size; the five boxes asking for the most are offered as chips rather than all
-thirteen; the sādhana instruments sit together, with the score beside them
-rather than below; and the boxes are gathered under their five categories with
-a running count each. A met box keeps its place rather than disappearing.
+page is about. Beside the ring, one statement gives the day's state at display
+size. Under it come the immersion card, the sādhana cards (wake and bed, japa,
+morning program, score) and the boxes under their five categories. Every card
+and category starts folded, with a line that says where it stands. A met box keeps its place rather than disappearing.
 
 **A day can be marked as entered.** The circle beside the lock is ticked by hand
 once everything for the day is in, on a locked day too. It says only that:
@@ -319,8 +321,10 @@ record that held arrival times reads them as attended. Maṅgala Ārati still
 fills the Ārati box when ticked. The total is a record: it is neither scored
 nor counted as immersion.
 
-**Daily totals follow from the above.** Work day and non-work day 10h 50m,
-Ekādaśī 11h 58m — where the spec says 10h 28m and 11h 35m.
+**Daily totals follow from the above.** Work day and non-work day 11h 05m,
+Ekādaśī 12h 13m, with Story time counted — where the spec says 10h 28m and
+11h 35m. Before Story time began, on 24 December 2026, they were 15 minutes
+less.
 
 **No score above 100.** The spec allowed japa to carry a day past 100 on a big
 morning. It is capped, and rounds beyond the target are shown in gold as

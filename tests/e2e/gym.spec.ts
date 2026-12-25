@@ -41,7 +41,7 @@ test('the Gym lens reads planned days, leaving rest days out, and counts a rest-
   await seed(page)
   await page.goto('/#/insights?lens=gym&over=7')
 
-  await expect(page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Gym' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Gym' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('heading', { name: 'The gym: 75% of planned days trained' })).toBeVisible()
   await expect(tile(page, 'Consistency')).toContainText('75%')
   await expect(tile(page, 'Consistency')).toContainText('3 of 4 planned days trained')
@@ -89,7 +89,7 @@ test('Home shows the gym over its window, with a way into the lens', async ({ pa
   await page.goto('/#/')
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()
 
-  const card = page.locator('.homeGym')
+  const card = page.getByRole('region', { name: 'The gym' })
   await expect(card.getByRole('heading', { name: 'The gym' })).toBeVisible()
   await expect(card.locator('.hgCon')).toContainText('75%')
   await expect(card.locator('.hgCon')).toContainText('of planned days trained, 3 of 4, over the last 7 days')
@@ -99,7 +99,7 @@ test('Home shows the gym over its window, with a way into the lens', async ({ pa
   await expect(card.locator('.gymStrip .gc.trained')).toHaveCount(3)
   await expect(card.locator('.gymStrip .gc.rest')).toHaveCount(1)
 
-  await card.getByRole('link', { name: 'See the Gym lens' }).click()
+  await card.getByRole('link', { name: 'More on the gym' }).click()
   await expect(page).toHaveURL(/#\/insights\?lens=gym&over=7$/)
   await expect(page.getByRole('heading', { name: 'The gym: 75% of planned days trained' })).toBeVisible()
 })

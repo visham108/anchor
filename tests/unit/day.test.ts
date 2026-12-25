@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   blankDay, target, mins, met, prog, budget, extra, logged, toward,
-  openMinutes, isTracked, allMet, isOffDay, ekadasiJapaMinutes, withMinutes, withProgram, byCategory,
+  openMinutes, isTracked, isOffDay, givenMinutes, withMinutes, withProgram, byCategory,
   withJapaRounds, withJapaMinutes, roundsForMinutes, exactMinutes,
 } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, type Config, type Day } from '../../src/lib/types'
@@ -25,7 +25,10 @@ describe('daily budgets from SPEC §2', () => {
   })
 
   it('Ekādaśī asks for 11h 58m under the 25-round target', () => {
-    expect(ekadasiJapaMinutes(cfg)).toBe(188)
+    const japa = acts.find((a) => a.id === 'japa')!
+    expect(target(japa, day({ type: 'ek' }), cfg)).toBe(188)
+    // Twenty-five rounds are 187.5 minutes: read by the same whole minute, they meet it.
+    expect(givenMinutes(japa, day({ type: 'ek', japaRounds: 25 }), cfg)).toBe(188)
     expect(budget(acts, day({ type: 'ek' }), cfg)).toBe(718)
     expect(hm(718)).toBe('11h 58m')
   })
@@ -100,14 +103,6 @@ describe('progress against a minimum', () => {
   it('never counts an off box as met', () => {
     const gym = acts.find((a) => a.id === 'gym')!
     expect(met(gym, day({ gymOff: true, log: { gym: 99 * 60 } }), cfg)).toBe(false)
-  })
-
-  it('reports all minimums met only when every live box is met', () => {
-    const full: Record<string, number> = {}
-    for (const a of acts) full[a.id] = target(a, day(), cfg) * 60
-    expect(allMet(acts, day({ log: full }), cfg)).toBe(true)
-    delete full.shloka
-    expect(allMet(acts, day({ log: full }), cfg)).toBe(false)
   })
 })
 

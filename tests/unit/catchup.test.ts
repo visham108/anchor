@@ -20,7 +20,9 @@ function record(entries: Record<string, Partial<Day> & { m?: Record<string, numb
   }
   return { stored, dayFor: (d: string) => stored[d] ?? blankDay(d) }
 }
-function ledger(id: string, r: ReturnType<typeof record>, range: Range = resolveRange('7', TODAY), config = EVERY_DAY) {
+/** The six finished days from the 18th, and today. */
+const SIX_DAYS = resolveRange('custom', TODAY, { from: '2026-12-18', to: TODAY })
+function ledger(id: string, r: ReturnType<typeof record>, range: Range = SIX_DAYS, config = EVERY_DAY) {
   return boxLedgers(DEFAULT_ACTIVITIES, r.stored, r.dayFor, config, range, TODAY).find((l) => l.activity.id === id)
 }
 /** Reading kept before the week, then skipped for the five days before today. */
@@ -32,7 +34,7 @@ const fiveSkipped = () => record({
 describe('where each box stands', () => {
   it('thirty minutes skipped for five days is 2h 30m', () => {
     const l = ledger('read', fiveSkipped())!
-    // Six settled days in "7 days": the 18th kept, the five after it missed.
+    // The 18th kept, the five after it missed.
     expect(l).toMatchObject({ asked: 180, given: 30, short: 150, metDays: 1, missedDays: 5, missedInARow: 5 })
   })
 
@@ -82,6 +84,13 @@ describe('where each box stands', () => {
     const config = { ...DEFAULT_CONFIG, offDays: [0] }
     expect(ledger('read', r, range, config)!.short).toBe(60)
     expect(ledger('japa', r, range, config)!.short).toBe(4 * DEFAULT_CONFIG.minutesPerRound)
+  })
+
+  it('counts a full Ekādaśī as met: 25 rounds are the 188 minutes it asks', () => {
+    const range: Range = { preset: 'custom', from: '2026-12-20', to: '2026-12-20', label: '' }
+    const day = (japaRounds: number) => record({ '2026-12-20': { type: 'ek', japaRounds } })
+    expect(ledger('japa', day(25), range)).toMatchObject({ asked: 188, given: 188, short: 0, metDays: 1 })
+    expect(ledger('japa', day(24), range)).toMatchObject({ short: 8, metDays: 0 })
   })
 
   it('sets the share given against the window before', () => {

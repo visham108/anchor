@@ -65,30 +65,31 @@ The tiers are held as fractions of the target — full, half, a quarter, any —
 which reproduces the original table exactly on a regular day and scales to
 Ekādaśī without a cliff.
 
+The targets are the ones set in Settings, 16 and 25 unless changed.
+
 Rounds above the target are **not** extra score. They are reported as *beyond
 the minimum* and shown in gold, the same way the time boxes treat any minimum
 exceeded, and they still count toward immersion, runs and badges.
 
 Because japa never fell below 17 rounds in the imported year, every historical
 overall score is **3.57 lower** than the old app displayed (25 ÷ 7). The
-original values are kept on each day and can be read on hover.
+original values are kept with each imported day.
 
 ### Morning program
 
-Four sections summing to 100. Not attended scores nothing; attended without a
-time scores in full; attended with a time is tiered.
+Four parts summing to 100. A part attended scores in full, and one not
+attended scores nothing.
 
-| Section | Tiers |
+| Part | Points |
 |---|---|
-| Maṅgala Ārati (50) | ≤04:30 → 50 · ≤04:45 → 40 · ≤05:00 → 30 · ≤05:15 → 20 · later → 10 |
-| Japa Session (15) | ≤05:15 → 15 · ≤05:45 → 12 · ≤06:15 → 9 · ≤07:15 → 6 · later → 3 |
-| Guru Pūjā (20) | ≤07:15 → 20 · ≤07:30 → 15 · ≤08:00 → 10 · later → 5 |
-| Śrīmad Bhāgavatam (15) | ≤08:00 → 15 · ≤08:15 → 12 · ≤08:30 → 9 · ≤09:00 → 6 · later → 3 |
+| Maṅgala Ārati | 50 |
+| Japa session | 15 |
+| Guru Pūjā | 20 |
+| Śrīmad Bhāgavatam | 15 |
 
-**The second change.** The old app's offline fallback tested Guru Pūjā with
-`time <= "07:31" && time <= "08:00"`, so an arrival between 07:32 and 08:00
-scored 0 rather than 10. Anchor scores it 10. A few imported days therefore read
-slightly higher than they did.
+**The second change.** The old app scored each part by the time you arrived.
+Anchor keeps no arrival times: an old record that held one reads as attended,
+so a day of late arrivals scores higher than it did there.
 
 ### Bloop
 
@@ -103,7 +104,7 @@ its own run of bloop-free days.
 | 90–99.9 | Excellent |
 | 70–89.9 | Good Standing |
 | 50–69.9 | Consistent |
-| below 50 | Needs Improvement |
+| below 50 | Rebuilding |
 
 ## Immersion
 
@@ -140,7 +141,7 @@ completes. A run counts as live while the latest entry is within two days.
 | 🌅 Brahma Muhūrta Sādhaka | 7 | Morning program = 100 |
 | 🌟 Perfect Week | 7 | All seven categories at 100 |
 | 🙏 Sevā Superstar | 10 | Sevā at the full-marks level for the devotee type |
-| 📿 Consistent Chanter | 14 | 16 rounds or more |
+| 📿 Consistent Chanter | 14 | The daily rounds set in Settings, 16 unless changed, on Ekādaśī too |
 | 🎧 Śravaṇaṁ Kīrtanam | 15 | Hearing + reading ≥ 120 min |
 | 🛡️ Sādhana Soldier | 30 | Anything recorded |
 | ☀️ Early Bird | 30 | Awake by 04:30 |
@@ -152,14 +153,24 @@ constant in `src/lib/sadhana/badges.ts` if it should ever be relaxed.
 
 ## Counting days
 
-The two halves of Anchor count differently, and each screen says which rule it
-is using.
+"The last n days" means the same everywhere: n finished days, up to yesterday.
+Today is shown beside them and never counted.
 
-- **Sādhana** follows the old app: an unlogged past day counts as zero, today is
-  never counted against you, and wake, sleep and japa rounds are reported as
+An average can treat a day that was not filled in as zero or leave it out. Each
+screen says which it does.
+
+- **Home** counts it as zero, for every figure under *At a glance*, *Immersion*
+  and *Where the day goes*. A single box is averaged, and its minimum asked
+  for, from the first day it ever held time.
+- **Sādhana** counts it as zero, as the old app did, and wake, sleep and japa rounds are reported as
   medians over logged days only — sleep times before noon shifted a day forward
   first, so 00:30 reads as a late night.
-- **Time boxes** follow the Timebox spec: tracked days only, today excluded.
+- **Day** follows the Timebox spec: only the days filled in, today excluded.
+- **Catch up** asks every past day for its minimum, from the first day a box
+  held time, filled in or not.
+
+A minimum is met by the whole minute on both sides, everywhere: 25 rounds are
+187.5 minutes, read as 188, which is what Ekādaśī asks.
 
 One deliberate difference from the old app: it used UTC to decide what "today"
 was. Anchor uses your own timezone, so a late evening entry lands on the day it

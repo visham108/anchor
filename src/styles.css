@@ -14,8 +14,8 @@
             exact surfaces around it. Entries are gestures where they can be:
             tap a bead, light a lamp, draw a thread out to its knot. The
             number field stays for precision, and for screen readers.
-   SHAPE    radius follows rank: 28 for panels, 22 for what sits inside
-            one, 999 for anything you press. Hairlines, not boxes, divide a
+   SHAPE    12 for a card or a bar, 8 for what sits inside one, round
+            only for what is pressed or is itself a ring. Hairlines, not boxes, divide a
             panel, and a list is a ledger rather than a stack of cards. */
 
 /* latin and latin-ext both ship: the app sets Ekādaśī, pāraṇa and Maṅgala
@@ -744,7 +744,7 @@ section.band { padding-bottom: 110px }
 .stats > div:first-child { padding-left: 0 }
 .stats > div + div { border-left: 1px solid var(--line) }
 .stats dt { font-size: 12.5px; color: var(--mute); font-weight: 500 }
-.stats dd { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums }
+.stats dd { margin: 0; white-space: nowrap; font-size: 22px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums }
 .stats dd span { font-size: 14px; color: var(--mute); font-weight: 500; letter-spacing: 0 }
 .stats .gold dd { color: var(--gold) }
 .stats .done dd { color: var(--gold) }
@@ -911,7 +911,9 @@ section.band { padding-bottom: 110px }
 .immCols .col.none::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: 0; height: 2px; border-radius: 1px; background: var(--line2) }
 .immCols .col.on { background: color-mix(in srgb, var(--ink) 6%, transparent); border-radius: 3px 3px 0 0 }
 
-.sadGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start }
+/* Open cards in a row stand equally tall; a folded one keeps to its line. */
+.sadGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px }
+.sadGrid > .fold.shut { align-self: start }
 
 /* Side by side only when both times fit; a 12-hour time needs about 270px. */
 .dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 20px }
@@ -1072,7 +1074,8 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .cToggle:focus-visible::after { outline: 2px solid var(--gold); outline-offset: 2px }
 .chead .lab { text-align: right; font-variant-numeric: tabular-nums }
 .cChev { color: var(--mute); transition: transform .3s var(--ease) }
-.fold.shut .cChev { transform: rotate(-90deg) }
+/* Down to open, up to close, as on every fold in the app. */
+.fold:not(.shut) .cChev { transform: rotate(180deg) }
 .chead:hover .cChev { color: var(--gold) }
 .gRing { width: 36px; height: 36px; transform: rotate(-90deg) }
 .gRing circle { fill: none; stroke-width: 4 }
@@ -1521,10 +1524,8 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .overStats dt { font-size: var(--t-2); color: var(--mute) }
 .overStats dd { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums }
 /* One bar, the day cut by kind, a sliver of surface between the parts. */
-.split { display: flex; gap: 3px; height: 22px; border-radius: 999px; overflow: hidden; background: var(--track) }
-.split i { display: block; min-width: 4px; flex-basis: 0; border-radius: 4px }
-.split i:first-child { border-radius: 999px 4px 4px 999px }
-.split i:last-child { border-radius: 4px 999px 999px 4px }
+.overview .split { margin: 0 }
+.split i { display: block; min-width: 4px; flex-basis: 0 }
 .splitKey { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 20px }
 .splitKey li { display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'dot name' '. val'; column-gap: 0; row-gap: 2px; align-items: center }
 .splitKey .dot { grid-area: dot }
@@ -1576,6 +1577,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 
 /* The week as one strip: seven days, each a small ring of its score. */
 .weekSec h2 { margin-bottom: 18px }
+.homeBar .more { font-size: var(--t-2); color: var(--mute) }
 .week {
   list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;
   background: var(--s1); border-radius: var(--r-hero); box-shadow: var(--lift);
@@ -1610,10 +1612,10 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .weekKey .bl { background: var(--danger) }
 .weekKey .ek { background: var(--s) }
 
-.homePair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px }
+.homePair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(44px, 6vw, 80px) 20px }
 .homePair .card2 { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; padding: clamp(24px, 2.8vw, 34px) }
-.homePair h2 { font-size: clamp(24px, 2.2vw, 30px) }
-.homePair .more { margin-top: auto; font-size: var(--t-2); color: var(--mute) }
+.homePair > section { display: flex; flex-direction: column }
+.homePair > section > .card2 { flex: 1 }
 .sealsNear ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; width: 100% }
 .sealsNear li { display: flex; gap: 14px; align-items: center }
 .sealsNear .disc {
@@ -1710,7 +1712,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
   position: sticky; top: 10px; z-index: 6;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;
   padding: 6px 8px 6px 22px;
-  border-radius: 999px;
+  border-radius: var(--r-card);
   background: color-mix(in srgb, var(--s1) 78%, transparent);
   backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
   box-shadow: var(--lift);
@@ -1916,7 +1918,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 /* The heading over the trend figures, with the grain they share. */
 .insBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px }
 .insBar .lab { margin: 0 }
-.insBar h2 { margin: 0; font-size: clamp(26px, 2.6vw, 32px); font-weight: 500 }
+.insBar h2 { margin: 0; font-size: clamp(28px, 3vw, 38px); font-weight: 500 }
 .insBar:has(> h2) { justify-content: space-between; margin-top: clamp(14px, 2vw, 26px) }
 
 .entries { max-height: 460px }
@@ -2013,18 +2015,17 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .keyline { display: none; font-size: 13px }
 .keyline b { color: var(--ink); font-weight: 600 }
 
+.boxWrap { container: boxes / inline-size }
 .boxes { list-style: none; margin: 0; padding: 0; display: grid }
+/* Fixed columns, so the headings stand over what they name in every row. */
 .boxes li {
-  display: grid; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  grid-template-columns: auto auto minmax(0, 1fr) minmax(13em, auto) auto auto;
+  display: grid; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  grid-template-columns: 38px 8px minmax(0, 1fr) 226px 154px 72px;
 }
 .boxes li.boxHead { padding: 0 0 8px; border-bottom-color: var(--line2); color: var(--mute); font-size: 12px; font-weight: 500 }
 .boxes li.boxHead > span:nth-child(3) { padding-left: 9px }
-.boxes li.boxHead > span:nth-child(4) { padding-left: 2px }
-.boxes li.boxHead .mins span { width: 4.6em; text-align: right; white-space: nowrap }
-.boxes li.boxHead > span:first-child { width: 18px }
-.boxes li.boxHead > span:nth-child(2) { width: 8px }
-.boxes li.boxHead > span:last-child { width: 72px }
+.boxes li.boxHead > span:nth-child(4) { padding-left: 13px }
+.boxes li.boxHead .mins span { flex: 1; text-align: right; white-space: nowrap }
 .boxes li:last-child { border-bottom: 0 }
 .boxes .dot { margin: 0 }
 /* Name over description, as on Today: text that turns into a field when touched. */
@@ -2035,10 +2036,42 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .boxes .nm { font-weight: 600 }
 .boxes .ds { font-size: 13px; color: var(--mute) }
 .boxes .mins { display: flex; gap: 6px }
-.boxes .mins input { width: 4.6em; text-align: right }
-.boxes .mins.fromRounds { width: calc(9.2em + 6px); justify-content: flex-end; align-items: center; margin: 0 }
+.boxes .mins input { flex: 1; width: 0; min-width: 0; text-align: right }
+.boxes .mins.fromRounds { justify-content: flex-end; align-items: center; margin: 0 }
+.boxes select { width: 100%; min-width: 0 }
 .boxes .ord { display: flex; gap: 4px }
 .boxes .ord button { width: 34px; min-height: 34px; padding: 0 }
+/* By the room the list has, not the window: beside the contents a wide window
+   can still leave a narrow list. First the category and minimums step down to
+   a line of their own, so a name is never cut short. */
+@container boxes (max-width: 800px) {
+  .keyline { display: block }
+  .boxes li.boxHead { display: none }
+  .boxes li {
+    grid-template-columns: 38px 8px minmax(0, 1fr) 154px; padding: 14px 0;
+    grid-template-areas: "on dot nd ord" ". . sel mins";
+  }
+  .boxes .on { grid-area: on }
+  .boxes .dot { grid-area: dot }
+  .boxes .nd { grid-area: nd }
+  .boxes .ord { grid-area: ord; justify-self: end }
+  .boxes select { grid-area: sel }
+  .boxes .mins { grid-area: mins }
+}
+/* On a phone the name takes the whole width, the category a line of its own,
+   and the minimums share the last with the order buttons. */
+@container boxes (max-width: 460px) {
+  .boxes li {
+    grid-template-columns: 38px 8px minmax(0, 1fr) auto;
+    grid-template-areas: "on dot nd nd" "sel sel sel sel" "mins mins mins ord";
+  }
+  .boxes .mins { width: 154px }
+  .boxes .mins.fromRounds { justify-content: flex-start; padding-left: 2px }
+}
+/* The smallest phones: the name has the line to itself. */
+@container boxes (max-width: 340px) {
+  .boxes li { grid-template-areas: "nd nd nd nd" "on dot sel sel" "mins mins mins ord" }
+}
 label.on { display: inline-flex; align-items: center; gap: 8px; font-size: 14px }
 
 .days7 { display: flex; flex-wrap: wrap; gap: 8px }
@@ -2124,7 +2157,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 @media (max-width: 1040px) {
   .setLayout { grid-template-columns: minmax(0, 1fr); gap: 16px }
   .setIndex {
-    top: 10px; z-index: 6; display: flex; gap: 2px; padding: 5px; border-radius: 999px;
+    top: 10px; z-index: 6; display: flex; gap: 2px; padding: 5px; border-radius: var(--r-card);
     overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
     background: color-mix(in srgb, var(--s1) 80%, transparent); box-shadow: var(--lift);
   }
@@ -2168,6 +2201,10 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
     display: grid; position: absolute; z-index: 2;
     top: calc(12px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
   }
+  /* Where a page opens on a card, the button stands inside its corner. */
+  .main:has(.homeSky, .todaySky) > .themeSwitch.onPage {
+    top: calc(32px + env(safe-area-inset-top)); right: calc(28px + env(safe-area-inset-right)); width: 40px; height: 40px; min-height: 40px;
+  }
   .rail a { flex: 1; width: auto; max-width: 96px; height: 100%; padding: 6px 0 4px; gap: 3px; font-size: 11.5px; border-radius: var(--r-in); align-content: center }
   .rail a:hover { background: transparent }
   .rail a[aria-current=page] { background: var(--goldwash) }
@@ -2186,13 +2223,13 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .toast { bottom: calc(86px + env(safe-area-inset-bottom)); border-radius: 22px }
 
   .page { padding-top: 22px }
-  /* Four lenses on one line at 375px, without a hidden fourth. */
+  /* The views on one line at 375px, none of them hidden. */
   .tabs { gap: 16px }
   /* A wrapped tray reads as one block, not a lozenge. */
   .pills { border-radius: 20px }
   .tabs button { font-size: 18px; min-height: 44px }
-  .controls { top: calc(6px + env(safe-area-inset-top)); border-radius: var(--r-card); padding: 4px 6px 6px 16px; margin: 0 -6px }
-  .controls .tabs { width: 100% }
+  .controls { top: calc(6px + env(safe-area-inset-top)); border-radius: var(--r-card); padding: 4px 6px 6px 16px }
+  .controls .tabs { width: 100%; gap: clamp(8px, 3.2vw, 16px) }
   .controls .tabs button { font-size: 19px; min-height: 40px }
   /* The row scrolls sideways; its far edge fades so the rest reads as more. */
   .controls .rangeRow {
@@ -2254,23 +2291,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .streaks { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .seal { grid-template-columns: auto minmax(0, 1fr); }
   .seal .won { grid-column: 2 }
-
-  .boxes li.boxHead { display: none }
-  .keyline { display: block }
-  /* The name and what it is get the whole width, so neither is cut short;
-     the category has a line of its own, and the minimums share the last
-     line with the order buttons. */
-  .boxes li {
-    grid-template-columns: auto auto minmax(0, 1fr) auto; row-gap: 8px; padding: 14px 0;
-    grid-template-areas: "on dot nd nd" "sel sel sel sel" "mins mins mins ord";
-  }
-  .boxes .on { grid-area: on }
-  .boxes .dot { grid-area: dot }
-  .boxes .nd { grid-area: nd }
-  .boxes .ord { grid-area: ord }
-  .boxes select { grid-area: sel }
-  .boxes .mins { grid-area: mins; justify-self: start }
-  .boxes .mins.fromRounds { width: auto; justify-content: flex-start; padding-left: 2px }
 }
 
 @media (max-width: 520px) {
@@ -2326,8 +2346,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   }
 }
 /* A finding's sentence and its bars: the bars of a row start on one line. */
-@supports (grid-template-rows: subgrid) {
-}
 
 /* ─────────────────────────────── motion ────────────────────────────── */
 
@@ -2409,8 +2427,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 .gymStrip.fine .gc { height: 18px }
 
 .homeGym { display: grid; gap: 20px; padding: clamp(24px, 2.8vw, 34px) }
-.homeGym .hgHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap }
-.homeGym .more { font-size: var(--t-2); color: var(--mute) }
 .homeGym .hgBody { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: end; justify-content: space-between }
 .homeGym .hgCon { display: grid; gap: 4px; margin: 0; max-width: 24em }
 .homeGym .hgCon b { font-family: var(--serif); font-size: clamp(44px, 5vw, 60px); font-weight: 500; line-height: 1; color: var(--b); font-variant-numeric: lining-nums }

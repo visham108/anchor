@@ -86,7 +86,7 @@ export function JournalLens({ range }: { range: Range }) {
 
       <Figure
         title="Words written, by week"
-        note="The same weeks, measured by length rather than count — a separate chart, because two scales never share one axis."
+        note="The same weeks, measured by length."
         table={
           <DataTable
             columns={[{ key: 'w', label: 'Week of', lead: true }, { key: 'd', label: 'Words' }]}
@@ -101,7 +101,7 @@ export function JournalLens({ range }: { range: Range }) {
           series={[{
             id: 'words',
             name: 'Words',
-            colour: 'var(--m)',
+            colour: 'var(--s)',
             area: true,
             points: weeks.map((w) => ({ x: w.key, y: w.words })),
           }]}

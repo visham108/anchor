@@ -53,7 +53,7 @@ test('every row of cards on Insights and Home is full, and its cards are one siz
     for (const lens of ['sadhana', 'day', 'catchup', 'gym', 'journal']) {
       for (const over of ['7', '30', '90']) {
         await page.goto(`/#/insights?lens=${lens}&over=${over}`)
-        await expect(page.getByRole('group', { name: 'Lens' }).locator('[aria-pressed=true]')).toBeVisible()
+        await expect(page.getByRole('group', { name: 'View' }).locator('[aria-pressed=true]')).toBeVisible()
         await expect(page.locator('.ins .card2').first()).toBeVisible()
         // The folded parts are laid out by the same rule, so open them too.
         await page.evaluate(() => document.querySelectorAll<HTMLDetailsElement>('details.tray').forEach((d) => { d.open = true }))
@@ -95,6 +95,8 @@ test('two plots side by side start on one line, though one caption runs longer',
   const card = (name: string) => page.locator('.card2', { has: page.getByRole('heading', { name }) })
   const [notes, words] = [card('Notes written, by week'), card('Words written, by week')]
   await expect(notes.locator('.fig2')).toBeVisible()
+  // The words' caption made to run on, as a longer one would.
+  await words.locator('.cap').evaluate((e) => { e.textContent = 'A caption that says a good deal more than the one beside it. '.repeat(3) })
   const heights = await Promise.all([notes, words].map((c) => c.locator('.cap').evaluate((e) => e.getBoundingClientRect().height)))
   expect(heights[1]!).toBeGreaterThan(heights[0]! + 8)
   const [a, b] = [(await notes.locator('.fig2').boundingBox())!, (await words.locator('.fig2').boundingBox())!]

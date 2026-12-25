@@ -29,11 +29,6 @@ export function isOffDay(day: Day, config: Config): boolean {
   return config.offDays.includes(weekday(day.date))
 }
 
-/** The japa time box's minimum on Ekādaśī, derived from the round target. */
-export function ekadasiJapaMinutes(config: Config): number {
-  return Math.round(config.japaEkadasiRounds * config.minutesPerRound)
-}
-
 /** The rounds that score full marks on this day. */
 export function japaRoundTarget(day: Day, config: Config): number {
   return day.type === 'ek' ? config.japaEkadasiRounds : config.japaRoundsTarget
@@ -62,6 +57,18 @@ export function target(activity: Activity, day: Day, config: Config): number {
 /** Minutes logged against an activity, rounded as the app displays them. */
 export function mins(activity: Activity, day: Day): number {
   return Math.round((day.log[activity.id] ?? 0) / 60)
+}
+
+/**
+ * A box's whole minutes on a day, read the one way every "was it met?" reads
+ * them: japa from its rounds when they are known, rounded as its minimum is.
+ * Twenty-five rounds are 187.5 minutes against a minimum shown as 188, and
+ * that is an Ekādaśī kept in full.
+ */
+export function givenMinutes(activity: Activity, day: Day, config: Config): number {
+  return activity.id === JAPA_ID && day.japaRounds != null
+    ? Math.round(day.japaRounds * config.minutesPerRound)
+    : mins(activity, day)
 }
 
 /**
@@ -130,11 +137,6 @@ export function isTracked(day: Day | undefined): boolean {
 
 export function anyProgram(p: MorningProgram): boolean {
   return Boolean(p.mangala || p.japaSession || p.guruPuja || p.bhagavatam || (p.minutes ?? 0) > 0)
-}
-
-export function allMet(activities: Activity[], day: Day, config: Config): boolean {
-  const live = activities.filter((a) => target(a, day, config) > 0)
-  return live.length > 0 && live.every((a) => met(a, day, config))
 }
 
 /** Minutes engaged per category. */

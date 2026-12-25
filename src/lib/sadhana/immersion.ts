@@ -84,15 +84,6 @@ export function immersionInputs(
   }
 }
 
-export function immersionForDay(
-  day: Day,
-  config: Config,
-  minutesOf: (id: string) => number,
-  activities: Activity[],
-): number {
-  return immersionPct(immersionInputs(day, config, minutesOf, activities), immersionBase(day, config))
-}
-
 /**
  * Each counted box and its minutes, read the one way every total reads them:
  * each enabled box, with japa from its rounds when they are known, so a day's

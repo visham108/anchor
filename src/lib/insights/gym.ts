@@ -1,4 +1,4 @@
-import { addDays, fromKey } from '../date'
+import { addDays, fromKey, weekStart } from '../date'
 import type { Activity, Day } from '../types'
 
 /** The gym box's id. */
@@ -78,12 +78,6 @@ export function firstGymDay(days: Record<string, Day>): string | null {
     if (((d.log?.[GYM_ID] ?? 0) > 0 || d.gymOff) && (!first || k < first)) first = k
   }
   return first
-}
-
-/** Monday of the week a day falls in. */
-export function weekStart(date: string): string {
-  const dow = (fromKey(date).getDay() + 6) % 7
-  return addDays(date, -dow)
 }
 
 const median = (xs: number[]) => {

@@ -3,7 +3,24 @@ import { formatDay, hm } from '../../lib/date'
 import type { Activity } from '../../lib/types'
 import type { Habit } from '../../lib/insights/routine'
 
-/** Pieces the Sādhana, Routine and Balance lenses share. */
+/** Pieces the Insights views share. */
+
+/** Everything outside sādhana — work, family, body and projects — has this one name wherever it is shown. */
+export const THE_REST = 'The rest'
+
+/**
+ * Nothing to count in the range. When today alone has something in it, that
+ * is said: today is never counted until it is over, so it is not nothing.
+ */
+export function NothingYet({ label, todayOnly }: { label: string; todayOnly: boolean }) {
+  return (
+    <p className="empty wide">
+      {todayOnly
+        ? 'Only today holds anything here so far, and a day is counted once it is over. Try a wider range, or come back tomorrow.'
+        : `Nothing was recorded in ${label}. Try a wider range.`}
+    </p>
+  )
+}
 
 /** "+25m", "−1h 10m": a change in time, with its sign. */
 export function signed(m: number): string {
@@ -35,8 +52,8 @@ export function BoxBar({ a, v, top, share }: { a: Pick<Activity, 'name' | 'categ
 
 /**
  * Habits: each box done at all, its rate, its usual amount and its runs, the
- * longest-untouched first. Shared by the Sādhana lens, for the spiritual
- * boxes, and the Routine lens, for the rest.
+ * longest-untouched first. Shared by the Sādhana view, for the spiritual
+ * boxes, and the Day view, for the rest.
  */
 export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit[]; from: string; rangeLabel: string; what: string }) {
   const used = habits.filter((h) => h.since)
@@ -49,7 +66,7 @@ export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit
   return (
     <Figure
       wide
-      title={slipping.length ? `${slipping[0]!.activity.name} has not been touched in ${slipping[0]!.daysSince} days` : used.length ? `Every ${what} box in use was touched in the last two days` : `No ${what} box was used in ${rangeLabel}`}
+      title={slipping.length ? `${slipping[0]!.activity.name} has not been touched in ${slipping[0]!.daysSince} days` : used.length ? `Every ${what} in use was touched in the last two days` : `No ${what} was used in ${rangeLabel}`}
       note="A habit here is a box done at all, not done to its minimum. A rest day does not break a run; a day without it when it was asked for does. Rates count from the day each box began."
       table={
         <DataTable

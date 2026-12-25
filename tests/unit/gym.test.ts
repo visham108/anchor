@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { firstGymDay, gymStats, weekStart } from '../../src/lib/insights/gym'
+import { firstGymDay, gymStats } from '../../src/lib/insights/gym'
 import { blankDay } from '../../src/lib/day'
-import { keysBetween } from '../../src/lib/date'
+import { keysBetween, weekStart } from '../../src/lib/date'
 import { DEFAULT_ACTIVITIES, type Day } from '../../src/lib/types'
 
 // A made-up fortnight, Monday 30 Nov to Sunday 13 Dec 2026; today is the 13th.

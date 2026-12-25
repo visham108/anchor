@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { blankDay } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Activity, type Day } from '../../src/lib/types'
-import { boxStats, byWeekday, categorySplit, engagedPerDay } from '../../src/lib/insights/boxes'
+import { boxStats, byWeekday, engagedPerDay } from '../../src/lib/insights/boxes'
 import { rangeDays, resolveRange, settledDays, spanLabel } from '../../src/lib/insights/range'
+import { windows } from '../../src/lib/home'
 import { dayRows } from '../../src/lib/insights/routine'
 import { nightMinutes, median, sadhanaSeries, sadhanaSummary } from '../../src/lib/insights/sadhana'
 
 const TODAY = '2026-12-08'
+
+/** Six finished days and today. */
+const WEEK = resolveRange('custom', TODAY, { from: '2026-12-02', to: TODAY })
 
 /** Two boxes is enough to test the arithmetic, and keeps the sums readable. */
 const BOXES: Activity[] = [
@@ -19,9 +23,9 @@ function days(entries: Record<string, Partial<Day>>): (date: string) => Day {
 }
 
 describe('ranges', () => {
-  it('counts a window back from today, today included', () => {
+  it('counts that many finished days back from today, and shows today beside them', () => {
     const r = resolveRange('7', TODAY)
-    expect(r.from).toBe('2026-12-02')
+    expect(r.from).toBe('2026-12-01')
     expect(r.to).toBe(TODAY)
   })
 
@@ -50,13 +54,21 @@ describe('ranges', () => {
 
   it('leaves today out of the settled days', () => {
     const settled = settledDays(resolveRange('7', TODAY), TODAY)
-    expect(settled).toHaveLength(6)
+    expect(settled).toHaveLength(7)
     expect(settled).not.toContain(TODAY)
+  })
+
+  it('counts the very days Home counts for the same number', () => {
+    for (const n of [7, 30, 90] as const) {
+      const home = settledDays(windows(TODAY, n).now, TODAY)
+      expect(settledDays(resolveRange(String(n) as '7' | '30' | '90', TODAY), TODAY)).toEqual(home)
+      expect(home).toHaveLength(n)
+    }
   })
 })
 
 describe('box statistics', () => {
-  const range = resolveRange('7', TODAY)
+  const range = WEEK
 
   it('counts a minimum as met only when it was reached', () => {
     const lookup = days({
@@ -110,16 +122,6 @@ describe('box statistics', () => {
     expect(reading.cells[0].state).toBe('partial')
   })
 
-  it('splits the time by category, to a whole', () => {
-    const lookup = days({ '2026-12-02': { log: { read: 60 * 60, gym: 20 * 60 } } })
-    const split = categorySplit(boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY))
-    const spiritual = split.find((s) => s.key === 's')!
-    const body = split.find((s) => s.key === 'b')!
-    expect(spiritual.minutes).toBe(60)
-    expect(body.minutes).toBe(20)
-    expect(spiritual.share + body.share).toBeCloseTo(1, 10)
-  })
-
   it('averages by weekday over tracked days only', () => {
     // 2026-12-02 is a Wednesday.
     const lookup = days({ '2026-12-02': { log: { read: 40 * 60 } } })
@@ -141,7 +143,7 @@ describe('box statistics', () => {
 })
 
 describe('sādhana statistics', () => {
-  const range = resolveRange('7', TODAY)
+  const range = WEEK
 
   it('reads a bedtime after midnight as late, not early', () => {
     expect(nightMinutes('23:00')).toBe(23 * 60)
@@ -181,7 +183,7 @@ describe('sādhana statistics', () => {
     expect(summary.medianRounds).toBe(16)
   })
 
-  it('counts the bloop-free run back from the latest logged day', () => {
+  it('counts the days with a bloop', () => {
     const lookup = days({
       '2026-12-04': { japaRounds: 16, blooped: true },
       '2026-12-05': { japaRounds: 16 },
@@ -190,7 +192,6 @@ describe('sādhana statistics', () => {
     })
     const summary = sadhanaSummary(sadhanaSeries(DEFAULT_ACTIVITIES, lookup, DEFAULT_CONFIG, range, TODAY))
     expect(summary.bloopDays).toBe(1)
-    expect(summary.bloopFreeRun).toBe(3)
   })
 
   it('moves the round target on Ekādaśī', () => {
@@ -203,7 +204,7 @@ describe('sādhana statistics', () => {
 })
 
 describe('what the review found in Insights', () => {
-  const range = resolveRange('7', TODAY)
+  const range = WEEK
 
   it('leaves today out of a box’s totals as well as its counts', () => {
     const lookup = days({ '2026-12-02': { log: { read: 40 * 60 } }, [TODAY]: { log: { read: 90 * 60 } } })

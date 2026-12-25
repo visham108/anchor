@@ -259,7 +259,7 @@ describe('quick stretches', () => {
     expect(r.map((x) => [x.id, x.count])).toEqual([
       ['any', 6], ['week', 2], ['month', 3], ['thisday', 3], ['2026', 3], ['2025', 2], ['2024', 1],
     ])
-    expect(r.find((x) => x.id === 'week')).toMatchObject({ from: '2026-12-07', to: today })
+    expect(r.find((x) => x.id === 'week')).toMatchObject({ from: '2026-12-06', to: today })
     // This year runs only to today, so the date box never holds a day to come.
     expect(r.find((x) => x.id === '2026')).toMatchObject({ from: '2026-01-01', to: today })
     expect(r.find((x) => x.id === '2025')).toMatchObject({ from: '2025-01-01', to: '2025-12-31' })

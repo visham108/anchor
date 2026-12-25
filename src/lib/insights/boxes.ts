@@ -1,4 +1,4 @@
-import type { Activity, CategoryKey, Config, Day } from '../types'
+import type { Activity, Config, Day } from '../types'
 import { weekday, WEEKDAY_NAMES } from '../date'
 import { isTracked, met, mins, minutesReader, prog, target } from '../day'
 import { overlapMinutes } from '../sadhana/immersion'
@@ -121,18 +121,6 @@ export function boxStats(
     })
 }
 
-/** Where the time went, by category, over the whole range. */
-export function categorySplit(stats: BoxStat[]): Array<{ key: CategoryKey; minutes: number; share: number }> {
-  const totals: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
-  for (const s of stats) totals[s.activity.category] += s.totalMinutes
-  const sum = Object.values(totals).reduce((a, b) => a + b, 0)
-  return (Object.keys(totals) as CategoryKey[]).map((key) => ({
-    key,
-    minutes: totals[key],
-    share: sum ? totals[key] / sum : 0,
-  }))
-}
-
 export interface DayTotal {
   date: string
   minutes: number
@@ -183,47 +171,4 @@ export function byWeekday(totals: DayTotal[]): Array<{ weekday: number; name: st
 /** Days in the range that carry anything at all, today excluded. */
 export function trackedCount(totals: DayTotal[]): number {
   return totals.filter((t) => t.tracked && !t.isToday).length
-}
-
-const CATEGORY_KEYS: CategoryKey[] = ['s', 'm', 'f', 'b', 'p']
-
-export interface RoutineDay {
-  date: string
-  isToday: boolean
-  tracked: boolean
-  /** Minutes by category. */
-  byCategory: Record<CategoryKey, number>
-  minutes: number
-}
-
-/** Each day's time by category. */
-export function routineDays(
-  activities: Activity[],
-  dayFor: DayLookup,
-  range: Range,
-  today: string,
-): RoutineDay[] {
-  const live = activities.filter((a) => a.enabled)
-  return rangeDays(range).map((date) => {
-    const day = dayFor(date)
-    const byCategory: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
-    for (const a of live) byCategory[a.category] += mins(a, day)
-    return {
-      date,
-      isToday: date === today,
-      tracked: isTracked(day),
-      byCategory,
-      minutes: CATEGORY_KEYS.reduce((s, k) => s + byCategory[k], 0),
-    }
-  })
-}
-
-/** A recorded day's average by category, for each day of the week, Monday first. */
-export function weekdayByCategory(days: RoutineDay[]): Array<{ weekday: number; name: string; days: number; byCategory: Record<CategoryKey, number> }> {
-  return [1, 2, 3, 4, 5, 6, 0].map((w) => {
-    const on = days.filter((d) => d.tracked && !d.isToday && weekday(d.date) === w)
-    const byCategory: Record<CategoryKey, number> = { s: 0, m: 0, f: 0, b: 0, p: 0 }
-    for (const k of CATEGORY_KEYS) byCategory[k] = on.length ? on.reduce((s, d) => s + d.byCategory[k], 0) / on.length : 0
-    return { weekday: w, name: WEEKDAY_NAMES[w], days: on.length, byCategory }
-  })
 }

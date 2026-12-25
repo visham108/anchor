@@ -26,13 +26,16 @@ export interface BadgeDef {
   /** Consecutive qualifying days needed. */
   days: number
   description: string
-  qualifies: (d: BadgeDay, devoteeType: DevoteeType) => boolean
+  qualifies: (d: BadgeDay, config: SealConfig) => boolean
 }
+
+/** The settings a seal reads. */
+export type SealConfig = Pick<Config, 'devoteeType' | 'japaRoundsTarget'>
 
 const SEVA_FULL: Record<DevoteeType, number> = { temple: 360, grhastha: 60 }
 
-/** In display order, easiest first. */
-export const BADGES: BadgeDef[] = [
+/** In display order, easiest first. The chanting seal asks for the daily rounds set in Settings, sixteen unless changed. */
+export const badgesFor = (config: SealConfig): BadgeDef[] => [
   {
     id: 'brahma-muhurta',
     emoji: '🌅',
@@ -57,15 +60,15 @@ export const BADGES: BadgeDef[] = [
     name: 'Sevā Superstar',
     days: 10,
     description: 'Full sevā every day for ten days',
-    qualifies: (d, t) => d.sevaMinutes >= SEVA_FULL[t],
+    qualifies: (d, c) => d.sevaMinutes >= SEVA_FULL[c.devoteeType],
   },
   {
     id: 'consistent-chanter',
     emoji: '📿',
     name: 'Consistent Chanter',
     days: 14,
-    description: 'Sixteen rounds or more, fourteen days running',
-    qualifies: (d) => d.japaRounds >= 16,
+    description: `${config.japaRoundsTarget === 16 ? 'Sixteen' : config.japaRoundsTarget} rounds or more, fourteen days running`,
+    qualifies: (d, c) => d.japaRounds >= c.japaRoundsTarget,
   },
   {
     id: 'sravanam-kirtanam',
@@ -131,7 +134,7 @@ export const ACTIVE_GRACE_DAYS = 2
 export function evaluateBadge(
   def: BadgeDef,
   days: BadgeDay[],
-  devoteeType: DevoteeType,
+  config: SealConfig,
   today: string,
 ): BadgeStatus {
   let run = 0
@@ -143,7 +146,7 @@ export function evaluateBadge(
 
   for (const d of days) {
     const consecutive = prev != null && daysBetween(prev, d.date) === 1
-    const ok = def.qualifies(d, devoteeType)
+    const ok = def.qualifies(d, config)
 
     if (!ok) {
       run = 0
@@ -179,9 +182,9 @@ export function evaluateBadge(
   }
 }
 
-export function evaluateBadges(days: BadgeDay[], devoteeType: DevoteeType, today: string): BadgeStatus[] {
+export function evaluateBadges(days: BadgeDay[], config: SealConfig, today: string): BadgeStatus[] {
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date))
-  return BADGES.map((def) => evaluateBadge(def, sorted, devoteeType, today))
+  return badgesFor(config).map((def) => evaluateBadge(def, sorted, config, today))
 }
 
 /**

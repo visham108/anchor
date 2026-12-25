@@ -1,6 +1,6 @@
 import type { Activity, Config, Day } from '../types'
 import { daysBetween, hm } from '../date'
-import { isOffDay, mins, target } from '../day'
+import { givenMinutes as given, isOffDay, target } from '../day'
 import { plural } from '../plural'
 import { GYM_ID } from './gym'
 import { rangeDays, resolveRange, settledDays, type Range } from './range'
@@ -39,9 +39,13 @@ export interface BoxLedger {
   lapsed: boolean
 }
 
-/** Minutes in a box; japa from its rounds when they are known, as the other lenses read it. */
-function given(a: Activity, day: Day, config: Config): number {
-  return a.id === 'japa' && day.japaRounds != null ? day.japaRounds * config.minutesPerRound : mins(a, day)
+/** The first day a box ever held time, or null if it never has: what is asked of it is counted from here. */
+export function firstHeld(a: Activity, stored: Record<string, Day>, config: Config, today: string): string | null {
+  let first: string | null = null
+  for (const [date, day] of Object.entries(stored)) {
+    if (date <= today && (!first || date < first) && given(a, day, config) > 0) first = date
+  }
+  return first
 }
 
 /** A box over some days: its asks, and all the time in it. */
@@ -78,7 +82,7 @@ export function boxLedgers(
   today: string,
 ): BoxLedger[] {
   const dates = settledDays(range, today).filter((d) => d < today)
-  const before = range.preset === 'all' ? [] : windowBefore(rangeDays(range))
+  const before = range.preset === 'all' ? [] : windowBefore(rangeDays(range), today)
   const kept = Object.keys(stored).filter((d) => d <= today).sort()
 
   const out: BoxLedger[] = []

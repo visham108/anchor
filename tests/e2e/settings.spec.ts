@@ -122,7 +122,7 @@ test('both exports merge, and the overlap agrees', async ({ page }) => {
   // And the history is readable: a year's worth, not ten days. A year draws
   // a cell per box per day — four thousand of them — so this one gets room.
   await page.goto('/#/insights')
-  await page.getByRole('group', { name: 'Lens' }).getByRole('button', { name: 'Day', exact: true }).click()
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Day', exact: true }).click()
   await page.getByRole('group', { name: 'Range' }).getByRole('button', { name: 'This year' }).click()
   await expect(page.getByText(/given across 34\d of 34\d days/)).toBeVisible({ timeout: 20_000 })
 })
@@ -370,4 +370,16 @@ test('light or dark is one tap from any page, and is remembered', async ({ page 
   await expect(root).not.toHaveAttribute('data-theme', /./)
   await expect(page.locator('meta[name="theme-color"][media*="light"]')).toHaveAttribute('content', '#f3f4f8')
   await expect(page.locator('meta[name="theme-color"][media*="dark"]')).toHaveAttribute('content', '#0a0f1e')
+})
+
+test('a box name is never cut short, whatever room the list has', async ({ page }) => {
+  await page.goto('/#/settings')
+  await expect(page.locator('.boxes .nm').first()).toBeVisible()
+  // Beside the contents, under them, and the phone: each step of the layout, and both sides of it.
+  for (const width of [1440, 1280, 1100, 1041, 1040, 900, 820, 768, 720, 719, 390, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => page.locator('.boxes .nm').evaluateAll((all) =>
+      all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => (e as HTMLInputElement).value)), { message: `names cut at ${width}` }).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}`).toBe(true)
+  }
 })

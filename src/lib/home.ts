@@ -1,10 +1,12 @@
 import { CATEGORIES, type Activity, type CategoryKey, type Config, type Day } from './types'
 import { addDays, daysBetween, fromMinutes } from './date'
-import { isTracked, japaRoundTarget, met, minutesReader, target } from './day'
+import { budget, givenMinutes, isTracked, japaRoundTarget, met, minutesReader, target, toward } from './day'
+import { percent } from './percent'
 import { scoreDay, barometerTier, type BarometerTier } from './sadhana/scoring'
 import { sadhanaShare } from './sadhana/immersion'
 import { median, sadhanaSummary, type SadhanaRow } from './insights/sadhana'
-import { dayRows, habits, whatChanged, type DayRow } from './insights/routine'
+import { firstHeld } from './insights/catchup'
+import { dayRows, habits, type DayRow } from './insights/routine'
 import { evaluateBadges, type BadgeDay, type BadgeStatus } from './sadhana/badges'
 import { rangeDays, type Range } from './insights/range'
 import type { VaisnavaCalendar } from './calendar'
@@ -129,12 +131,6 @@ export function japaRun(dayFor: (date: string) => Day, config: Config, today: st
   return n
 }
 
-/**
- * Whole days since the last bloop: 0 when today is one, 1 when it was
- * yesterday. A day left unlogged is not a bloop, so it does not end the
- * stretch. With no bloop in reach, it counts from the first day kept, and
- * with nothing kept at all there is nothing to say (null).
- */
 /** The date of the most recent bloop within reach, or null when there is none. */
 export function lastBloop(dayFor: (date: string) => Day, today: string): string | null {
   for (let i = 0; i <= RUN_LIMIT; i++) {
@@ -144,6 +140,13 @@ export function lastBloop(dayFor: (date: string) => Day, today: string): string 
   return null
 }
 
+/**
+ * Whole days since the last bloop: 0 when today is one, 1 when it was
+ * yesterday. A day left unlogged is not a bloop, so it does not end the
+ * stretch. With no bloop in reach, it counts from the first day kept, and
+ * with nothing kept at all there is nothing to say (null). Home and the
+ * Sādhana view both show this one count.
+ */
 export function bloopFreeRun(dayFor: (date: string) => Day, today: string): number | null {
   let first: number | null = null
   for (let i = 0; i <= RUN_LIMIT; i++) {
@@ -173,16 +176,19 @@ export function standouts(
   activities: Activity[],
   dayFor: (date: string) => Day,
   config: Config,
+  /** The overview of the same window, so a change here is the change shown there. */
+  over: Overview | null,
   calendar: VaisnavaCalendar | null,
-  range: { now: Range; before: Range },
+  range: Range,
   today: string,
 ): Standout[] {
   const out: Standout[] = []
-  const now = dayRows(activities, dayFor, config, rangeDays(range.now), today)
-  const before = dayRows(activities, dayFor, config, rangeDays(range.before), today)
+  const now = dayRows(activities, dayFor, config, rangeDays(range), today)
 
-  const change = whatChanged(activities, now, before)
-  const mover = change?.boxes.filter((b) => Math.abs(b.delta) >= MOVER_MIN).sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta))[0]
+  const change = over?.before == null ? [] : [...over.sadhana, ...over.routine].map((b) => ({
+    activity: b.activity, now: b.perDay, delta: b.perDay - (b.before ?? 0), isNew: !b.before && b.perDay > 0,
+  }))
+  const mover = change.filter((b) => Math.abs(b.delta) >= MOVER_MIN).sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta))[0]
   if (mover) out.push({ kind: 'mover', name: mover.activity.name, delta: mover.delta, now: mover.now, isNew: mover.isNew })
 
   const quiet = habits(activities, now, today)
@@ -235,6 +241,8 @@ export interface TodayState {
   /** Boxes asked for today, and those met. */
   asked: number
   met: number
+  /** Of the time those minimums ask, the share done, as Today's ring says it. */
+  pct: number
   score: number | null
   rounds: number | null
   roundTarget: number
@@ -253,6 +261,7 @@ export function todayState(activities: Activity[], day: Day, config: Config): To
     logged,
     asked: asked.length,
     met: done,
+    pct: asked.length ? percent(toward(live, day, config), budget(live, day, config)) : 100,
     score: logged ? scoreDay(day, config, minutesReader(live, day)).overall : null,
     rounds: day.japaRounds,
     roundTarget,
@@ -269,7 +278,7 @@ export function todayState(activities: Activity[], day: Day, config: Config): To
  * first. When nothing is under way, the live ones, so a kept seal is seen.
  */
 export function sealsInReach(history: BadgeDay[], config: Config, today: string, limit = 3): BadgeStatus[] {
-  const all = evaluateBadges(history, config.devoteeType, today)
+  const all = evaluateBadges(history, config, today)
   const going = all
     .filter((s) => s.currentRun > 0 && s.currentRun < s.def.days && daysBetween(history[history.length - 1]?.date ?? today, today) <= 2)
     .sort((x, y) => y.currentRun / y.def.days - x.currentRun / x.def.days)
@@ -281,14 +290,16 @@ export function sealsInReach(history: BadgeDay[], config: Config, today: string,
 
 export interface BoxFigure {
   activity: Activity
-  /** Minutes a day, on the days counted. */
+  /** Minutes a day, over every past day from the first it ever held time. */
   perDay: number
   before: number | null
-  /** The minimum asked, on average over the same days. */
+  /** The minimum, on average over the days it was asked. */
   minimum: number
   /** Days the minimum was met, of the days it was asked. */
   metDays: number
   askedDays: number
+  /** The first day it ever held time. */
+  since: string | null
 }
 
 export interface CategoryFigure {
@@ -299,14 +310,19 @@ export interface CategoryFigure {
 }
 
 export interface Overview {
-  /** Settled days with something recorded. */
+  /** Past days in the window, and how many of them were filled in. */
   days: number
-  /** Everything given, a day. */
+  filled: number
+  /** Everything given, a day, with time done in two boxes at once counted once. */
   perDay: number
+  /** That shared time, a day: the categories below add up to this much more. */
+  shared: number
   before: number | null
   categories: CategoryFigure[]
   sadhana: BoxFigure[]
   routine: BoxFigure[]
+  /** A box shown began part-way through, so its row can read higher than its category. */
+  begunLater: boolean
   /** Hours slept, as minutes: the middle night. */
   sleep: number | null
   sleepBefore: number | null
@@ -326,80 +342,88 @@ function slept(r: DayRow): number | null {
 
 /**
  * How an average day is spent over the window, and the stretch before.
- * Sādhana is averaged over every settled day with a record. The routine is
- * averaged only from the first day any routine box was kept, so months
- * brought in with sādhana alone do not read as days without work or family.
+ *
+ * One rule for the whole page: every past day counts, and a day not filled in
+ * counts as nothing given, exactly as the Immersion card and the score read
+ * it. So the time given and the sādhana here are the same figures as there.
+ * A box is averaged, and asked for, from the first day it ever held time, as
+ * in Catch up: a box begun last week is not judged by the weeks before it.
  */
 export function overview(
   activities: Activity[],
+  stored: Record<string, Day>,
   dayFor: (date: string) => Day,
   config: Config,
   range: { now: Range; before: Range },
   today: string,
 ): Overview | null {
   const live = activities.filter((a) => a.enabled)
-  const settle = (rs: DayRow[]) => rs.filter((r) => r.tracked && !r.isToday)
-  const now = settle(dayRows(activities, dayFor, config, rangeDays(range.now), today))
-  const before = settle(dayRows(activities, dayFor, config, rangeDays(range.before), today))
-  if (!now.length) return null
-
-  const restSince = [...before, ...now].find((r) => r.rest > 0)?.date ?? null
-  const counted = (rs: DayRow[], a: Activity) => (a.category === 's' ? rs : restSince ? rs.filter((r) => r.date >= restSince) : [])
+  const over = (r: Range) => dayRows(activities, dayFor, config, rangeDays(r), today).filter((x) => !x.isToday)
+  const now = over(range.now)
+  const before = over(range.before)
+  const filled = now.filter((r) => r.tracked).length
+  if (!filled) return null
+  const hadBefore = before.some((r) => r.tracked)
   const avg = (xs: number[]) => (xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : null)
-  const perBox = (rs: DayRow[], a: Activity) => avg(counted(rs, a).map((r) => r.byBox[a.id] ?? 0))
+  const since = new Map(live.map((a) => [a.id, firstHeld(a, stored, config, today)]))
+  const from = (rs: DayRow[], a: Activity) => {
+    const first = since.get(a.id)
+    return first ? rs.filter((r) => r.date >= first) : []
+  }
 
   let asked = 0
   let kept = 0
   const boxes: BoxFigure[] = live.map((a) => {
-    const rs = counted(now, a)
+    const rs = from(now, a)
     let minimum = 0
     let metDays = 0
     let askedDays = 0
     for (const r of rs) {
-      const t = target(a, dayFor(r.date), config)
+      const day = dayFor(r.date)
+      const t = target(a, day, config)
+      if (!t) continue
       minimum += t
-      if (t > 0) {
-        askedDays++
-        if ((r.byBox[a.id] ?? 0) >= t) metDays++
-      }
+      askedDays++
+      if (givenMinutes(a, day, config) >= t) metDays++
     }
     asked += askedDays
     kept += metDays
     return {
       activity: a,
-      perDay: perBox(now, a) ?? 0,
-      before: perBox(before, a),
-      minimum: rs.length ? minimum / rs.length : 0,
+      perDay: avg(rs.map((r) => r.byBox[a.id] ?? 0)) ?? 0,
+      before: hadBefore ? avg(from(before, a).map((r) => r.byBox[a.id] ?? 0)) : null,
+      minimum: askedDays ? minimum / askedDays : 0,
       metDays,
       askedDays,
+      since: since.get(a.id) ?? null,
     }
   })
   // A box neither used nor asked for in the window says nothing here.
   const shown = boxes.filter((b) => b.perDay > 0 || b.askedDays > 0).sort((x, y) => y.perDay - x.perDay)
 
-  const keys = (Object.keys(CATEGORIES) as CategoryKey[]).filter((k) => live.some((a) => a.category === k))
-  const categories = keys
-    .map((key) => {
-      const own = boxes.filter((b) => b.activity.category === key)
-      const beforeAll = own.map((b) => b.before)
-      return {
-        key,
-        name: CATEGORIES[key],
-        perDay: own.reduce((t, b) => t + b.perDay, 0),
-        before: beforeAll.every((v) => v == null) ? null : beforeAll.reduce<number>((t, v) => t + (v ?? 0), 0),
-      }
-    })
+  const inCategory = (rs: DayRow[], key: CategoryKey) =>
+    avg(rs.map((r) => live.reduce((t, a) => t + (a.category === key ? r.byBox[a.id] ?? 0 : 0), 0))) ?? 0
+  const categories = (Object.keys(CATEGORIES) as CategoryKey[])
+    .map((key) => ({
+      key,
+      name: CATEGORIES[key],
+      perDay: inCategory(now, key),
+      // Nothing in it had begun by then: it is new, not up from nothing.
+      before: hadBefore && boxes.some((b) => b.activity.category === key && b.before != null) ? inCategory(before, key) : null,
+    }))
     .filter((c) => c.perDay > 0)
-  const sum = (cs: Array<number | null>) => (cs.every((v) => v == null) ? null : cs.reduce<number>((t, v) => t + (v ?? 0), 0))
   const sleeps = (rs: DayRow[]) => median(rs.map(slept).filter((m): m is number => m != null))
 
   return {
     days: now.length,
-    perDay: categories.reduce((t, c) => t + c.perDay, 0),
-    before: before.length ? sum(categories.map((c) => c.before)) : null,
+    filled,
+    perDay: avg(now.map((r) => r.minutes)) ?? 0,
+    shared: avg(now.map((r) => r.shared)) ?? 0,
+    before: hadBefore ? avg(before.map((r) => r.minutes)) : null,
     categories,
     sadhana: shown.filter((b) => b.activity.category === 's'),
     routine: shown.filter((b) => b.activity.category !== 's'),
+    begunLater: shown.some((b) => b.since != null && b.since > now[0]!.date),
     sleep: sleeps(now),
     sleepBefore: sleeps(before),
     metShare: asked ? (kept / asked) * 100 : null,
