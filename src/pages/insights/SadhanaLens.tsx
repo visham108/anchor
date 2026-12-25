@@ -189,6 +189,7 @@ export function SadhanaLens({ range }: { range: Range }) {
       <Reveal className="wide tray" summary="More on the score">
         <div className="ins inner">
           <Figure
+            wide
             title="Score"
             note={`The sādhana score, ${grainWord}, with its highest, lowest and average marked. A day with nothing recorded counts as zero in the average and is a gap in the line; the hollow point is today, still being written.`}
             table={
@@ -327,6 +328,7 @@ export function SadhanaLens({ range }: { range: Range }) {
       <Reveal className="wide tray" summary="More on time: immersion and each practice, over the range">
         <div className="ins inner">
           <Figure
+            wide
             title="Immersion"
             note={`Total and sādhana immersion, ${grainWord}. The marks name the highest and lowest sādhana immersion; the dotted line is its average.`}
             table={

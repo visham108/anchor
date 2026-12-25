@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Circle, CircleCheck, Lock, LockOpen } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Circle, CircleCheck, Lock, LockOpen, Minus, Plus } from 'lucide-react'
 import { Mala, tallyCategories } from '../components/Mala'
 import {
   JapaStrand, MorningProgramLamps, ScoreCard, WakeAndBed,
@@ -611,6 +611,10 @@ function Entry({
   const japa = a.id === JAPA_ID && config.minutesPerRound > 0
   const perRound = config.minutesPerRound
   const set = (n: number) => onChange((d) => (japa ? withJapaMinutes(d, n, config) : withMinutes(d, a.id, n)))
+  // The thread ends half as far again as the minimum; these go on past it.
+  const stepBy = japa ? perRound : 5
+  const stepSays = japa ? '1 round' : '5 minutes'
+  const given = japa ? exactMinutes(a.id, day) : m
 
   // Time in this box spent alongside another: all of it, or so many minutes.
   const par = day.parallel?.[a.id]
@@ -639,6 +643,15 @@ function Entry({
       <Thread value={m} target={t} onSet={set} />
 
       <div className="eVal">
+        <button
+          type="button"
+          className="eStep less"
+          aria-label={`${stepSays} less, ${a.name}`}
+          disabled={given <= 0}
+          onClick={() => set(Math.max(0, given - stepBy))}
+        >
+          <Minus size={16} aria-hidden="true" />
+        </button>
         <NumberField
           id={`box-${a.id}`}
           className="eIn"
@@ -650,6 +663,15 @@ function Entry({
           onChange={(n) => set(n ?? 0)}
           onEnter={onEnter}
         />
+        <button
+          type="button"
+          className="eStep more"
+          aria-label={`${stepSays} more, ${a.name}`}
+          disabled={given + stepBy > BOX_MAX_MINUTES}
+          onClick={() => set(given + stepBy)}
+        >
+          <Plus size={16} aria-hidden="true" />
+        </button>
         <span className="eOf">{resting ? 'min' : `of ${t} min`}</span>
       </div>
 

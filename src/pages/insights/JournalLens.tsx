@@ -27,6 +27,9 @@ export function JournalLens({ range }: { range: Range }) {
     return <p className="empty wide">Nothing was written in {range.label}. Try a wider range.</p>
   }
 
+  // The tags and their months stand side by side; without the months, the tags take the row.
+  const byMonth = months.length > 2 && top.length > 0
+
   return (
     <>
       <Figure
@@ -106,6 +109,7 @@ export function JournalLens({ range }: { range: Range }) {
       </Figure>
 
       <Figure
+        wide={!byMonth}
         title={tags[0] ? `#${tags[0].tag} is what you write about most` : 'Tags'}
         note="Every tag used in the range, commonest first."
         table={
@@ -128,7 +132,7 @@ export function JournalLens({ range }: { range: Range }) {
         />
       </Figure>
 
-      {months.length > 2 && top.length > 0 && (
+      {byMonth && (
         <Figure
           title="What held your attention, month by month"
           note="The five commonest tags, counted in each month of the range."

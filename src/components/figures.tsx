@@ -256,10 +256,22 @@ export function Radar({ points, colour = 'var(--s)', format, height = 300 }: {
 
 const SPAD = { top: 14, right: 16, bottom: 26 }
 
+/** The number of columns that leaves the last row full, or as nearly full as can be. */
+export function evenColumns(count: number, choices: number[]): number {
+  const filled = (c: number) => ((count - 1) % c + 1) / c
+  return choices.reduce((best, c) => (filled(c) > filled(best) ? c : best))
+}
+
 /** A row of figures with a label under each — the period at a glance. */
 export function Tiles({ items }: { items: Array<{ key: string; value: string; label: string; note?: string; lit?: boolean }> }) {
   return (
-    <div className="tiles">
+    <div
+      className="tiles"
+      style={{
+        ['--cols' as string]: evenColumns(items.length, [5, 4, 6, 3]),
+        ['--colsMid' as string]: evenColumns(items.length, [4, 3, 5]),
+      }}
+    >
       {items.map((t) => (
         <div className={t.lit ? 'tile lit' : 'tile'} key={t.key}>
           <b>{t.value}</b>

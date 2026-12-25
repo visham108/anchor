@@ -122,6 +122,7 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
   // A long note keeps its first sentence in view and folds the rest under (i),
   // so a chart is read before its small print.
   const [lead, more] = typeof note === 'string' ? splitNote(note) : [note, null]
+  const lastWord = String(lead).lastIndexOf(' ') + 1
   return (
     <section className={`card2${wide ? ' wide' : ''}${flex ? ' flex' : ''}`}>
       <div className="hd3">
@@ -129,16 +130,21 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
           <h3>{title}</h3>
           {lead && (
             <p className="cap">
-              {lead}
-              {more && <Info label={title}>{more}</Info>}
+              {/* The mark is held to the last word, so it never falls on a line of its own. */}
+              {more ? (
+                <>
+                  {String(lead).slice(0, lastWord)}
+                  <span className="hold">{String(lead).slice(lastWord)}<Info label={title}>{more}</Info></span>
+                </>
+              ) : lead}
             </p>
           )}
         </div>
         {aside && <div className="row" style={{ flexWrap: 'nowrap' }}>{aside}</div>}
       </div>
-      {/* One body under one header: a pair of cards side by side shares both rows. */}
+      {/* Header, picture, numbers: a pair of cards side by side shares all three rows. */}
       <div className="fbody">
-        {children}
+        <div className="fmain">{children}</div>
         {table && (
           <Reveal className="numbers" summary="Show the numbers">
             <TableName.Provider value={`The numbers: ${title}`}>{table}</TableName.Provider>

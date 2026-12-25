@@ -110,7 +110,7 @@ test('figures side by side stay level when one label wraps', async ({ page }, in
   for (const part of ['b', 'small']) expect(Math.abs((await top(name, part)) - (await top(beside, part)))).toBeLessThan(1.5)
 })
 
-test('on a wide screen, two charts side by side start their plots on one line', async ({ page }, info) => {
+test('on a wide screen, the score takes the row and the two cards under it share theirs', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'On a phone the charts stand one above the other.')
   await page.goto('/#/settings')
   await page.getByLabel('A file to bring in').setInputFiles(fileURLToPath(new URL('../fixtures/sadhana-sample.csv', import.meta.url)))
@@ -120,16 +120,15 @@ test('on a wide screen, two charts side by side start their plots on one line', 
 
   await openInsights(page, 'Sādhana')
   await page.getByText('More on the score').click()
-  // The Score's caption runs longer than the weekdays' beside it.
   const score = page.locator('.card2', { has: page.getByRole('heading', { name: 'Score', exact: true }) })
   const weekdays = page.locator('.card2', { hasText: 'scores highest' })
-  const [a, b] = [await score.locator('.fig2').first().boundingBox(), await weekdays.locator('.fig2').first().boundingBox()]
-  expect(a && b).toBeTruthy()
-  expect(Math.abs(a!.y - b!.y)).toBeLessThan(1.5)
-  expect(Math.abs(a!.height - b!.height)).toBeLessThan(1.5)
+  const bhakti = page.locator('.card2', { hasText: 'of the bhakti points' })
 
-  // And the two cards share their row, half each.
-  const [c, d] = [await score.boundingBox(), await weekdays.boundingBox()]
+  // The two share their row, half each, and end where the score's card ends.
+  const [c, d, whole] = [await weekdays.boundingBox(), await bhakti.boundingBox(), await score.boundingBox()]
+  expect(Math.abs(c!.x - whole!.x)).toBeLessThan(1.5)
+  expect(Math.abs(d!.x + d!.width - whole!.x - whole!.width)).toBeLessThan(1.5)
+  expect(Math.abs(c!.height - d!.height)).toBeLessThan(1.5)
   expect(Math.abs(c!.y - d!.y)).toBeLessThan(1.5)
   expect(Math.abs(c!.width - d!.width)).toBeLessThan(1.5)
   expect(d!.x).toBeGreaterThan(c!.x + c!.width)

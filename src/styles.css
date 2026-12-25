@@ -1094,7 +1094,7 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .ledger { list-style: none; margin: 0; padding: 0 }
 .entry {
   display: grid; align-items: center; column-gap: clamp(14px, 2vw, 28px);
-  grid-template-columns: minmax(0, 13em) minmax(0, 1fr) 5.4em minmax(0, 14em) 7.4em;
+  grid-template-columns: minmax(0, 13em) minmax(0, 1fr) auto minmax(0, 14em) 7.4em;
   grid-template-areas: "name thread val stat acts";
   padding: 12px 0; border-bottom: 1px solid var(--line);
 }
@@ -1103,17 +1103,30 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
 .eName .nm { font-size: 15px; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .eName .ds { font-size: 12.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .entry.off .eName .nm { color: var(--mute) }
-.eVal { grid-area: val; display: grid; justify-items: end }
+.eVal {
+  grid-area: val; display: grid; align-items: center; justify-items: center; column-gap: 4px;
+  grid-template-columns: auto 5em auto; grid-template-areas: "less num more" ". of .";
+}
+/* Less and more, either side of the number: they carry on where the thread ends. */
+.eStep {
+  width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 50%;
+  color: var(--mute); background: var(--track); touch-action: manipulation;
+}
+.eStep.less { grid-area: less }
+.eStep.more { grid-area: more }
+@media (hover: hover) {
+  .eStep:hover:not([disabled]) { border: 0; color: var(--ink); background: color-mix(in srgb, var(--c) 18%, var(--track)) }
+}
 input.eIn {
-  width: 100%; height: 40px; min-height: 0; padding: 0 6px; border: 0; border-radius: 10px;
-  background: transparent; text-align: right;
+  grid-area: num; width: 100%; height: 40px; min-height: 0; padding: 0 2px; border: 0; border-radius: 10px;
+  background: transparent; text-align: center;
   font-family: var(--serif); font-size: 36px; font-weight: 500; line-height: 1;
   font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em;
 }
 input.eIn:hover { background: var(--track) }
 /* Japa keeps half minutes (a round is 7.5), so its figure runs a digit longer. */
 .entry.japa input.eIn { font-size: 27px; letter-spacing: -.02em }
-.eOf { margin-top: -2px; padding-right: 6px; font-size: 12px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums }
+.eOf { grid-area: of; margin-top: -2px; font-size: 12px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums }
 .eStat { grid-area: stat; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums }
 .eStat.met { color: var(--ink) }
 .eStat.gold { color: var(--gold) }
@@ -1443,16 +1456,30 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .kpi .kd.up svg { fill: var(--gold) }
 .kpi .kd.down svg { fill: var(--danger) }
 /* The two quieter figures: name, figure and what it means on one line. */
-.kpis > li:nth-child(n+4) .kpi {
-  grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: baseline;
-  column-gap: 16px; row-gap: 2px; padding-block: 18px 20px;
+@media (max-width: 1040px) {
+  .kpis > li:nth-child(n+4) .kpi {
+    grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; align-items: baseline;
+    column-gap: 16px; row-gap: 2px; padding-block: 18px 20px;
+  }
+  .kpis > li:nth-child(n+4) .kpi .kl { grid-column: 1; grid-row: 1 / 3; align-self: center; min-width: 8em }
+  .kpis > li:nth-child(n+4) .kpi .kv { grid-column: 2; grid-row: 1 / 3; align-self: center }
+  .kpis > li:nth-child(n+4) .kpi .kv b { font-size: clamp(30px, 2.6vw, 36px) }
+  .kpis > li:nth-child(n+4) .kpi .ks { grid-column: 3; grid-row: 1 }
+  .kpis > li:nth-child(n+4) .kpi .kd { grid-column: 3; grid-row: 2; align-self: start }
+  .kpis > li:nth-child(n+4) .spark { display: none }
 }
-.kpis > li:nth-child(n+4) .kpi .kl { grid-column: 1; grid-row: 1 / 3; align-self: center; min-width: 8em }
-.kpis > li:nth-child(n+4) .kpi .kv { grid-column: 2; grid-row: 1 / 3; align-self: center }
-.kpis > li:nth-child(n+4) .kpi .kv b { font-size: clamp(30px, 2.6vw, 36px) }
-.kpis > li:nth-child(n+4) .kpi .ks { grid-column: 3; grid-row: 1 }
-.kpis > li:nth-child(n+4) .kpi .kd { grid-column: 3; grid-row: 2; align-self: start }
-.kpis > li:nth-child(n+4) .spark { display: none }
+/* On a desk all five stand in one row, the same size, each line level with the next card's. */
+@media (min-width: 1041px) {
+  .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, auto) }
+  .kpis > li, .kpis > li:nth-child(n+4) { grid-column: auto; grid-row: span 5; display: grid; grid-template-rows: subgrid; border-top: 0 }
+  .kpis > li + li { border-left: 1px solid var(--line) }
+  .kpis > li .kpi {
+    height: auto; grid-row: span 5; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid;
+    align-items: start; gap: 6px; padding: 26px clamp(16px, 1.7vw, 24px);
+  }
+  .kpis > li .kpi .kv b { font-size: clamp(36px, 3.2vw, 46px); white-space: nowrap }
+  .kpis > li .kpi .kd { align-self: start }
+}
 .kpi.alarm { background: color-mix(in srgb, var(--danger) 7%, transparent) }
 .kpi.alarm .ks { color: var(--danger); font-weight: 600 }
 .dots { display: none }
@@ -1583,7 +1610,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .weekKey .bl { background: var(--danger) }
 .weekKey .ek { background: var(--s) }
 
-.homePair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px }
+.homePair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px }
 .homePair .card2 { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; padding: clamp(24px, 2.8vw, 34px) }
 .homePair h2 { font-size: clamp(24px, 2.2vw, 30px) }
 .homePair .more { margin-top: auto; font-size: var(--t-2); color: var(--mute) }
@@ -1682,7 +1709,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .controls {
   position: sticky; top: 10px; z-index: 6;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;
-  padding: 6px 8px 6px 22px; margin: 0 -8px;
+  padding: 6px 8px 6px 22px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--s1) 78%, transparent);
   backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
@@ -1709,7 +1736,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .ins.inner { padding-top: 6px }
 .ins.inner .card2 { box-shadow: var(--edge), 0 1px 2px light-dark(rgba(20, 26, 51, .05), rgba(0, 0, 0, .25)) }
 /* The numbers behind a chart, folded under it. */
-.reveal.numbers { margin-top: 16px; border-top: 1px solid var(--line) }
+.reveal.numbers { margin-top: 16px; border-top: 1px solid var(--line); border-radius: 0 }
 .reveal.numbers > summary { min-height: 44px; padding: 0 }
 
 /* A proportion said as a figure and a thin bar, not a ring. */
@@ -1732,8 +1759,10 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .card2.flex { display: flex; flex-direction: column }
 .hd3 { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px }
 .hd3 h3 { font-size: clamp(23px, 2.3vw, 29px); font-weight: 500; line-height: 1.15; max-width: 34ch }
-.hd3 .cap { margin-top: 8px; font-size: var(--t-2); display: flex; align-items: center; gap: 2px; flex-wrap: wrap }
-.hd3 .cap .info { margin-left: 2px }
+.hd3 .cap { margin-top: 8px; font-size: var(--t-2) }
+.hd3 .cap .hold { white-space: nowrap }
+/* The mark sits in the line without making it taller. */
+.hd3 .cap .info { margin: -6px 0 -6px 4px }
 .swap { flex-shrink: 0; white-space: nowrap; min-height: 32px; padding: 0 12px; font-size: 12.5px; color: var(--mute) }
 .swap[aria-pressed=true] { color: var(--ink) }
 
@@ -1876,7 +1905,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .immer .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 
 /* Figures in a row, each with its label beneath. Ruled above, like the runs. */
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 22px 26px }
+.tiles { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 22px 26px }
 .tile { display: grid; gap: 2px; align-content: start; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0 }
 .tile.lit { border-top-color: var(--gold) }
 .tile b { font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 1.05; font-variant-numeric: lining-nums; white-space: nowrap }
@@ -1885,9 +1914,10 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .tile small { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums }
 
 /* The heading over the trend figures, with the grain they share. */
-.insBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px; padding: 0 4px }
+.insBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 14px }
 .insBar .lab { margin: 0 }
 .insBar h2 { margin: 0; font-size: clamp(26px, 2.6vw, 32px); font-weight: 500 }
+.insBar:has(> h2) { justify-content: space-between; margin-top: clamp(14px, 2vw, 26px) }
 
 .entries { max-height: 460px }
 
@@ -2079,15 +2109,19 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 
 /* ───────────────────────────── responsive ──────────────────────────── */
 
-@media (max-width: 1040px) {
+@media (max-width: 1240px) {
   /* The description gives way to the status, so the thread keeps its length. */
   .entry {
-    grid-template-columns: minmax(0, 12em) minmax(0, 1fr) 5.4em 7.6em;
+    grid-template-columns: minmax(0, 12em) minmax(0, 1fr) auto 7.6em;
     grid-template-areas: "name thread val acts" "stat thread val acts";
     row-gap: 2px;
   }
   .eName .ds { display: none }
+  .eName .nm { white-space: normal; line-height: 1.25 }
   .eStat { font-size: 12.5px }
+}
+
+@media (max-width: 1040px) {
   .setLayout { grid-template-columns: minmax(0, 1fr); gap: 16px }
   .setIndex {
     top: 10px; z-index: 6; display: flex; gap: 2px; padding: 5px; border-radius: 999px;
@@ -2181,13 +2215,20 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .stats > div { padding-left: 14px }
 
   .entry {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "name val" "stat val" "thread acts";
-    padding: 12px 0 6px;
+    /* Fixed but for the first, so the status never changes the thread's length:
+       every knot stands in one column, and none moves under a finger. */
+    grid-template-columns: minmax(0, 1fr) 40px calc(80px + 4.4em);
+    grid-template-areas: "name stat stat" "thread thread val" "acts acts acts";
+    gap: 6px 0; padding: 14px 0 10px;
   }
+  .entry .thread { margin-right: 24px }
+  .eStat { justify-self: end; text-align: right }
+  .eVal { justify-self: end }
   .eActs .mini { min-height: 30px; padding: 0 11px }
   .chead h3 { font-size: 23px }
   input.eIn { font-size: 34px }
+  .eVal { grid-template-columns: auto 4.4em auto; column-gap: 2px }
+  .eStep { width: 38px; height: 38px }
   .entry.japa input.eIn { font-size: 26px }
 
   /* Name across the top, then the four figures in a row beneath it. */
@@ -2268,18 +2309,20 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   @media (max-width: 719px) { .tiles { --row: 18px } }
 }
 /*
- * Charts side by side share a header row and a body row, so a title that
- * runs a line longer in one card does not push its plot below its
- * neighbour's: the plots of a pair start on the same line. A ring, shorter
- * than a plot, sits in the middle of the room the plot makes. A list has no
- * axis to line up with, so it runs on under its own heading.
+ * Cards side by side share three rows: the heading, the picture and the
+ * numbers under it. A title that runs a line longer in one drops both plots,
+ * so a pair starts on one line, and "Show the numbers" sits level however tall
+ * each picture is. A ring or a single figure, shorter than a plot, sits in the
+ * middle of the room the plot makes.
  */
 @supports (grid-template-rows: subgrid) {
   @media (min-width: 1041px) {
     .ins { --row: 18px; row-gap: 0; margin-bottom: calc(-1 * var(--row)) }
-    .ins > .card2 { grid-row: span 2; margin-bottom: var(--row) }
-    .ins > .card2:has(> .fbody > :is(.fig2, .donut)) { display: grid; grid-template-rows: subgrid; row-gap: 0 }
-    .ins > .card2 > .fbody:has(> .donut:only-child) { align-self: center }
+    .ins > .insBar { margin-bottom: var(--row) }
+    .ins > .card2 { grid-row: span 3; margin-bottom: var(--row) }
+    .ins > .card2:not(.wide) { display: grid; grid-template-rows: subgrid; row-gap: 0 }
+    .ins > .card2:not(.wide) > .fbody { grid-row: span 2; display: grid; grid-template-rows: subgrid }
+    .ins > .card2:not(.wide) .fmain:has(> :is(.donut, .bigFig)) { align-self: center }
   }
 }
 /* A finding's sentence and its bars: the bars of a row start on one line. */
@@ -2326,10 +2369,10 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 @media (max-width: 480px) {
   .seals { grid-template-columns: minmax(0, 1fr) }
 }
-/* Ten figures in rows of five, eight in rows of four, so none is left alone on a row of its own. */
-@media (min-width: 720px) {
-  .tiles:has(> :nth-child(10):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)) }
-  .tiles:has(> :nth-child(8):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+/* Between a phone and a desk the figures take fewer columns, chosen the same way. */
+@media (min-width: 720px) and (max-width: 1040px) {
+  .tiles { grid-template-columns: repeat(var(--colsMid), minmax(0, 1fr)) }
+  .immer .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
 
 /* ---------- The gym: calendar, strip and key ----------

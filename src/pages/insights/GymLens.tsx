@@ -50,6 +50,35 @@ export function GymLens({ range }: { range: Range }) {
   const summary = gymSummary(counted, s.kept, s.planned)
   const weeksFull = s.weeks.length >= 3
   const thisWeek = s.weeks[s.weeks.length - 1]?.start
+  // Every row is full: a short calendar takes the weekdays beside it, a long
+  // one takes the row, and the weekdays then stand beside the weeks.
+  const hasWeekdays = s.planned >= 7
+  const beside = hasWeekdays && s.weeks.length <= 6
+  const byWeekday = hasWeekdays && (
+    <Figure
+      wide={!beside && !weeksFull}
+      title="By weekday"
+      note="The share of each weekday’s planned days that were trained. A weekday you always rest has nothing planned, and reads as a dash."
+      table={
+        <DataTable
+          columns={[{ key: 'd', label: 'Weekday', lead: true }, { key: 'k', label: 'Trained' }, { key: 'p', label: 'Planned' }, { key: 's', label: 'Share' }]}
+          rows={s.weekdays.map((w) => ({ d: DOW[w.dow]!, k: String(w.kept), p: String(w.planned), s: w.planned ? pc((w.kept / w.planned) * 100) : '—' }))}
+        />
+      }
+    >
+      <BarRows
+        max={100}
+        format={(v) => pc(v)}
+        rows={s.weekdays.map((w) => ({
+          key: String(w.dow),
+          label: DOW[w.dow]!.slice(0, 3),
+          value: w.planned ? (w.kept / w.planned) * 100 : 0,
+          colour: 'var(--b)',
+          note: w.planned ? `${w.kept} of ${w.planned}` : '—',
+        }))}
+      />
+    </Figure>
+  )
 
   return (
     <>
@@ -89,7 +118,7 @@ export function GymLens({ range }: { range: Range }) {
       </Figure>
 
       <Figure
-        wide
+        wide={!beside}
         title="Day by day"
         note={`${summary}. Hover or press a day for its time.`}
         table={
@@ -107,8 +136,11 @@ export function GymLens({ range }: { range: Range }) {
         <GymKey days={counted} />
       </Figure>
 
+      {beside && byWeekday}
+
       {weeksFull && (
         <Figure
+          wide={beside || !hasWeekdays}
           title="Sessions each week"
           note="Every session counts here, rest days included. A week at either end of the range may be only part of a week, and is drawn faded."
           table={
@@ -133,31 +165,7 @@ export function GymLens({ range }: { range: Range }) {
         </Figure>
       )}
 
-      {s.planned >= 7 && (
-        <Figure
-          wide={!weeksFull}
-          title="By weekday"
-          note="The share of each weekday’s planned days that were trained. A weekday you always rest has nothing planned, and reads as a dash."
-          table={
-            <DataTable
-              columns={[{ key: 'd', label: 'Weekday', lead: true }, { key: 'k', label: 'Trained' }, { key: 'p', label: 'Planned' }, { key: 's', label: 'Share' }]}
-              rows={s.weekdays.map((w) => ({ d: DOW[w.dow]!, k: String(w.kept), p: String(w.planned), s: w.planned ? pc((w.kept / w.planned) * 100) : '—' }))}
-            />
-          }
-        >
-          <BarRows
-            max={100}
-            format={(v) => pc(v)}
-            rows={s.weekdays.map((w) => ({
-              key: String(w.dow),
-              label: DOW[w.dow]!.slice(0, 3),
-              value: w.planned ? (w.kept / w.planned) * 100 : 0,
-              colour: 'var(--b)',
-              note: w.planned ? `${w.kept} of ${w.planned}` : '—',
-            }))}
-          />
-        </Figure>
-      )}
+      {!beside && byWeekday}
     </>
   )
 }
