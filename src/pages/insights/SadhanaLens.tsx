@@ -15,7 +15,7 @@ import {
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Grain } from '../../lib/insights/trend'
 import { rangeDays, type Range } from '../../lib/insights/range'
 import { dayRows, habits } from '../../lib/insights/routine'
-import { bloopFreeRun, lastBloop } from '../../lib/home'
+import { bloopStatus, type BloopStatus } from '../../lib/home'
 import { HabitsFigure, NothingYet, THE_REST } from './parts'
 import { useStore } from '../../state/store'
 import { plural } from '../../lib/plural'
@@ -103,8 +103,8 @@ export function SadhanaLens({ range }: { range: Range }) {
   const figures = useMemo(() => periodFigures(rows, measure), [rows, measure])
   // The charts below are averages whichever way the period is being read.
   const averages = useMemo(() => periodFigures(rows, 'average'), [rows])
-  // Home's own count, so the two never differ: whole days since the last bloop.
-  const sinceBloop = useMemo(() => bloopSaid(lastBloop(dayFor, today), bloopFreeRun(dayFor, today)), [dayFor, today])
+  // Home's own count, so the two never differ: the run of bloops, or the days since the last.
+  const sinceBloop = useMemo(() => bloopSaid(bloopStatus(dayFor, today)), [dayFor, today])
   const buckets = useMemo(() => sadhanaBuckets(rows, grain), [rows, grain])
   const weekdays = useMemo(() => scoreByWeekday(rows), [rows])
   const kept = useMemo(
@@ -534,10 +534,10 @@ export function SadhanaLens({ range }: { range: Range }) {
   )
 }
 
-/** The bloop-free run as it stands, whatever the range: Home's figure, in words. */
-function bloopSaid(last: string | null, run: number | null): string {
-  if (!last) return 'no bloop on record'
-  return run ? `${plural(run, 'day')} since the last bloop` : 'the last bloop was today'
+/** Where the bloops stand now, whatever the range: Home's figure, in words. */
+function bloopSaid(now: BloopStatus | null): string {
+  if (!now?.last) return 'no bloop on record'
+  return now.blooping ? `${plural(now.days, 'bloop')} in a row` : `${plural(now.days, 'day')} since the last bloop`
 }
 
 /** "No seal is live, 5 have been won in all"; "1 seal is live, …". */

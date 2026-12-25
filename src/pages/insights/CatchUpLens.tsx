@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { DataTable, Figure } from '../../components/charts'
 import { hm } from '../../lib/date'
 import { boxLedgers } from '../../lib/insights/catchup'
+import { bloopStatus } from '../../lib/home'
 import { settledDays, type Range } from '../../lib/insights/range'
 import { plural } from '../../lib/plural'
 import { useStore } from '../../state/store'
@@ -18,6 +19,9 @@ export function CatchUpLens({ range }: { range: Range }) {
     () => boxLedgers(activities, stored, dayFor, config, range, today),
     [activities, stored, dayFor, config, range, today],
   )
+
+  const bloop = useMemo(() => bloopStatus(dayFor, today), [dayFor, today])
+  const bloops = useMemo(() => settledDays(range, today).filter((d) => dayFor(d).blooped).length, [range, today, dayFor])
 
   if (!ledgers.length) {
     return (
@@ -39,7 +43,7 @@ export function CatchUpLens({ range }: { range: Range }) {
       title={worst.short < 1
         ? `Every box was given all it asked over ${range.label}`
         : `${worst.activity.name} is furthest behind: ${hm(worst.short)} short of the ${hm(worst.asked)} asked`}
-      note="The bar is all the time given, and the line is what was asked. A long day covers a missed one in the same box. Today and resting days are not counted against you, a day with nothing recorded counts as missed, and a box counts from the first day it was used. “Was” is the same number of days just before."
+      note="The bar is all the time given, and the line is what was asked. A long day covers a missed one in the same box. Today and resting days are not counted against you, a day with nothing recorded counts as missed, and a box counts from the first day it was used. Missed in a row runs back as far as it goes, even past the start of the range. “Was” is the same number of days just before."
       table={
         <DataTable
           columns={[
@@ -54,6 +58,21 @@ export function CatchUpLens({ range }: { range: Range }) {
       }
     >
       <div className="cuRows">
+        {bloop && (
+          <div className="cuRow cuBloop">
+            <span className="nm">
+              <span className="dot" />
+              <span>
+                Bloops
+                <small>{bloops || 'none'} over {range.label}</small>
+              </span>
+            </span>
+            <span className="n">
+              <b className={bloop.blooping ? 'bad' : undefined}>{plural(bloop.days, 'day')}</b>
+              <small>{bloop.blooping ? 'of bloops in a row' : bloop.last ? 'since the last bloop' : 'without a bloop'}</small>
+            </span>
+          </div>
+        )}
         {ledgers.map((l) => (
           <div className="cuRow" key={l.activity.id}>
             <span className="nm">

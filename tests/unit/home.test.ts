@@ -8,7 +8,7 @@ import { resolveRange } from '../../src/lib/insights/range'
 import { sadhanaSeries } from '../../src/lib/insights/sadhana'
 import { badgeHistory } from '../../src/lib/sadhana/badges'
 import {
-  bloopFreeRun, japaRun, lastBloop, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows,
+  bloopFreeRun, bloopStatus, japaRun, lastBloopSaid, lastBloop, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows,
 } from '../../src/lib/home'
 
 const TODAY = '2026-12-10'
@@ -75,9 +75,7 @@ describe('the headline figures', () => {
   it('counts the bloops in each window and the clear run', () => {
     expect(k.bloops.inWindow).toBe(0)
     expect(k.bloops.before).toBe(1)
-    expect(k.bloops.run).toBe(10)
-    expect(k.bloops.last).toBe(back(10))
-    expect(k.bloops.today).toBe(false)
+    expect(k.bloops.now).toEqual({ blooping: false, days: 10, last: back(10) })
   })
 
   it('has nothing to say over a window with nothing in it', () => {
@@ -115,6 +113,22 @@ describe('the runs', () => {
     expect(bloopFreeRun(dayFor, TODAY)).toBe(2)
     expect(bloopFreeRun(lookup({ [back(1)]: { wakeAt: '04:00' }, [back(6)]: { blooped: true } }), TODAY)).toBe(6)
     expect(bloopFreeRun(lookup({ [TODAY]: { blooped: true }, [back(1)]: { wakeAt: '04:00' } }), TODAY)).toBe(0)
+  })
+
+  it('says a run of bloops while it lasts, and the days since once it ends', () => {
+    const three = { [back(3)]: { blooped: true }, [back(2)]: { blooped: true }, [back(1)]: { blooped: true } }
+    // Today is still open, so the run stands; marked as entered without one, it has ended.
+    expect(bloopStatus(lookup(three), TODAY)).toEqual({ blooping: true, days: 3, last: back(1) })
+    expect(lastBloopSaid({ blooping: true, days: 3, last: back(1) }, TODAY)).toBe('Up to yesterday')
+    expect(bloopStatus(lookup({ ...three, [TODAY]: { entered: true } }), TODAY)).toEqual({ blooping: false, days: 1, last: back(1) })
+    expect(bloopStatus(lookup({ ...three, [TODAY]: { blooped: true } }), TODAY)).toEqual({ blooping: true, days: 4, last: TODAY })
+    // One bloop yesterday is a day since, not a run; one today is where a run starts.
+    expect(bloopStatus(lookup({ [back(1)]: { blooped: true } }), TODAY)).toEqual({ blooping: false, days: 1, last: back(1) })
+    expect(bloopStatus(lookup({ [TODAY]: { blooped: true } }), TODAY)).toEqual({ blooping: true, days: 1, last: TODAY })
+    // A day not filled in ends a run without being one.
+    expect(bloopStatus(lookup({ [back(3)]: { blooped: true }, [back(1)]: { blooped: true }, [TODAY]: { blooped: true } }), TODAY)!.days).toBe(2)
+    expect(bloopStatus(lookup({ [back(3)]: { wakeAt: '04:00' } }), TODAY)).toEqual({ blooping: false, days: 4, last: null })
+    expect(bloopStatus(lookup({}), TODAY)).toBeNull()
   })
 
   it('counts from the first day kept when there is no bloop, and says nothing with no record', () => {

@@ -38,6 +38,15 @@ describe('where each box stands', () => {
     expect(l).toMatchObject({ asked: 180, given: 30, short: 150, metDays: 1, missedDays: 5, missedInARow: 5 })
   })
 
+  it('counts the days missed in a row past the start of the range, resting days aside', () => {
+    const r = record({ '2026-12-01': { m: { read: 30, gym: 45 } }, '2026-12-20': { gymOff: true } })
+    // Six days in the range, twenty-two since either was last touched.
+    expect(ledger('read', r)).toMatchObject({ missedDays: 6, askedDays: 6, missedInARow: 22 })
+    expect(ledger('gym', r)).toMatchObject({ missedDays: 5, missedInARow: 21 })
+    // Any time at all ends the run, even short of the minimum.
+    expect(ledger('read', record({ '2026-12-01': { m: { read: 30 } }, '2026-12-21': { m: { read: 5 } } }))!.missedInARow).toBe(2)
+  })
+
   it('takes the time as a whole: a long day covers a missed one, before or after it', () => {
     const l = ledger('read', record({
       '2026-12-18': { m: { read: 90 } },

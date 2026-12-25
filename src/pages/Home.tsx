@@ -5,12 +5,12 @@ import { DayRing } from '../components/Mala'
 import { Seg, SkyBand } from '../components/ui'
 import { ImmersionBar, ImmersionDays, type ImmersionDay } from '../components/ImmersionBar'
 import { immersionParts, immersionSplit, type ImmersionParts } from '../lib/sadhana/immersion'
-import { addDays, formatDay, fromKey, hm } from '../lib/date'
+import { formatDay, fromKey, hm } from '../lib/date'
 import { minutesReader, orderActivities } from '../lib/day'
 import { sadhanaSeries, type SadhanaRow } from '../lib/insights/sadhana'
 import { badgeHistory } from '../lib/sadhana/badges'
 import {
-  clockOf, immersionWindow, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type BoxFigure, type ImmersionWindow, type Kpi, type Overview, type Standout,
+  clockOf, immersionWindow, kpis, lastBloopSaid, overview, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type BoxFigure, type ImmersionWindow, type Kpi, type Overview, type Standout,
 } from '../lib/home'
 import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
@@ -73,6 +73,7 @@ export function Home() {
     before: sadhanaSeries(activities, dayFor, config, win.before, today),
   }), [activities, dayFor, config, win, today])
   const figures = useMemo(() => kpis(series.now, series.before, dayFor, config, today), [series, dayFor, config, today])
+  const bloop = figures.bloops.now
   const immWin = useMemo(() => immersionWindow(series.now, series.before), [series])
   const todayRow = series.now.find((r) => r.isToday) ?? null
   const todayParts = useMemo(() => immersionParts(day, config, minutesReader(activities, day), activities), [day, config, activities])
@@ -228,15 +229,15 @@ export function Home() {
         />
         <KpiCard
           to={`/insights?lens=sadhana&over=${n}`}
-          label="Since the last bloop"
-          value={figures.bloops.run == null ? '—' : `${figures.bloops.run}`}
-          unit={figures.bloops.run == null ? undefined : figures.bloops.run === 1 ? 'day' : 'days'}
-          sub={lastSaid(figures.bloops.last, today)}
+          label={bloop?.blooping ? 'Bloops in a row' : 'Since the last bloop'}
+          value={bloop ? `${bloop.days}` : '—'}
+          unit={bloop ? (bloop.days === 1 ? 'day' : 'days') : undefined}
+          sub={bloop ? lastBloopSaid(bloop, today) : 'None on record'}
           change={figures.bloops.inWindow === figures.bloops.before
             ? null
             : { good: figures.bloops.inWindow < figures.bloops.before, text: `${figures.bloops.inWindow} in the last ${n} days, ${Math.abs(figures.bloops.inWindow - figures.bloops.before)} ${figures.bloops.inWindow < figures.bloops.before ? 'fewer' : 'more'} than ${stretch}` }}
           level={`${figures.bloops.inWindow} in the last ${n} days, level with ${stretch}`}
-          alarm={figures.bloops.today}
+          alarm={bloop?.blooping}
         />
       </Carousel>
 
@@ -419,7 +420,7 @@ function KpiCard({ to, label, value, unit, sub, change, level, spark, max, alarm
       <Link to={to} className={alarm ? 'kpi alarm' : 'kpi'}>
         <span className="kl">{label}</span>
         <span className="kv"><b>{value}</b>{unit && <small>{unit}</small>}</span>
-        <span className="ks">{alarm ? 'A bloop today' : sub}</span>
+        <span className="ks">{sub}</span>
         {change ? (
           <span className={change.good ? 'kd up' : 'kd down'}>
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d={change.good ? 'M6 2 10 8H2z' : 'M6 10 2 4h8z'} /></svg>
@@ -743,13 +744,6 @@ function BoxList({ title, boxes }: { title: string; boxes: BoxFigure[]; stretch:
       )}
     </div>
   )
-}
-
-/** When the last bloop was, in words: yesterday, or its date. */
-function lastSaid(last: string | null, today: string): string {
-  if (!last) return 'None on record'
-  if (last === addDays(today, -1)) return 'Last one yesterday'
-  return `Last one ${formatDay(last, { weekday: 'short', year: undefined })}`
 }
 
 /** A day's score as a small ring: gold that runs round as far as the score. */

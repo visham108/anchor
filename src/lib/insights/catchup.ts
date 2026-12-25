@@ -1,5 +1,5 @@
 import type { Activity, Config, Day } from '../types'
-import { daysBetween, hm } from '../date'
+import { addDays, daysBetween, hm } from '../date'
 import { givenMinutes as given, isOffDay, target } from '../day'
 import { plural } from '../plural'
 import { GYM_ID } from './gym'
@@ -33,7 +33,7 @@ export interface BoxLedger {
   /** The time given as a share of what was asked, and the same in the window before. */
   share: number | null
   shareBefore: number | null
-  /** Days in a row without any, up to the last day counted; resting days pass by. */
+  /** Days in a row without any, up to the last day counted and however far back they go; resting days pass by. */
   missedInARow: number
   /** Untouched for LAPSED_DAYS as today began. Starting again today does not bring extra time with it. */
   lapsed: boolean
@@ -50,23 +50,30 @@ export function firstHeld(a: Activity, stored: Record<string, Day>, config: Conf
 
 /** A box over some days: its asks, and all the time in it. */
 function total(a: Activity, dates: string[], dayFor: DayLookup, config: Config) {
-  let asked = 0, sum = 0, askedDays = 0, metDays = 0, missedDays = 0, missedInARow = 0
+  let asked = 0, sum = 0, askedDays = 0, metDays = 0, missedDays = 0
   for (const date of dates) {
     const day = dayFor(date)
     const t = target(a, day, config)
     const m = given(a, day, config)
     asked += t
     sum += m
-    if (m > 0) missedInARow = 0
     if (!t) continue
     askedDays++
     if (m >= t) metDays++
-    if (m <= 0) {
-      missedDays++
-      missedInARow++
-    }
+    if (m <= 0) missedDays++
   }
-  return { asked, given: sum, askedDays, metDays, missedDays, missedInARow, share: asked ? (sum / asked) * 100 : null }
+  return { asked, given: sum, askedDays, metDays, missedDays, share: asked ? (sum / asked) * 100 : null }
+}
+
+/** Asked-for days without any, counted back from a day: a run does not stop where the range does. */
+function missedRun(a: Activity, end: string, since: string, dayFor: DayLookup, config: Config): number {
+  let run = 0
+  for (let d = end; d >= since; d = addDays(d, -1)) {
+    const day = dayFor(d)
+    if (given(a, day, config) > 0) break
+    if (target(a, day, config)) run++
+  }
+  return run
 }
 
 /**
@@ -106,7 +113,7 @@ export function boxLedgers(
       share: now.share,
       // One or two days are not a habit to have fallen from.
       shareBefore: was.askedDays >= 3 ? was.share : null,
-      missedInARow: now.missedInARow,
+      missedInARow: missedRun(a, dates.at(-1)!, since, dayFor, config),
       lapsed: daysBetween(held.filter((d) => d < today).at(-1) ?? today, today) >= LAPSED_DAYS,
     })
   }

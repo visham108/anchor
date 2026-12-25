@@ -75,10 +75,10 @@ test('a bloop today shows on its card, in words as well as colour', async ({ pag
   await page.getByRole('switch', { name: 'Bloop' }).click()
   await page.waitForTimeout(700)
   await page.goto('/#/')
-  const card = kpi(page, 'Since the last bloop')
+  const card = kpi(page, 'Bloops in a row')
   await expect(card).toHaveClass(/alarm/)
   await expect(card).toContainText('A bloop today')
-  await expect(card.locator('.kv b')).toHaveText('0')
+  await expect(card.locator('.kv b')).toHaveText('1')
   // The red dot on the week is said once, under it.
   await expect(page.locator('.weekKey')).toContainText('A bloop')
 })

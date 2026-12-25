@@ -1,5 +1,5 @@
 import { CATEGORIES, type Activity, type CategoryKey, type Config, type Day } from './types'
-import { addDays, daysBetween, fromMinutes } from './date'
+import { addDays, daysBetween, formatDay, fromMinutes } from './date'
 import { budget, givenMinutes, isTracked, japaRoundTarget, met, minutesReader, target, toward } from './day'
 import { percent } from './percent'
 import { scoreDay, barometerTier, type BarometerTier } from './sadhana/scoring'
@@ -52,8 +52,8 @@ export interface Kpis {
   wake: Kpi
   /** Minutes a day in sādhana, an unlogged day counting as zero; its share of all time given, in per cent. */
   sadhana: Kpi & { share: number | null }
-  /** The bloop-free run as it stands, and the bloops in the window. */
-  bloops: { run: number | null; last: string | null; inWindow: number; before: number; today: boolean }
+  /** Where the bloops stand now, and how many the window held. */
+  bloops: { now: BloopStatus | null; inWindow: number; before: number }
 }
 
 const past = (rows: SadhanaRow[]) => rows.filter((r) => !r.isToday)
@@ -74,7 +74,6 @@ export function kpis(now: SadhanaRow[], before: SadhanaRow[], dayFor: (date: str
   const given = logged.reduce((s, r) => s + r.totalMinutes, 0)
   const inSadhana = logged.reduce((s, r) => s + r.immersionMinutes, 0)
   const share = sadhanaShare(inSadhana, given)
-  const today_ = now.find((r) => r.isToday)
 
   return {
     days: pNow.length,
@@ -105,11 +104,9 @@ export function kpis(now: SadhanaRow[], before: SadhanaRow[], dayFor: (date: str
       share: share == null ? null : share * 100,
     },
     bloops: {
-      run: bloopFreeRun(dayFor, today),
-      last: lastBloop(dayFor, today),
+      now: bloopStatus(dayFor, today),
       inWindow: logged.filter((r) => r.blooped).length,
       before: pBefore.filter((r) => r.logged && r.blooped).length,
-      today: today_?.blooped ?? false,
     },
   }
 }
@@ -144,8 +141,7 @@ export function lastBloop(dayFor: (date: string) => Day, today: string): string 
  * Whole days since the last bloop: 0 when today is one, 1 when it was
  * yesterday. A day left unlogged is not a bloop, so it does not end the
  * stretch. With no bloop in reach, it counts from the first day kept, and
- * with nothing kept at all there is nothing to say (null). Home and the
- * Sādhana view both show this one count.
+ * with nothing kept at all there is nothing to say (null).
  */
 export function bloopFreeRun(dayFor: (date: string) => Day, today: string): number | null {
   let first: number | null = null
@@ -155,6 +151,41 @@ export function bloopFreeRun(dayFor: (date: string) => Day, today: string): numb
     if (isTracked(d)) first = i + 1
   }
   return first
+}
+
+export interface BloopStatus {
+  /** In a run of bloops that has not ended, or clear of them. */
+  blooping: boolean
+  /** Bloops on days in a row when blooping; otherwise whole days since the last one. */
+  days: number
+  /** The most recent bloop, or null when none is on record. */
+  last: string | null
+}
+
+/**
+ * Where the bloops stand now. Home, Catch up and the Sādhana view all read
+ * this, so they never differ.
+ *
+ * Today is still being lived, so a run of two days or more that reached
+ * yesterday is still a run until today is marked as entered without one. A
+ * single bloop yesterday is one day since the last. Null with nothing kept.
+ */
+export function bloopStatus(dayFor: (date: string) => Day, today: string): BloopStatus | null {
+  const since = bloopFreeRun(dayFor, today)
+  if (since == null) return null
+  const last = lastBloop(dayFor, today)
+  let run = 0
+  if (last) while (run < RUN_LIMIT && dayFor(addDays(last, -run)).blooped) run++
+  const open = since === 0 || (since === 1 && run >= 2 && !dayFor(today).entered)
+  return last && open ? { blooping: true, days: run, last } : { blooping: false, days: since, last }
+}
+
+/** When the last bloop was, in words: today, yesterday, or its date. */
+export function lastBloopSaid({ blooping, last }: BloopStatus, today: string): string {
+  if (!last) return 'None on record'
+  if (last === today) return 'A bloop today'
+  if (last === addDays(today, -1)) return blooping ? 'Up to yesterday' : 'Last one yesterday'
+  return `Last one ${formatDay(last, { weekday: 'short', year: undefined })}`
 }
 
 /* ─────────────────────────── what stands out ─────────────────────────── */

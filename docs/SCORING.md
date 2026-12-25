@@ -96,6 +96,11 @@ so a day of late arrivals scores higher than it did there.
 Never touches the score. It is a status of its own, with its own statistics and
 its own run of bloop-free days.
 
+Home, Catch up and the Sādhana view say where it stands now: the days since the
+last bloop, or the bloops on days in a row. Today is still open, so a run of two
+days or more that reached yesterday stands until today is marked as entered
+without one. A day not filled in is not a bloop.
+
 ## Rating bands
 
 | | |
@@ -167,7 +172,8 @@ screen says which it does.
   first, so 00:30 reads as a late night.
 - **Day** follows the Timebox spec: only the days filled in, today excluded.
 - **Catch up** asks every past day for its minimum, from the first day a box
-  held time, filled in or not.
+  held time, filled in or not. Days missed in a row are counted back as far as
+  they go, even past the start of the range; a day with any time is not missed.
 
 A minimum is met by the whole minute on both sides, everywhere: 25 rounds are
 187.5 minutes, read as 188, which is what Ekādaśī asks.

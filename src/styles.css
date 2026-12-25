@@ -1856,6 +1856,11 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .cuRow b { font-weight: 600; font-variant-numeric: tabular-nums }
 .cuRow small { color: var(--mute); font-size: 12px; font-weight: 400 }
 .cuRow .want { color: var(--gold) }
+.cuRow .bad { color: var(--danger) }
+/* Where the bloops stand: no minimum, so no bar; its figure sits under the last columns. */
+.cuBloop .nm { grid-column: 1 / 5 }
+.cuBloop .n { grid-column: 5 / -1 }
+.cuBloop .dot { background: var(--danger) }
 .cuBar { position: relative; height: 8px; border-radius: 999px; background: var(--track) }
 .cuBar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px }
 .cuBar u { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -2px; border-radius: 1px; background: var(--ink); opacity: .75 }
@@ -2273,6 +2278,8 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .hb .nm { grid-column: 1 / -1 }
   .cuRow { grid-template-columns: 1.15fr 1fr 1fr auto; gap: 9px 10px }
   .cuRow .nm, .cuBar { grid-column: 1 / -1 }
+  .cuBloop { grid-template-columns: minmax(0, 1fr) auto }
+  .cuBloop .nm, .cuBloop .n { grid-column: auto }
   /* Name and figure share a line, the bar goes under them; dense packing puts
      each figure back beside its own name instead of the next row's. */
   .brows { grid-template-columns: minmax(0, 1fr) max-content; grid-auto-flow: row dense; gap: 4px 12px }

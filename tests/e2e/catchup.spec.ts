@@ -92,3 +92,24 @@ test('what Today asks for does not hang on the range last looked at, and only to
   await expect(page.locator('.fold').first()).toBeVisible()
   await expect(page.locator('.makeUp')).toHaveCount(0)
 })
+
+test('where the bloops stand leads the list: the run of them, then the days since', async ({ page }) => {
+  const bloop = async (date: string) => {
+    await page.goto(`/#/day/${date}`)
+    await unfold(page)
+    await page.getByRole('switch', { name: 'Bloop' }).click()
+    await page.waitForTimeout(700)
+  }
+  await log(page, '2026-12-04', { Reading: 30 })
+  await open(page)
+  const row = page.locator('.cuRow').first()
+  await expect(row).toContainText('7 dayswithout a bloop')
+  await bloop('2026-12-05')
+  await open(page)
+  await expect(row).toContainText('5 dayssince the last bloop')
+  await bloop('2026-12-08')
+  await bloop('2026-12-09')
+  await open(page)
+  await expect(row).toContainText('2 daysof bloops in a row')
+  await expect(row).toContainText('3 over the last 7 days')
+})
