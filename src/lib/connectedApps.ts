@@ -21,8 +21,8 @@ export interface ConnectedApp extends Allowed {
 
 const COLUMNS = 'id, kind, name, client_id, see_figures, can_log, read_journal, can_set, created_at, last_used_at, expires_at'
 
-/** The journal starts shut: it is the one part that is only words. */
-export const FIRST_ALLOWED: Allowed = { see_figures: true, can_log: true, read_journal: false, can_set: true }
+/** Everything starts allowed; what no app can do, delete, is held in the database. */
+export const FIRST_ALLOWED: Allowed = { see_figures: true, can_log: true, read_journal: true, can_set: true }
 
 /** The address an AI app is given. */
 export function connectorAddress(): string {
@@ -75,16 +75,15 @@ export interface AppChange {
   what: 'day' | 'note' | 'boxes' | 'settings'
   key: string
   added: boolean
-  deleted: boolean
 }
 
 /** What apps changed lately, newest first. Kept for 30 days. */
 export async function listChanges(c: SupabaseClient, limit = 20): Promise<AppChange[]> {
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
-  const { data, error } = await c.from('connector_changes').select('id, app, at, what, key, added, now_stamp')
+  const { data, error } = await c.from('connector_changes').select('id, app, at, what, key, added')
     .gt('at', since).order('at', { ascending: false }).limit(limit)
   if (error) throw new Error(error.message)
-  return (data as Array<AppChange & { now_stamp: string | null }>).map(({ now_stamp, ...r }) => ({ ...r, deleted: now_stamp == null }))
+  return data as AppChange[]
 }
 
 /** Puts back what one change replaced. False when it has been changed again since. */

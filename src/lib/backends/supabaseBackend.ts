@@ -294,7 +294,7 @@ export class SupabaseBackend implements Backend {
           },
         })
         check(r.error, r.status)
-        return this.forgetAppChanges(true, new Set(snap.journal.flatMap((e) => (e.photos ?? []).map((p) => p.id))))
+        return this.forgetAppChanges()
       }
     }
   }
@@ -393,7 +393,6 @@ export class SupabaseBackend implements Backend {
       await this.mirror.prunePhotos(snap.journal).catch(() => undefined)
       this.note = 'Synced'
       await this.count()
-      void this.forgetAppChanges().catch(() => undefined)
       return snap
     } catch {
       // Offline, or the server is having a bad day. The mirror is what this
@@ -481,29 +480,11 @@ export class SupabaseBackend implements Backend {
     return ours.filter((id) => !there.has(id))
   }
 
-  /**
-   * Takes out the pictures of notes a connected AI app deleted, once the 30
-   * days in which that can be undone are over. The database forgets the rest
-   * by itself, but the pictures are files and only Anchor can remove them.
-   * With `all`, everything apps changed is forgotten now, as when the record
-   * is erased or replaced; `keep` holds pictures the new record still uses.
-   */
-  private async forgetAppChanges(all = false, keep = new Set<string>()): Promise<void> {
-    const c = this.client
-    const { data, error, status } = await c.from('connector_changes').select('id, at, photos:before->photos')
-      .eq('user_id', this.userId).eq('what', 'note').is('now_stamp', null)
+  /** Forgets everything AI apps changed, as when the record is erased or replaced. */
+  private async forgetAppChanges(): Promise<void> {
+    const { error, status } = await this.client.from('connector_changes').delete().eq('user_id', this.userId)
     // An account from before AI apps could connect has no such list.
-    if (error?.code === 'PGRST205' || error?.code === '42P01') return
-    check(error, status)
-    const month = Date.now() - 30 * 86_400_000
-    const over = ((data ?? []) as Array<{ id: string; at: string; photos: Array<{ id: string }> | null }>)
-      .filter((r) => all || Date.parse(r.at) < month)
-    const pictures = over.flatMap((r) => r.photos ?? []).map((p) => p.id).filter((id) => !keep.has(id))
-    if (pictures.length) checkStorage((await c.storage.from(PHOTO_BUCKET).remove(pictures.map((id) => photoPath(this.userId, id)))).error)
-    if (!all && !over.length) return
-    const mine = c.from('connector_changes').delete().eq('user_id', this.userId)
-    const cut = await (all ? mine : mine.in('id', over.map((r) => r.id)))
-    check(cut.error, cut.status)
+    if (error?.code !== 'PGRST205' && error?.code !== '42P01') check(error, status)
   }
 
   async saveConfig(config: Config): Promise<void> {

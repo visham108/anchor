@@ -11,7 +11,7 @@ async function appPage(page: Page) {
 
 const toggle = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
-test('the page says who asks and where it leads, and starts with the journal shut', async ({ page }) => {
+test('the page says who asks and where it leads, and starts with everything allowed', async ({ page }) => {
   await appPage(page)
   const acc = await signedIn(page, { asking: APP })
   await page.goto('/connect.html?authorization_id=req-1')
@@ -20,7 +20,8 @@ test('the page says who asks and where it leads, and starts with the journal shu
   await expect(toggle(page, 'See your figures')).toHaveAttribute('aria-pressed', 'true')
   await expect(toggle(page, 'Change your days and notes')).toHaveAttribute('aria-pressed', 'true')
   await expect(toggle(page, 'Change boxes and settings')).toHaveAttribute('aria-pressed', 'true')
-  await expect(toggle(page, 'Read your journal')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Read your journal')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.connect')).toContainText('can’t delete anything')
   // The request is off the address, so it is in no history entry or bookmark.
   expect(page.url()).not.toContain('authorization_id')
 
@@ -28,7 +29,7 @@ test('the page says who asks and where it leads, and starts with the journal shu
   await page.getByRole('button', { name: 'Allow', exact: true }).click()
   await page.waitForURL('https://ai.example/callback?code=abc')
   expect(acc.tables.connected_apps).toHaveLength(1)
-  expect(acc.tables.connected_apps![0]).toMatchObject({ client_id: 'c-1', name: 'Some AI', see_figures: true, can_log: false, read_journal: false, can_set: true })
+  expect(acc.tables.connected_apps![0]).toMatchObject({ client_id: 'c-1', name: 'Some AI', see_figures: true, can_log: false, read_journal: true, can_set: true })
 })
 
 test('refusing keeps nothing and tells the app so', async ({ page }) => {
@@ -46,6 +47,7 @@ test('the switches keep each other honest, and one at least must be on', async (
   await toggle(page, 'See your figures').click()
   await expect(toggle(page, 'Change your days and notes')).toHaveAttribute('aria-pressed', 'false')
   await expect(toggle(page, 'Change boxes and settings')).toHaveAttribute('aria-pressed', 'false')
+  await toggle(page, 'Read your journal').click()
   await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeDisabled()
   await toggle(page, 'Change your days and notes').click()
   await expect(toggle(page, 'See your figures')).toHaveAttribute('aria-pressed', 'true')
@@ -113,7 +115,7 @@ test('a personal key is shown once and only its fingerprint is sent', async ({ p
   const key = await block.getByLabel('Your new key').inputValue()
   expect(key).toMatch(/^anchor_[\w-]{43}$/)
   const row = acc.tables.connected_apps![0]!
-  expect(row).toMatchObject({ kind: 'key', name: 'Laptop', read_journal: false })
+  expect(row).toMatchObject({ kind: 'key', name: 'Laptop', read_journal: true })
   expect(row.key_hash).toMatch(/^[0-9a-f]{64}$/)
   expect(JSON.stringify(acc.tables)).not.toContain(key)
   await block.getByRole('button', { name: 'I have kept it' }).click()
@@ -163,7 +165,9 @@ test('settings, boxes and a deleted note reach an open Anchor, and an edit here 
   await page.goto('/#/settings')
   const target = page.getByLabel('Rounds that score 100 on a regular day')
   await expect(target).toHaveValue('16')
-  await expect.poll(() => acc.tables.activities!.length).toBeGreaterThan(10)
+  // A new account's first save, boxes then settings, is over before anything else changes them.
+  await expect.poll(() => acc.log.filter((l) => l === 'POST /rest/v1/settings').length).toBeGreaterThan(0)
+  await expect.poll(() => acc.tables.settings!.length).toBe(1)
 
   const now = new Date().toISOString()
   const config = acc.tables.settings![0]!.config as object
@@ -190,7 +194,7 @@ test('what an AI changed is listed in Settings and can be undone there', async (
   const acc = await signedIn(page)
   const now = new Date().toISOString()
   const change = (id: string, over: object) => ({ id, user_id: OWNER, app: 'Some AI', at: now, what: 'day', key: '2026-12-20', added: false, now_stamp: now, ...over })
-  acc.tables.connector_changes = [change('c1', {}), change('c2', { what: 'note', key: 'n', now_stamp: null }), change('c3', { what: 'settings', key: '' })]
+  acc.tables.connector_changes = [change('c1', {}), change('c2', { what: 'note', key: 'n' }), change('c3', { what: 'settings', key: '' })]
   acc.undo = (id) => {
     if (id === 'c1') return false
     acc.tables.connector_changes = acc.tables.connector_changes!.filter((c) => c.id !== id)
@@ -203,7 +207,7 @@ test('what an AI changed is listed in Settings and can be undone there', async (
   const list = block.getByRole('list', { name: 'Changes made by AI apps' })
   await expect(list.getByRole('listitem')).toHaveCount(3)
   await expect(list).toContainText('Changed 20 Dec 2026')
-  await list.getByRole('button', { name: /^Undo: Deleted a note/ }).click()
+  await list.getByRole('button', { name: /^Undo: Changed a note/ }).click()
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await list.getByRole('button', { name: /^Undo: Changed 20 Dec/ }).click()
   await expect(block.getByRole('alert')).toContainText('changed again since')

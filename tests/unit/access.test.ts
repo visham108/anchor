@@ -138,12 +138,13 @@ describe('what an app may do', () => {
   it('changes a note only with the journal open to it, and writes about a bloop only then', async () => {
     const [{ id, s }] = await db.as<{ id: string; s: string }>(ann, `select id, changed_at::text s from journal_entries where title = 'Evening'`)
     await allow('read_journal = false')
-    expect(await code(db.as(app, 'select connector_delete_note($1)', [id]))).toBe('PT403')
     expect(await code(db.as(app, `select connector_save_note($1, '{"title": "x"}', $2)`, [id, s]))).toBe('PT403')
     expect(await code(db.as(app, `select connector_save_day('2026-12-26', '{"bloop_note": "x"}')`))).toBe('PT403')
     await allow('read_journal = true, can_log = false')
-    expect(await code(db.as(app, 'select connector_delete_note($1)', [id]))).toBe('PT403')
+    expect(await code(db.as(app, `select connector_save_note($1, '{"title": "x"}', $2)`, [id, s]))).toBe('PT403')
     await allow('can_log = true')
+    for (const body of ['', '  \n '])
+      expect(await code(db.as(app, 'select connector_save_note($1, $2, $3)', [id, JSON.stringify({ body }), s]))).toBe('PT422')
     expect(await code(db.as(app, `select connector_save_note($1, '{"photos": []}', $2)`, [id, s]))).toBe('PT400')
     expect(await code(db.as(app, `select connector_save_note(gen_random_uuid(), '{"title": "x"}', $1)`, [s]))).toBe('PT404')
     await db.as(app, `select connector_save_note($1, '{"title": "Late evening"}', $2)`, [id, s])
@@ -172,42 +173,41 @@ describe('putting back what an app changed', () => {
       values (gen_random_uuid(), $1, now(), '2026-12-20', 'Morning', 'Words', '[{"id": "pic"}]') returning id`, [ANN]) as [{ id: string }]
   })
 
-  it('undoes a day, to what it was or to nothing', async () => {
+  it('undoes a day, to what it was; to nothing only when you ask it yourself', async () => {
     await db.root(`delete from days where date in ('2026-12-10', '2026-12-11')`)
     await db.as(ann, `insert into days (user_id, date, japa_rounds, bloop_note) values ($1, '2026-12-10', 9, 'mine')`, [ANN])
     const seen = await stamp(`select updated_at::text s from days where date = '2026-12-10'`)
-    const u = await run(`connector_save_day('2026-12-10', '{"japa_rounds": null, "bloop_note": "", "locked": true}', $1)`, [seen])
-    expect(await db.as(ann, `select japa_rounds, locked from days where date = '2026-12-10'`)).toEqual([{ japa_rounds: null, locked: true }])
+    const u = await run(`connector_save_day('2026-12-10', '{"japa_rounds": 12, "bloop_note": "other", "locked": true}', $1)`, [seen])
     await undo(u)
     expect(await db.as(ann, `select japa_rounds, locked, bloop_note from days where date = '2026-12-10'`)).toEqual([{ japa_rounds: 9, locked: false, bloop_note: 'mine' }])
-    await undo(await run(`connector_save_day('2026-12-11', '{"wake_at": "04:00", "entered": true}')`))
+    const v = await run(`connector_save_day('2026-12-11', '{"wake_at": "04:00", "entered": true}')`)
+    expect(await code(undo(v))).toBe('PT422')
+    await undo(v, ann)
     expect(await db.as(ann, `select wake_at, entered from days where date = '2026-12-11'`)).toEqual([{ wake_at: null, entered: false }])
   })
 
-  it('undoes several changes to a note in turn, a delete among them', async () => {
+  it('undoes several changes to a note in turn', async () => {
     const changed = () => stamp('select changed_at::text s from journal_entries where id = $1', [id])
     const first = await run(`connector_save_note($1, '{"body": "Other words"}', $2)`, [id, await changed()])
     const second = await run(`connector_save_note($1, '{"pinned": true}', $2)`, [id, await changed()])
-    const third = await run('connector_delete_note($1)', [id])
-    expect(await note(id)).toBeUndefined()
     expect(await code(undo(first))).toBe('PT409')
-    await undo(third)
-    expect(await note(id)).toEqual({ title: 'Morning', body: 'Other words', pinned: true, photos: [{ id: 'pic' }] })
     await undo(second)
     await undo(first)
     expect(await note(id)).toEqual({ title: 'Morning', body: 'Words', pinned: false, photos: [{ id: 'pic' }] })
     expect(await code(undo(first))).toBe('PT404')
   })
 
-  it('takes away a note the app wrote, and leaves one you have changed since', async () => {
+  it('takes away a note an app wrote only when you ask it yourself, and not once you have changed it', async () => {
     const add = (n: string) => run(`connector_add_note($1, '2026-12-20', '', 'New')`, [n])
     const [a, b] = [crypto.randomUUID(), crypto.randomUUID()]
-    await undo(await add(a))
+    const u = await add(a)
+    expect(await code(undo(u))).toBe('PT422')
+    expect(await note(a)).toMatchObject({ body: 'New' })
+    await undo(u, ann)
     expect(await note(a)).toBeUndefined()
-    const u = await add(b)
+    const v = await add(b)
     await db.as(ann, `update journal_entries set body = 'Mine now', client_at = now() where id = $1`, [b])
-    expect(await code(undo(u))).toBe('PT409')
-    expect(await code(undo(u, ann))).toBe('PT409')
+    expect(await code(undo(v, ann))).toBe('PT409')
   })
 
   it('undoes boxes and settings', async () => {
@@ -225,7 +225,7 @@ describe('putting back what an app changed', () => {
   })
 
   it('lets an app undo only what it could have done, and anyone else nothing', async () => {
-    const u = await run('connector_delete_note($1)', [id])
+    const u = await run(`connector_save_note($1, '{"body": "Changed"}', $2)`, [id, await stamp('select changed_at::text s from journal_entries where id = $1', [id])])
     const s = await run(`connector_save_settings('{"theme": "light"}')`)
     await allow('read_journal = false, can_set = false')
     expect(await code(undo(u))).toBe('PT403')
@@ -241,22 +241,78 @@ describe('putting back what an app changed', () => {
     expect(await note(id)).toMatchObject({ body: 'Words' })
   })
 
-  it('forgets a note you delete yourself, and the words of everything after 30 days', async () => {
+  it('forgets a note you delete yourself, and everything after 30 days', async () => {
     await run(`connector_save_note($1, '{"title": "x"}', $2)`, [id, await stamp('select changed_at::text s from journal_entries where id = $1', [id])])
     await db.as(ann, 'delete from journal_entries where id = $1', [id])
     expect(await db.as(ann, 'select * from connector_changes')).toEqual([])
-    await db.as(ann, `insert into journal_entries (id, user_id, at, date, title, body, photos)
-      values (gen_random_uuid(), $1, now(), '2026-12-20', 'With', 'Secret', '[{"id": "pic"}]'), (gen_random_uuid(), $1, now(), '2026-12-20', 'Without', 'Secret', '[]')`, [ANN])
-    const rows = await db.as<{ id: string }>(ann, 'select id from journal_entries')
-    for (const r of rows) await run('connector_delete_note($1)', [r.id])
-    await db.root(`select private.forget_old_changes()`)
-    expect(await db.as(ann, 'select * from connector_changes')).toHaveLength(2)
+    await run(`connector_save_settings('{"aratiMinutes": 12}')`)
+    await db.root('select private.forget_old_changes()')
+    expect(await db.as(ann, 'select * from connector_changes')).toHaveLength(1)
     await db.root(`update connector_changes set at = now() - interval '31 days'`)
-    await db.root(`select private.forget_old_changes()`)
-    const left = await db.as<{ before: unknown }>(ann, 'select before from connector_changes')
-    expect(left).toHaveLength(1)
-    expect(JSON.stringify(left)).toContain('pic')
-    expect(JSON.stringify(left)).not.toContain('Secret')
+    await db.root('select private.forget_old_changes()')
+    expect(await db.as(ann, 'select * from connector_changes')).toEqual([])
+  })
+})
+
+describe('what is recorded stays recorded', () => {
+  const day = async (offset: number) =>
+    (await db.as<{ d: string }>(ann, `select ((now() at time zone 'Asia/Kolkata')::date + $1::int)::text d`, [offset]))[0]!.d
+  const FULL = `'{"read": 1800, "gym": 600}', 16, '03:45', '21:00', true, '{"mangala": true, "japaSession": false, "minutes": 40}', true, 'words'`
+  const save = async (date: string, change: unknown, who: Who = app, key: string | null = null) => {
+    const [r] = await db.as<{ s: string }>(ann, 'select updated_at::text s from days where date = $1', [date])
+    return code(db.as(who, 'select connector_save_day($1, $2, $3, $4)', [date, JSON.stringify(change), r!.s, key]))
+  }
+
+  beforeEach(async () => {
+    await db.root('delete from days')
+    await db.root('delete from connected_apps')
+    await db.as(ann, `insert into connected_apps (kind, name, client_id, see_figures, can_log, read_journal, can_set) values ('app', 'Some AI', 'app-1', true, true, true, true)`)
+    for (const n of [-1, 0]) await db.as(ann, `insert into days (user_id, date, log, japa_rounds, wake_at, sleep_at, is_off, morning_program, blooped, bloop_note)
+      values ($1, $2, ${FULL})`, [ANN, await day(n)])
+  })
+
+  const WIPES = [
+    { log: {} }, { log: { read: 1800 } }, { log: { read: 0, gym: 600 } }, { japa_rounds: null }, { japa_rounds: 0 }, { wake_at: null }, { sleep_at: null },
+    { is_off: null }, { morning_program: {} }, { morning_program: { mangala: false, minutes: 40 } }, { morning_program: { mangala: true } }, { blooped: false }, { bloop_note: '' }, { bloop_note: '  ' },
+  ]
+
+  it('lets nothing be taken off a past day, one thing at a time or among others', async () => {
+    const past = await day(-1)
+    const before = await db.as(ann, 'select * from days where date = $1', [past])
+    for (const w of WIPES) expect(await save(past, { ...w, entered: true }), JSON.stringify(w)).toBe('PT422')
+    expect(await db.as(ann, 'select * from days where date = $1', [past])).toEqual(before)
+  })
+
+  it('lets a past day be added to and corrected', async () => {
+    expect(await save(await day(-1), {
+      log: { read: 600, gym: 600, work: 60 }, japa_rounds: 14, wake_at: '04:10', is_off: false, entered: true, parallel: { gym: 'all' },
+      morning_program: { mangala: true, japaSession: true, minutes: 30 }, bloop_note: 'other words',
+    })).toBe('no refusal')
+  })
+
+  it('lets anything be cleared today', async () => {
+    for (const w of WIPES) expect(await save(await day(0), w), JSON.stringify(w)).toBe('no refusal')
+  })
+
+  it('goes by the day where the person is, and holds when the place is not one it knows', async () => {
+    const at = async (tz: string) => (await db.root<{ d: string; t: string }>(`select private.today_of('${ANN}')::text d, (now() at time zone '${tz}')::date::text t`))[0]!
+    const zone = (tz: string) => db.root(`update settings set config = config || '{"timezone": "${tz}"}' where user_id = '${ANN}'`)
+    for (const tz of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+      await zone(tz)
+      const r = await at(tz)
+      expect(r.d).toBe(r.t)
+    }
+    await zone('Nowhere/Here')
+    const r = await at('Asia/Kolkata')
+    expect(r.d).toBe(r.t)
+    await zone('Asia/Kolkata')
+  })
+
+  it('has no function for an app that deletes a day or a note', async () => {
+    const fns = await db.root<{ n: string; src: string }>(`select proname n, prosrc src from pg_proc where pronamespace = 'public'::regnamespace and proname like 'connector\\_%'`)
+    expect(fns.length).toBeGreaterThan(10)
+    expect(fns.filter((f) => /delete/i.test(f.n) || /delete\s+from/i.test(f.src)).map((f) => f.n)).toEqual([])
+    for (const t of ['days', 'journal_entries']) expect(await db.as(app, `delete from ${t} returning 1`)).toEqual([])
   })
 })
 

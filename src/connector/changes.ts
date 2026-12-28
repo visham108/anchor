@@ -17,8 +17,6 @@ async function noteOf(id: string, ctx: Ctx): Promise<Note> {
   return n
 }
 
-const about = (n: Note) => ({ id: n.id, date: n.date, title: n.title || null, begins: n.body.slice(0, 80) })
-
 const CATEGORY_NAMES = Object.values(CATEGORIES) as [string, ...string[]]
 const categoryKey = (name: string) => (Object.keys(CATEGORIES) as CategoryKey[]).find((k) => CATEGORIES[k] === name)!
 
@@ -64,7 +62,7 @@ export const CHANGE_TOOLS: Tool[] = [
   tool({
     name: 'change_journal_note',
     title: 'Change a journal note',
-    description: 'Changes one existing note: its words, title, tags, mood or pin. Read the whole note with get_journal_note first. To add to a note use add_text; text replaces everything it says. Only when the person asks for that note to be changed.',
+    description: 'Changes one existing note: its words, title, tags, mood or pin. Read the whole note with get_journal_note first. To add to a note use add_text; text replaces everything it says. Notes cannot be deleted from here. Only when the person asks for that note to be changed.',
     needs: 'edit_notes',
     writes: true,
     replaces: true,
@@ -88,6 +86,7 @@ export const CHANGE_TOOLS: Tool[] = [
         if (a.add_text != null) body = [n.body.trimEnd(), a.add_text].filter(Boolean).join('\n\n')
         for (const t of a.remove_tags ?? []) body = dropTag(body, t.trim())
         for (const t of a.add_tags ?? []) body = addTag(body, t.trim().replace(/\s+/g, '-')).trimEnd()
+        if (n.body.trim() && !body.trim()) throw new Say('That would leave the note with no words, which only the person can do, in Anchor. Nothing was changed.')
         if (body.length > LIMITS.body) throw new Say('The note would be longer than a note can be. Nothing was changed.')
         const change = {
           ...(body !== n.body ? { body, tags: safeTags(extractTags(body)) } : {}),
@@ -102,19 +101,6 @@ export const CHANGE_TOOLS: Tool[] = [
           if (!(e instanceof Refused && e.status === 409) || attempt >= AGAIN) throw e
         }
       }
-    },
-  }),
-  tool({
-    name: 'delete_journal_note',
-    title: 'Delete a journal note',
-    description: 'Deletes one note, with its attachments. Only when the person has clearly asked for that note to be deleted: if there is any doubt which note they mean, ask first. It can be put back for 30 days with undo_change.',
-    needs: 'edit_notes',
-    writes: true,
-    replaces: true,
-    input: { id: z.string().describe('The note\'s id, from search_journal.') },
-    run: async ({ id }, ctx) => {
-      const n = await noteOf(id, ctx)
-      return { deleted: true, undo_id: await ctx.db.deleteNote(id), note: about(n), can_be_put_back_for_days: 30 }
     },
   }),
   tool({
@@ -239,7 +225,7 @@ export const CHANGE_TOOLS: Tool[] = [
         count: list.length,
         changes: list.map((c) => ({
           undo_id: c.id, when: when.format(new Date(c.at)), through: c.app,
-          what: `${c.deleted ? 'Deleted' : c.added ? 'Added' : 'Changed'} ${said(c.what, c.key)}`,
+          what: `${c.added ? 'Added' : 'Changed'} ${said(c.what, c.key)}`,
           ...(c.what === 'note' ? { note_id: c.key } : {}),
         })),
       }
@@ -248,7 +234,7 @@ export const CHANGE_TOOLS: Tool[] = [
   tool({
     name: 'undo_change',
     title: 'Undo a change',
-    description: 'Puts back what one change made through an AI app replaced or deleted, by its undo_id. It is refused when the same thing has been changed again since, so undo several changes newest first.',
+    description: 'Puts back what one change made through an AI app replaced, by its undo_id. It cannot take away a note, or anything recorded on a past day: the person can do that in Anchor. It is refused when the same thing has been changed again since, so undo several changes newest first.',
     needs: 'any_change',
     writes: true,
     input: { undo_id: z.string().describe('The undo_id a change answered with, or one from list_recent_changes.') },
@@ -259,6 +245,7 @@ export const CHANGE_TOOLS: Tool[] = [
         return { undone: true, what: what === 'day' ? `${formatDay(key, { weekday: 'long' })} is as it was before that change` : `${said(what, key)} went back to before that change` }
       } catch (e) {
         if (e instanceof Refused && e.status === 404) throw new Say('There is no such change to undo. It may have been undone already, or be more than 30 days old.')
+        if (e instanceof Refused && e.status === 422) throw new Say(`Undoing that would delete something (${e.message}), which an AI app cannot do. Nothing was changed. The person can undo it themselves in Anchor, under Settings, AI apps.`)
         if (e instanceof Refused && e.status === 409) throw new Say('It has been changed again since, so undoing this would take that away too. Nothing was changed. Undo the later change first, or put it right by hand.')
         throw e
       }

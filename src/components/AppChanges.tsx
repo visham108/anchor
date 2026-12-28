@@ -7,7 +7,7 @@ import { useToast } from '../state/toasts'
 const THING = { day: 'a day', note: 'a note', boxes: 'your boxes', settings: 'your settings' } as const
 
 function said(c: AppChange): string {
-  const verb = c.deleted ? 'Deleted' : c.added && c.what === 'note' ? 'Wrote' : 'Changed'
+  const verb = c.added && c.what === 'note' ? 'Wrote' : 'Changed'
   return `${verb} ${c.what === 'day' && isDayKey(c.key) ? formatDay(c.key) : THING[c.what]}`
 }
 

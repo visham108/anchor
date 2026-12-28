@@ -120,8 +120,7 @@ create policy "own connector changes" on public.connector_changes
 revoke all on public.connector_changes from public, anon, authenticated;
 grant select, delete on public.connector_changes to authenticated;
 
--- What you delete in Anchor is gone, its history with it. An app's own delete
--- keeps the note for its 30 days, or there would be nothing to undo.
+-- What you delete in Anchor is gone, its history with it.
 create function private.forget_changes() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -137,15 +136,10 @@ create trigger forget_changes after delete on public.journal_entries
 create trigger forget_changes after delete on public.days
   for each row execute function private.forget_changes('day', 'date');
 
--- Run daily. The pictures of a deleted note are files, which only Anchor can
--- take out, so their names are kept until it has; the words are not.
+-- Run daily.
 create function private.forget_old_changes() returns void
 language sql security definer set search_path = '' as $$
-  update public.connector_changes set before = jsonb_build_object('id', before -> 'id', 'photos', before -> 'photos')
-  where at < now() - interval '30 days' and what = 'note' and now_stamp is null and jsonb_array_length(before -> 'photos') > 0;
-  delete from public.connector_changes
-  where at < now() - interval '30 days'
-    and not (what = 'note' and now_stamp is null and coalesce(jsonb_array_length(before -> 'photos'), 0) > 0);
+  delete from public.connector_changes where at < now() - interval '30 days';
 $$;
 
 -- 3 ───────────────────────────────────────────────────────────────────────
@@ -188,6 +182,41 @@ returns uuid language sql security definer set search_path = '' as $$
   values (c.user_id, c.name, p_what, p_key, p_before, p_was, p_now) returning id
 $$;
 
+-- The date where the person is.
+create function private.today_of(p_user uuid) returns date
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return (now() at time zone coalesce((select s.config ->> 'timezone' from public.settings s where s.user_id = p_user), 'Asia/Kolkata'))::date;
+exception when invalid_parameter_value then
+  return (now() at time zone 'Asia/Kolkata')::date;
+end;
+$$;
+
+-- No app deletes anything. A past day can be added to and corrected, but what
+-- was recorded in it is never taken off: this names what would be. Today is
+-- still being written, so there anything can be cleared.
+create function private.taken_off(was public.days, d public.days) returns text
+language sql immutable set search_path = '' as $$
+  select nullif(concat_ws(', ',
+    case when exists (select 1 from jsonb_each_text(was.log) l where l.value::numeric > 0 and coalesce((d.log ->> l.key)::numeric, 0) <= 0) then 'time in a box' end,
+    case when was.japa_rounds > 0 and coalesce(d.japa_rounds, 0) <= 0 then 'japa rounds' end,
+    case when was.wake_at is not null and d.wake_at is null then 'the wake time' end,
+    case when was.sleep_at is not null and d.sleep_at is null then 'the bed time' end,
+    case when was.is_off is not null and d.is_off is null then 'the kind of day' end,
+    case when exists (select 1 from jsonb_each(was.morning_program) m
+      where m.value not in ('false', 'null', '0') and coalesce(d.morning_program -> m.key, 'null') in ('false', 'null', '0')) then 'a part of the morning program' end,
+    case when was.blooped and not d.blooped then 'a bloop' end,
+    case when btrim(was.bloop_note) <> '' and btrim(d.bloop_note) = '' then 'the words about a bloop' end), '')
+$$;
+create function private.keep_past(was public.days, d public.days) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.taken_off(was, d) is not null and was.date < private.today_of(was.user_id) then
+    raise exception '%', private.taken_off(was, d) using errcode = 'PT422';
+  end if;
+end;
+$$;
+
 -- What this connection may do.
 create function public.connector_open(p_key text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -226,6 +255,7 @@ returns uuid language plpgsql security definer set search_path = '' as $$
 declare
   c public.connected_apps := private.connection(p_key, 'log');
   d public.days;
+  held public.days;
   was jsonb;
   was_at timestamptz;
   allowed constant text[] := array['day_type', 'is_off', 'gym_off', 'log', 'parallel', 'locked', 'entered', 'wake_at',
@@ -250,7 +280,9 @@ begin
     was := to_jsonb(d);
     was_at := d.updated_at;
   end if;
+  held := d;
   d := jsonb_populate_record(d, p_change);
+  perform private.keep_past(held, d);
   update public.days set
     day_type = d.day_type, is_off = d.is_off, gym_off = d.gym_off, log = d.log, parallel = d.parallel,
     locked = d.locked, entered = d.entered, wake_at = d.wake_at, sleep_at = d.sleep_at, japa_rounds = d.japa_rounds,
@@ -310,8 +342,9 @@ begin
 end;
 $$;
 
--- Changing or deleting a note takes the journal as well as the record: an app
--- that cannot read a note has no business rewriting it.
+-- Changing a note takes the journal as well as the record: an app that cannot
+-- read a note has no business rewriting it. No function deletes one, and none
+-- leaves one empty.
 create function public.connector_save_note(p_id uuid, p_change jsonb, p_seen timestamptz, p_key text default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
@@ -326,24 +359,15 @@ begin
   if not found then raise exception 'no such note' using errcode = 'PT404'; end if;
   if p_seen is null or e.changed_at <> p_seen then raise exception 'the note has changed' using errcode = 'PT409'; end if;
   n := jsonb_populate_record(e, p_change);
+  if btrim(e.body, E' \n\t') <> '' and btrim(n.body, E' \n\t') = '' then
+    raise exception 'the words of a note' using errcode = 'PT422';
+  end if;
   update public.journal_entries set
     title = n.title, body = n.body, tags = n.tags, mood = n.mood, pinned = n.pinned,
     updated_at = case when n.title <> e.title or n.body <> e.body then now() else e.updated_at end,
     client_at = greatest(now(), e.client_at + interval '1 millisecond')
   where user_id = c.user_id and id = p_id;
   return private.remember(c, 'note', p_id::text, to_jsonb(e), e.changed_at, now());
-end;
-$$;
-
-create function public.connector_delete_note(p_id uuid, p_key text default null)
-returns uuid language plpgsql security definer set search_path = '' as $$
-declare
-  c public.connected_apps := private.connection(p_key, 'edit notes');
-  e public.journal_entries;
-begin
-  delete from public.journal_entries where user_id = c.user_id and id = p_id returning * into e;
-  if e.id is null then raise exception 'no such note' using errcode = 'PT404'; end if;
-  return private.remember(c, 'note', p_id::text, to_jsonb(e), e.changed_at, null);
 end;
 $$;
 
@@ -413,7 +437,7 @@ declare c public.connected_apps := private.connection(p_key, 'figures');
 begin
   return coalesce((
     select jsonb_agg(to_jsonb(x) order by x.at desc) from (
-      select h.id, h.app, h.at, h.what, h.key, h.added, h.now_stamp is null as deleted
+      select h.id, h.app, h.at, h.what, h.key, h.added
       from public.connector_changes h
       where h.user_id = c.user_id and h.at > now() - interval '30 days'
       order by h.at desc limit least(greatest(coalesce(p_limit, 20), 1), 50)
@@ -423,12 +447,15 @@ $$;
 
 -- Puts back what one change replaced. Refused when the same thing has been
 -- changed again since, by an app or in Anchor, so an undo never takes away
--- more than the change it is for. Several are undone newest first.
-create function private.put_back(h public.connector_changes)
+-- more than the change it is for. Several are undone newest first. An app
+-- asks with `p_by_app`, and may then not delete by undoing either: a note that
+-- was added stays, and a past day keeps what it holds.
+create function private.put_back(h public.connector_changes, p_by_app boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   c record;
   d public.days;
+  held public.days;
   e public.journal_entries;
   stamp timestamptz;
 begin
@@ -445,11 +472,16 @@ begin
   if stamp is distinct from h.now_stamp then
     raise exception 'changed again since' using errcode = 'PT409';
   end if;
+  if p_by_app and h.what = 'note' and h.before is null then
+    raise exception 'a note' using errcode = 'PT422';
+  end if;
 
   if h.what = 'day' then
     select * into d from public.days where user_id = c.user_id and date = h.key::date;
+    held := d;
     d := jsonb_populate_record(d, coalesce(h.before, '{"is_off": null, "gym_off": false, "log": {}, "parallel": {}, "locked": false,
       "entered": false, "wake_at": null, "sleep_at": null, "japa_rounds": null, "morning_program": {}, "blooped": false, "bloop_note": ""}'));
+    if p_by_app then perform private.keep_past(held, d); end if;
     update public.days set
       day_type = d.day_type, is_off = d.is_off, gym_off = d.gym_off, log = d.log, parallel = d.parallel, locked = d.locked,
       entered = d.entered, wake_at = d.wake_at, sleep_at = d.sleep_at, japa_rounds = d.japa_rounds,
@@ -460,12 +492,10 @@ begin
     delete from public.journal_entries where user_id = c.user_id and id = h.key::uuid;
   elsif h.what = 'note' then
     e := jsonb_populate_record(null::public.journal_entries, h.before);
-    delete from public.journal_tombstones where user_id = c.user_id and id = e.id;
-    insert into public.journal_entries (id, user_id, at, date, title, body, tags, mood, pinned, created_at, updated_at, photos, place, weather, client_at)
-    values (e.id, c.user_id, e.at, e.date, e.title, e.body, e.tags, e.mood, e.pinned, e.created_at, e.updated_at, e.photos, e.place, e.weather, now())
-    on conflict (user_id, id) do update set
-      title = excluded.title, body = excluded.body, tags = excluded.tags, mood = excluded.mood, pinned = excluded.pinned,
-      updated_at = excluded.updated_at, client_at = greatest(now(), journal_entries.client_at + interval '1 millisecond');
+    update public.journal_entries set
+      title = e.title, body = e.body, tags = e.tags, mood = e.mood, pinned = e.pinned, updated_at = e.updated_at,
+      client_at = greatest(now(), client_at + interval '1 millisecond')
+    where user_id = c.user_id and id = e.id;
   elsif h.what = 'boxes' then
     delete from public.activities where user_id = c.user_id
       and id not in (select b ->> 'id' from jsonb_array_elements(coalesce(h.before, '[]')) b);
@@ -481,7 +511,7 @@ begin
 
   -- The change before this one is now the latest again, and can be undone.
   update public.connector_changes
-  set now_stamp = case when h.what = 'note' and h.before is null then null else now() end
+  set now_stamp = now()
   where user_id = c.user_id and what = h.what and key = h.key and id <> h.id and now_stamp = h.was_stamp;
   delete from public.connector_changes where id = h.id;
   return jsonb_build_object('what', h.what, 'key', h.key);
@@ -503,7 +533,7 @@ begin
                else c.can_log and c.read_journal end) then
     raise exception 'not allowed: undo' using errcode = 'PT403';
   end if;
-  return private.put_back(h);
+  return private.put_back(h, true);
 end;
 $$;
 
@@ -518,7 +548,7 @@ begin
   select * into h from public.connector_changes
   where id = p_id and user_id = auth.uid() and at > now() - interval '30 days' for update;
   if not found then raise exception 'no such change' using errcode = 'PT404'; end if;
-  return private.put_back(h);
+  return private.put_back(h, false);
 end;
 $$;
 

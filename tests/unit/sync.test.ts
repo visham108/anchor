@@ -873,19 +873,12 @@ describe('what changed elsewhere while Anchor was open', () => {
     expect((await b.news(nobody)).gone).toEqual([one!.id])
   })
 
-  it('clears out what AI apps changed: old pictures when opened, all of it when the record is replaced', async () => {
+  it('forgets what AI apps changed when the record is replaced, and not before', async () => {
     const { server, user, b } = await opened()
-    const row = (id: string, at: Date, photo: string) => ({ user_id: user, id, what: 'note', now_stamp: null, at: at.toISOString(), photos: [{ id: photo }] })
-    server.tables.connector_changes = [
-      row('old', new Date(Date.now() - 31 * 86_400_000), 'p-old'), row('new', new Date(), 'p-new'), row('used', new Date(), 'p-used'),
-      { user_id: user, id: 'day', what: 'day', now_stamp: 'x', at: new Date().toISOString() },
-    ]
+    server.tables.connector_changes = [{ user_id: user, id: 'day', what: 'day' }]
     await b.load()
-    await vi.waitFor(() => expect(server.tables.connector_changes!.map((r) => r.id)).toEqual(['new', 'used', 'day']))
-    expect(server.removed).toEqual([`${user}/p-old`])
-    const note = newEntry(new Date('2026-12-01T09:00:00Z'), 'Kept', { photos: [{ id: 'p-used', type: 'image/png' }] })
-    await b.replaceAll({ config: DEFAULT_CONFIG, activities: DEFAULT_ACTIVITIES.map((a) => ({ ...a })), days: {}, journal: [note] })
+    expect(server.tables.connector_changes).toHaveLength(1)
+    await b.replaceAll({ config: DEFAULT_CONFIG, activities: DEFAULT_ACTIVITIES.map((a) => ({ ...a })), days: {}, journal: [] })
     expect(server.tables.connector_changes).toEqual([])
-    expect(server.removed).toEqual([`${user}/p-old`, `${user}/p-new`])
   })
 })

@@ -4,7 +4,7 @@ import { Toggle } from './ui'
 
 const PARTS: Array<{ key: keyof Allowed; label: string; about: string }> = [
   { key: 'see_figures', label: 'See your figures', about: 'Your days, boxes, japa, sleep, scores and bloops.' },
-  { key: 'can_log', label: 'Change your days and notes', about: 'Log time and rounds, correct a day, mark it as entered and write notes. With your journal open to it, also change or delete a note. It is told to leave past days alone unless you ask.' },
+  { key: 'can_log', label: 'Change your days and notes', about: 'Log time and rounds, correct a day, mark it as entered and write notes, or change one if it may read your journal. It can’t delete a note, or take anything off a past day.' },
   { key: 'can_set', label: 'Change boxes and settings', about: 'Rename, switch or reorder boxes, set their minimums, and change targets, work days, the theme and the reminder.' },
   { key: 'read_journal', label: 'Read your journal', about: 'Every note you have written, and what you wrote about a bloop.' },
 ]

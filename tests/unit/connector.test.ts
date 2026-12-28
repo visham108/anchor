@@ -149,12 +149,12 @@ describe('what is offered', () => {
     expect((await names()).map((t) => t.name).sort()).toEqual(['fetch', 'get_journal_note', 'search', 'search_journal'])
   })
 
-  it('deletes nothing but a note, and says which tools write and which replace', async () => {
-    expect(TOOLS.filter((t) => /delete|remove|erase/.test(t.name)).map((t) => t.name)).toEqual(['delete_journal_note'])
+  it('deletes nothing, and says which tools write and which replace', async () => {
+    expect(TOOLS.filter((t) => /delete|remove|erase/.test(t.name)).map((t) => t.name)).toEqual([])
     expect(TOOLS.filter((t) => t.writes).map((t) => t.name).sort()).toEqual(['add_journal_note', 'change_box', 'change_journal_note', 'change_settings',
-      'delete_journal_note', 'lock_today', 'log_time', 'mark_day_entered', 'record_day', 'restore_original_boxes', 'set_parallel_time', 'undo_change'])
+      'lock_today', 'log_time', 'mark_day_entered', 'record_day', 'restore_original_boxes', 'set_parallel_time', 'undo_change'])
     await allow(true, true, true, true)
-    expect((await names()).filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(['change_journal_note', 'delete_journal_note', 'restore_original_boxes'])
+    expect((await names()).filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(['change_journal_note', 'restore_original_boxes'])
   })
 
   it('keeps to names and inputs every model can read', () => {
@@ -350,13 +350,34 @@ describe('everything that can be changed by hand', () => {
     expect((await call('record_day', { clear: ['wake_time'], wake_time: '04:00' })).bad).toBe(true)
   })
 
-  it('takes the words with a bloop it was never shown', async () => {
+  it('takes the words with a bloop it was never shown, today', async () => {
+    await db.as(ann, `update days set blooped = true, bloop_note = 'private words' where date = $1`, [today])
     await allow(true, true, false)
-    expect((await call('record_day', { date: ago(2), change_locked_day: true, bloop_note: 'x' })).text).toContain('journal')
-    const { data } = await call('record_day', { date: ago(2), change_locked_day: true, bloop: false })
-    expect(await row(ago(2))).toMatchObject({ blooped: false, bloop_note: '' })
+    expect((await call('record_day', { bloop_note: 'x' })).text).toContain('journal')
+    const { data } = await call('record_day', { bloop: false })
+    expect(await row(today)).toMatchObject({ blooped: false, bloop_note: '' })
     await undo(data.undo_id)
-    expect(await row(ago(2))).toMatchObject({ blooped: true, bloop_note: 'private words' })
+    expect(await row(today)).toMatchObject({ blooped: true, bloop_note: 'private words' })
+  })
+
+  it('corrects a past day when asked, but takes nothing off it', async () => {
+    const past = { date: ago(2), change_locked_day: true }
+    expect((await call('log_time', { ...past, box: 'Reading', minutes: 5, set_total: true })).data).toMatchObject({ was_minutes: 10, now_minutes: 5 })
+    expect((await call('record_day', { ...past, japa_rounds: 12, wake_time: '04:00' })).bad).toBe(false)
+    const before = await row(ago(2))
+    for (const [name, args] of [
+      ['log_time', { box: 'Reading', minutes: 0, set_total: true }], ['record_day', { clear: ['japa_rounds'] }], ['record_day', { japa_rounds: 0 }],
+      ['record_day', { clear: ['wake_time'] }], ['record_day', { bloop: false }],
+    ] as const) {
+      const r = await call(name, { ...past, ...args })
+      expect(r.bad, JSON.stringify(args)).toBe(true)
+      expect(r.text).toContain('can add and correct, but not remove')
+    }
+    expect(await row(ago(2))).toEqual(before)
+    // Nor by undoing what was added to it.
+    const added = (await call('log_time', { ...past, box: 'Gym', minutes: 30 })).data.undo_id
+    expect((await undo(added)).text).toContain('would delete something')
+    expect((await row(ago(2)))!.log).toMatchObject({ gym: 1800 })
   })
 
   it('marks time as parallel, all of it, part of it or none', async () => {
@@ -388,17 +409,15 @@ describe('everything that can be changed by hand', () => {
     expect((await call('change_journal_note', { id, text: 'a', add_text: 'b' })).bad).toBe(true)
   })
 
-  it('deletes one note and puts it back', async () => {
-    const { id } = (await call('add_journal_note', { text: 'Keep me.' })).data
-    const gone = await call('delete_journal_note', { id })
-    expect(gone.data).toMatchObject({ deleted: true, note: { begins: 'Keep me.' } })
-    expect(await noteRow(id)).toBeUndefined()
-    expect((await call('delete_journal_note', { id })).bad).toBe(true)
+  it('cannot delete a note: not by a tool, by emptying it, or by undoing', async () => {
+    const added = (await call('add_journal_note', { text: '#seva' })).data
+    expect((await call('delete_journal_note', { id: added.id })).bad).toBe(true)
+    expect((await call('change_journal_note', { id: added.id, remove_tags: ['seva'] })).text).toContain('no words')
+    expect((await call('change_journal_note', { id: added.id, text: '  ' })).bad).toBe(true)
+    expect((await undo(added.undo_id)).text).toContain('would delete something')
+    expect(await noteRow(added.id)).toMatchObject({ body: '#seva' })
     const [latest] = (await call('list_recent_changes')).data.changes
-    expect(latest).toMatchObject({ undo_id: gone.data.undo_id, what: 'Deleted a journal note', through: 'Some AI' })
-    expect((await undo(latest.undo_id)).data.undone).toBe(true)
-    expect(await noteRow(id)).toMatchObject({ body: 'Keep me.' })
-    expect((await undo(latest.undo_id)).text).toContain('no such change')
+    expect(latest).toMatchObject({ undo_id: added.undo_id, what: 'Added a journal note', through: 'Some AI' })
   })
 
   it('changes, moves and switches off a box, and restores the originals', async () => {

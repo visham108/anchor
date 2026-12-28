@@ -61,7 +61,6 @@ export interface Change {
   what: 'day' | 'note' | 'boxes' | 'settings'
   key: string
   added: boolean
-  deleted: boolean
 }
 
 export interface ReminderState {
@@ -112,10 +111,6 @@ export class Database {
 
   saveNote(id: string, change: { title?: string; body?: string; tags?: string[]; mood?: number | null; pinned?: boolean }, seen: string): Promise<string> {
     return this.call('connector_save_note', { p_id: id, p_change: change, p_seen: seen })
-  }
-
-  deleteNote(id: string): Promise<string> {
-    return this.call('connector_delete_note', { p_id: id })
   }
 
   history(limit: number): Promise<Change[]> {

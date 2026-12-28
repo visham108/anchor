@@ -42,7 +42,7 @@ export interface Tool {
   writes: boolean
   /** Doing it twice is the same as doing it once. */
   idempotent?: boolean
-  /** Replaces or removes words or choices, rather than adding to them. */
+  /** Replaces words or choices, rather than adding to them. */
   replaces?: boolean
   input: z.ZodRawShape
   run: (args: never, ctx: Ctx) => Promise<unknown>
@@ -108,6 +108,9 @@ export async function changeDay(
       const undo_id = await ctx.db.saveDay(date, diff, seen)
       return { r, date, before, after, saved: { saved: true, undo_id } }
     } catch (e) {
+      if (e instanceof Refused && e.status === 422) {
+        throw new Say(`That would take off something already recorded on ${formatDay(date, { weekday: 'long' })} (${e.message}). On a past day an AI app can add and correct, but not remove. Nothing was changed. The person can remove it themselves in Anchor.`)
+      }
       if (!(e instanceof Refused && e.status === 409) || attempt >= 2) throw e
     }
   }
