@@ -77,3 +77,37 @@ test('shared time can never take the day below its longest box', async ({ page }
   // Both marked: still the gym's hour, never less.
   await expect(page.locator('.statement b')).toHaveText('1h 00m')
 })
+
+test('as many minutes as the box holds is all of it', async ({ page }) => {
+  await logDay(page)
+  const hearing = entry(page, 'Hearing')
+  await hearing.getByRole('button', { name: 'In parallel' }).click()
+  const all = hearing.getByRole('button', { name: /^All of it/ })
+  const part = hearing.getByRole('button', { name: 'Part of it' })
+  const field = page.getByLabel('Hearing minutes in parallel')
+  await part.click()
+  await expect(field).toHaveValue('25')
+
+  // Typed: it stays a number until you leave it, then it is all of it.
+  await field.fill('50')
+  await expect(field).toBeFocused()
+  await expect(part).toHaveAttribute('aria-pressed', 'true')
+  await field.blur()
+  await expect(all).toHaveAttribute('aria-pressed', 'true')
+  await expect(field).toHaveCount(0)
+
+  // And then it follows the box.
+  await page.getByLabel('Hearing minutes', { exact: true }).fill('55')
+  await expect(all).toHaveText('All of it, 55m')
+  await expect(all).toHaveAttribute('aria-pressed', 'true')
+
+  // A box brought down to what was shared is all of it too; from there, part of it is less than the whole.
+  await part.click()
+  await field.fill('20')
+  await field.blur()
+  await page.getByLabel('Hearing minutes', { exact: true }).fill('20')
+  await expect(all).toHaveAttribute('aria-pressed', 'true')
+  await part.click()
+  await expect(field).toHaveValue('10')
+  await expect(part).toHaveAttribute('aria-pressed', 'true')
+})

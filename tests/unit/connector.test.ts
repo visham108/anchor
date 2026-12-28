@@ -382,6 +382,13 @@ describe('everything that can be changed by hand', () => {
     expect((await call('set_parallel_time', { box: 'Reading' })).data).toMatchObject({ in_parallel: 'all of it', time_given_that_day: '1h 00m' })
     expect((await row(today))!.parallel).toEqual({ read: 'all' })
     expect((await call('set_parallel_time', { box: 'Reading', minutes: 5 })).data.time_given_that_day).toBe('1h 15m')
+    // Part of it, then every minute it holds: that is all of it, and stays so as the box grows.
+    for (const minutes of [45, 90]) {
+      await call('set_parallel_time', { box: 'Reading', minutes: 5 })
+      expect((await row(today))!.parallel).toEqual({ read: 300 })
+      expect((await call('set_parallel_time', { box: 'Reading', minutes })).data.in_parallel).toBe('all of it')
+      expect((await row(today))!.parallel).toEqual({ read: 'all' })
+    }
     await call('set_parallel_time', { box: 'Reading', minutes: 0 })
     expect((await row(today))!.parallel).toEqual({})
     expect((await call('set_parallel_time', { box: 'Hearing' })).bad).toBe(true)

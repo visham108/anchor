@@ -303,21 +303,25 @@ export const TOOLS: Tool[] = [
     idempotent: true,
     input: {
       box: z.string().describe('The box that was done alongside something else.'),
-      minutes: z.number().min(0).max(BOX_MAX_MINUTES).optional().describe('How many of its minutes. Leave out for all of them; 0 takes the mark off.'),
+      minutes: z.number().min(0).max(BOX_MAX_MINUTES).optional().describe('Only when just part of it was shared: how many of its minutes. Leave out for all of it; 0 takes the mark off.'),
       date: dateArg,
       change_locked_day: unlockArg,
     },
     run: async ({ box, minutes, date, change_locked_day }, ctx) => {
+      let whole = minutes == null
       const done = await changeDay(ctx, date, { unlock: change_locked_day }, (day, r) => {
         const a = boxOf(box, r.activities)
-        if (minutes !== 0 && !givenMinutes(a, day, r.config)) throw new Say(`${a.name} has no time in it that day, so there is nothing to mark. Log the time first.`)
-        return withParallel(day, a.id, minutes === 0 ? null : minutes ?? 'all')
+        const given = givenMinutes(a, day, r.config)
+        if (minutes !== 0 && !given) throw new Say(`${a.name} has no time in it that day, so there is nothing to mark. Log the time first.`)
+        // Every minute it holds is all of it, and goes on being all of it if the box changes.
+        whole = minutes == null || (minutes > 0 && Math.round(minutes) >= given)
+        return withParallel(day, a.id, whole ? 'all' : minutes || null)
       })
       const a = boxOf(box, done.r.activities)
       const after: RecordView = { ...done.r, dayFor: (d) => (d === done.date ? done.after : done.r.dayFor(d)) }
       return {
         ...done.saved, date: done.date, box: a.name, minutes_in_box: givenMinutes(a, done.after, done.r.config),
-        in_parallel: minutes === 0 ? 'none' : minutes == null ? 'all of it' : `${round(minutes)} minutes`,
+        in_parallel: minutes === 0 ? 'none' : whole ? 'all of it' : `${round(minutes!)} minutes`,
         time_given_that_day: describeDay(after, done.date, ctx.access).time_given,
       }
     },

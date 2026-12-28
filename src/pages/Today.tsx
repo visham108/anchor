@@ -622,7 +622,11 @@ function Entry({
   const parOn = par != null
   const parMinutes = par == null ? 0 : par === 'all' ? m : Math.round(par / 60)
   const setPar = (v: 'all' | number | null) => onChange((d) => withParallel(d, a.id, v))
-  const partGuess = Math.max(5, Math.round(m / 2 / 5) * 5)
+  const partGuess = m > 1 ? Math.min(m - 1, Math.max(5, Math.round(m / 2 / 5) * 5)) : 5
+  // As many minutes as the box holds is all of it, but not while the number is still being typed.
+  const [typing, setTyping] = useState(false)
+  const parFull = m > 0 && parMinutes >= m
+  const parWhole = par === 'all' || (parFull && !typing)
   // While the amount is being retyped it may be empty for a moment; the mark keeps its last amount.
   const [blank, setBlank] = useState(false)
 
@@ -746,15 +750,23 @@ function Entry({
           </p>
           <span className="pHow">
             <span className="pills" role="group" aria-label="How much of it">
-              <button type="button" aria-pressed={par === 'all'} onClick={() => setPar('all')}>
+              <button type="button" aria-pressed={parWhole} onClick={() => setPar('all')}>
                 All of it{m > 0 ? `, ${hm(m)}` : ''}
               </button>
-              <button type="button" aria-pressed={par !== 'all'} onClick={() => par === 'all' && setPar(partGuess)}>
+              <button type="button" aria-pressed={!parWhole} onClick={() => parWhole && setPar(partGuess)}>
                 Part of it
               </button>
             </span>
-            {par !== 'all' && (
-              <span className="pPart" onBlur={() => setBlank(false)}>
+            {!parWhole && (
+              <span
+                className="pPart"
+                onFocus={() => setTyping(true)}
+                onBlur={() => {
+                  setTyping(false)
+                  setBlank(false)
+                  if (parFull) setPar('all')
+                }}
+              >
                 <NumberField
                   className="pIn"
                   label={`${a.name} minutes in parallel`}
