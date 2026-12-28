@@ -75,21 +75,46 @@ test('a browser that blocks notifications is told how to put that right', async 
   await expect(page.locator('#set-reminders')).toContainText('blocked in this browser')
 })
 
-test('a reminder that arrives is shown, and one that cannot be read still says something true', async ({ page, context }, info) => {
+/**
+ * Asked of the real worker, but with showing and opening written down instead
+ * of done: a browser with no screen keeps no notifications to look at.
+ */
+test('a reminder is shown, one that cannot be read still says something true, and a tap opens only Anchor', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'desktop', 'the service worker is the same on both')
-  await context.grantPermissions(['notifications'])
   await page.goto('/')
   await page.evaluate(() => navigator.serviceWorker.ready)
-  const cdp = await context.newCDPSession(page)
-  let registrationId = ''
-  cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { registrationId = e.registrations[0]?.registrationId ?? registrationId })
-  await cdp.send('ServiceWorker.enable')
-  await expect.poll(() => registrationId).not.toBe('')
-  const origin = new URL(page.url()).origin
-  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => [n.title, n.body]))
-
-  await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: JSON.stringify({ title: '1 day is not marked as entered', body: 'Sunday 27 December', url: `${origin}/#/day/2026-12-27` }) })
-  await expect.poll(shown).toEqual([['1 day is not marked as entered', 'Sunday 27 December']])
-  await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: 'not a message' })
-  await expect.poll(shown).toEqual([['Anchor', 'Some past days may not be marked as entered.']])
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+  const home = new URL('/', page.url()).href
+  const said = await worker.evaluate(async (home) => {
+    type Waiting = Event & { waitUntil: (p: Promise<unknown>) => void }
+    const sw = self as unknown as {
+      registration: { showNotification: unknown }
+      clients: { matchAll: unknown; openWindow: unknown }
+      dispatchEvent: (e: Event) => void
+    }
+    const shown: unknown[] = []
+    const opened: unknown[] = []
+    sw.registration.showNotification = async (title: string, o: { body: string; data: { url?: string } }) => { shown.push([title, o.body, o.data.url]) }
+    sw.clients.matchAll = async () => []
+    sw.clients.openWindow = async (url: string) => { opened.push(url) }
+    const send = async (type: string, more: object) => {
+      const e = new Event(type) as Waiting
+      const until: Promise<unknown>[] = []
+      e.waitUntil = (p) => { until.push(p) }
+      sw.dispatchEvent(Object.assign(e, more))
+      await Promise.all(until)
+    }
+    const push = (text: string) => send('push', { data: { json: () => JSON.parse(text) as unknown } })
+    await push(JSON.stringify({ title: '1 day is not marked as entered', body: 'Sunday 27 December', url: `${home}#/day/2026-12-27` }))
+    await push('not a message')
+    for (const url of [`${home}#/day/2026-12-27`, 'https://elsewhere.example/', undefined]) {
+      await send('notificationclick', { notification: { close: () => undefined, data: { url } } })
+    }
+    return { shown, opened }
+  }, home)
+  expect(said.shown).toEqual([
+    ['1 day is not marked as entered', 'Sunday 27 December', `${home}#/day/2026-12-27`],
+    ['Anchor', 'Some past days may not be marked as entered.', undefined],
+  ])
+  expect(said.opened).toEqual([`${home}#/day/2026-12-27`, home, home])
 })
