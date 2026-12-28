@@ -359,6 +359,14 @@ test('light or dark is one tap from any page, and is remembered', async ({ page 
   await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute('content', '#f3f4f8')
   expect(await page.evaluate(() => getComputedStyle(document.body).colorScheme)).toContain('light')
 
+  // The choice is written to the device at once, but a reload in the same few milliseconds would cut that short.
+  await expect.poll(() => page.evaluate(() => new Promise((done) => {
+    const open = indexedDB.open('anchor')
+    open.onsuccess = () => {
+      const get = open.result.transaction('meta').objectStore('meta').get('config')
+      get.onsuccess = () => { open.result.close(); done(get.result?.theme) }
+    }
+  }))).toBe('light')
   await page.reload()
   await expect(root).toHaveAttribute('data-theme', 'light')
   await page.getByRole('button', { name: 'Switch to the dark theme' }).locator('visible=true').click()
