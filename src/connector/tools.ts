@@ -1,20 +1,23 @@
 import { z } from 'zod'
-import { CATEGORIES, type Activity, type Day } from '../lib/types'
+import { CATEGORIES } from '../lib/types'
 import { addDays, formatDay, hm, isDayKey, isTime } from '../lib/date'
 import {
   BOX_MAX_MINUTES, JAPA_ID, givenMinutes, isLocked, isOffDay, isTracked, japaRoundTarget, logged, minutesReader, target,
-  withJapaMinutes, withJapaRounds, withMinutes, withProgram,
+  withJapaMinutes, withJapaRounds, withMinutes, withParallel, withProgram,
 } from '../lib/day'
-import { bloopStatus, clockOf, kpis, lastBloopSaid, overview, windows } from '../lib/home'
+import { bloopStatus, clockOf, kpis, lastBloopSaid, overview } from '../lib/home'
 import { sadhanaSeries } from '../lib/insights/sadhana'
 import { boxLedgers, extraWord, todaysExtras } from '../lib/insights/catchup'
 import { resolveRange, type Range } from '../lib/insights/range'
 import { scoreDay } from '../lib/sadhana/scoring'
 import { immersionParts } from '../lib/sadhana/immersion'
-import { extractTags, fold, normalTag } from '../lib/journal'
+import { extractTags, normalTag } from '../lib/journal'
 import { LIMITS, isUuid, safeTags } from '../lib/limits'
 import { unmarkedDays } from '../lib/entered'
-import { Refused, dayChange, type Access, type Database, type Note, type RecordView } from './record'
+import { Refused, type Access, type RecordView } from './record'
+import { APP, Say, boxOf, changeDay, dateArg, dateOf, may, noteOut, round, tool, unlockArg, weekdayOf, windowOf, type Ctx, type Tool } from './kit'
+import { INSIGHT_TOOLS } from './insights'
+import { CHANGE_TOOLS } from './changes'
 
 /**
  * What an AI can ask of Anchor and do in it.
@@ -24,63 +27,6 @@ import { Refused, dayChange, type Access, type Database, type Note, type RecordV
  * figure comes from the functions the app itself draws with, so an AI and the
  * app never disagree.
  */
-
-/** The app's address, for links back into it. */
-export const APP = 'https://visham108.github.io/anchor/'
-
-export interface Ctx {
-  db: Database
-  access: Access
-  /** Read afresh each time it is called: a change is always made to the day as it is now. */
-  record: () => Promise<RecordView>
-}
-
-export interface Tool {
-  name: string
-  title: string
-  description: string
-  needs: 'see_figures' | 'can_log' | 'read_journal' | null
-  writes: boolean
-  /** Doing it twice is the same as doing it once. */
-  idempotent?: boolean
-  input: z.ZodRawShape
-  run: (args: never, ctx: Ctx) => Promise<unknown>
-}
-
-/** Something the person or the model can put right, said in words. */
-export class Say extends Error {}
-
-function tool<S extends z.ZodRawShape>(t: Omit<Tool, 'input' | 'run'> & {
-  input: S
-  run: (args: z.infer<z.ZodObject<S>>, ctx: Ctx) => Promise<unknown>
-}): Tool {
-  return t as unknown as Tool
-}
-
-const dateArg = z.string().optional().describe('The date as YYYY-MM-DD, or "today" or "yesterday". Today when left out.')
-const unlockArg = z.boolean().optional()
-  .describe('Past days are locked. Set true only after the person has clearly asked to change that past day.')
-
-function dateOf(given: string | undefined, today: string): string {
-  const s = (given ?? '').trim().toLowerCase()
-  if (!s || s === 'today') return today
-  if (s === 'yesterday') return addDays(today, -1)
-  if (!isDayKey(s)) throw new Say(`"${given}" is not a date Anchor can read. Use YYYY-MM-DD, such as ${today}.`)
-  return s
-}
-
-const weekdayOf = (date: string) => formatDay(date, { weekday: 'long', day: undefined, month: undefined, year: undefined })
-
-function boxOf(given: string, activities: Activity[]): Activity {
-  const live = activities.filter((a) => a.enabled)
-  const plain = (s: string) => fold(s).replace(/[^a-z0-9]+/g, ' ').trim()
-  const want = plain(given)
-  const exact = live.find((a) => a.id === given || plain(a.id) === want || plain(a.name) === want)
-  if (exact) return exact
-  const near = want ? live.filter((a) => plain(a.name).includes(want)) : []
-  if (near.length === 1) return near[0]!
-  throw new Say(`${near.length ? `"${given}" could be more than one box` : `There is no box called "${given}"`}. The boxes are: ${live.map((a) => a.name).join(', ')}.`)
-}
 
 /** One day, with everything the app shows of it. */
 export function describeDay(r: RecordView, date: string, access: Access) {
@@ -116,6 +62,7 @@ export function describeDay(r: RecordView, date: string, access: Access) {
     gym_rest_day: day.gymOff,
     bloop: day.blooped,
     ...(access.read_journal && day.bloopNote ? { bloop_note: day.bloopNote } : {}),
+    ...(parts.overlap ? { done_in_parallel: hm(parts.overlap) } : {}),
     boxes,
     link: `${APP}#/day/${date}`,
   }
@@ -127,64 +74,6 @@ function bloops(r: RecordView) {
   return s.blooping
     ? { status: 'in a run of bloops', bloops_in_a_row: s.days, said: lastBloopSaid(s, r.today), last_bloop: s.last }
     : { status: 'clear', days_since_last_bloop: s.days, said: lastBloopSaid(s, r.today), last_bloop: s.last }
-}
-
-/** Reads the day, changes it, writes it; and again if it changed meanwhile. */
-async function changeDay(
-  ctx: Ctx,
-  given: string | undefined,
-  opts: { unlock?: boolean; whateverTheLock?: boolean },
-  change: (day: Day, r: RecordView) => Day,
-) {
-  for (let attempt = 0; ; attempt++) {
-    const r = await ctx.record()
-    const date = dateOf(given, r.today)
-    if (date > r.today) throw new Say(`${date} has not come yet (today is ${r.today}), so there is nothing to record for it.`)
-    const before = r.dayFor(date)
-    if (!opts.whateverTheLock && !opts.unlock && isLocked(before, r.today)) {
-      throw new Say(`${formatDay(date, { weekday: 'long' })} is locked, so nothing was changed. Ask the person whether they want this day changed. If they do, call again with change_locked_day set to true.`)
-    }
-    const after = change(before, r)
-    const seen = r.seen(date)
-    const diff = dayChange(before, after, seen == null)
-    if (seen != null && !Object.keys(diff).length) return { r, date, before, after }
-    try {
-      await ctx.db.saveDay(date, diff, seen)
-      return { r, date, before, after }
-    } catch (e) {
-      if (!(e instanceof Refused && e.status === 409) || attempt >= 2) throw e
-    }
-  }
-}
-
-const noteOut = (n: Note, whole: boolean) => ({
-  id: n.id,
-  date: n.date,
-  title: n.title || null,
-  [whole ? 'text' : 'excerpt']: whole || n.body.length <= 400 ? n.body : `${n.body.slice(0, 400)}…`,
-  tags: n.tags,
-  ...(n.mood ? { mood_out_of_5: n.mood } : {}),
-  ...(n.place ? { place: n.place } : {}),
-  ...(n.attachments ? { attachments: n.attachments } : {}),
-  link: `${APP}#/journal/${n.id}`,
-})
-
-const round = (n: number) => Math.round(n)
-
-function windowOf(days: number | undefined, from: string | undefined, to: string | undefined, today: string): { now: Range; before: Range } {
-  if (!from && !to) {
-    const n = days ?? 7
-    if (n === 7 || n === 30 || n === 90) return windows(today, n)
-    return windowOf(undefined, addDays(today, -n), today, today)
-  }
-  const a = dateOf(from ?? addDays(dateOf(to, today), -6), today)
-  const b = dateOf(to, today)
-  if (a > b) throw new Say(`The period runs backwards: it starts ${a} and ends ${b}.`)
-  const now = resolveRange('custom', today, { from: a, to: b })
-  // The same number of days just before, to compare with.
-  let n = 0
-  for (let d = now.from; d <= now.to && n < 800; d = addDays(d, 1)) if (d !== today) n++
-  return { now, before: { preset: 'custom', from: addDays(now.from, -Math.max(1, n)), to: addDays(now.from, -1), label: 'the stretch before' } }
 }
 
 export const TOOLS: Tool[] = [
@@ -288,7 +177,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'list_boxes',
     title: 'List the time boxes',
-    description: 'The boxes time is logged to, with their categories and daily minimums on work days and other days.',
+    description: 'The boxes time is logged to, in order, with their categories and daily minimums on work days and other days. Boxes that are switched off come separately.',
     needs: 'see_figures',
     writes: false,
     input: {},
@@ -296,6 +185,7 @@ export const TOOLS: Tool[] = [
       const r = await ctx.record()
       return {
         japa: { minutes_per_round: r.config.minutesPerRound, rounds_target: r.config.japaRoundsTarget, rounds_target_on_ekadasi: r.config.japaEkadasiRounds },
+        switched_off: r.activities.filter((a) => !a.enabled).map((a) => a.name),
         boxes: r.activities.filter((a) => a.enabled).map((a) => ({
           box: a.name, about: a.description, category: CATEGORIES[a.category],
           ...(a.id === JAPA_ID ? { minimum: 'the rounds target' } : { minimum_minutes_work_day: a.minWork, minimum_minutes_other_day: a.minOff }),
@@ -329,7 +219,7 @@ export const TOOLS: Tool[] = [
       })
       const a = boxOf(box, done.r.activities)
       return {
-        saved: true, date: done.date, box: name,
+        ...done.saved, date: done.date, box: name,
         was_minutes: givenMinutes(a, done.before, done.r.config),
         now_minutes: givenMinutes(a, done.after, done.r.config),
         minimum_minutes: target(a, done.after, done.r.config),
@@ -339,7 +229,7 @@ export const TOOLS: Tool[] = [
   }),
   tool({
     name: 'record_day',
-    title: 'Record rounds, sleep and the morning program',
+    title: 'Record rounds, sleep, the morning program and what kind of day it was',
     description: 'Sets the parts of a day that are not box minutes. Give only what the person told you; everything left out stays as it is. Japa rounds are the day\'s total, not an addition.',
     needs: 'can_log',
     writes: true,
@@ -354,7 +244,12 @@ export const TOOLS: Tool[] = [
       guru_puja: z.boolean().optional().describe('Attended Guru Pūjā.'),
       bhagavatam_class: z.boolean().optional().describe('Attended Śrīmad Bhāgavatam class.'),
       gym_rest_day: z.boolean().optional().describe('True when the gym is not asked for that day.'),
+      ekadasi: z.boolean().optional().describe('Whether the day is Ekādaśī, which asks for more rounds. Anchor sets this from the calendar; give it only to correct that.'),
+      work_day: z.boolean().optional().describe('True for a work day, false for a non-work day, which has other minimums. The weekday decides when this was never set.'),
       bloop: z.boolean().optional().describe('Whether there was a bloop (a slip). Set only when the person says so.'),
+      bloop_note: z.string().max(LIMITS.body).optional().describe('What they want written about the bloop. It replaces what is there.'),
+      clear: z.array(z.enum(['japa_rounds', 'wake_time', 'bed_time', 'work_day', 'bloop_note'])).optional()
+        .describe('Things to put back to "not recorded", when something was entered by mistake.'),
       change_locked_day: unlockArg,
     },
     run: async (a, ctx) => {
@@ -362,15 +257,28 @@ export const TOOLS: Tool[] = [
         if (v != null && !isTime(v)) throw new Say(`${k} "${v}" is not a time Anchor can read. Use 24-hour HH:MM, such as 03:45 or 21:30.`)
       }
       const parts = [a.mangala_arati, a.japa_session, a.guru_puja, a.bhagavatam_class]
-      const given = [a.japa_rounds, a.wake_time, a.bed_time, a.gym_rest_day, a.bloop, ...parts].some((v) => v != null)
-      if (!given) throw new Say('Nothing to record was given, so nothing was changed.')
+      const clear = new Set(a.clear ?? [])
+      const given = [a.japa_rounds, a.wake_time, a.bed_time, a.gym_rest_day, a.ekadasi, a.work_day, a.bloop, a.bloop_note, ...parts].some((v) => v != null)
+      if (!given && !clear.size) throw new Say('Nothing to record was given, so nothing was changed.')
+      for (const k of clear) if (k !== 'bloop_note' && a[k] != null) throw new Say(`${k} was given and also asked to be cleared. Nothing was changed.`)
+      if ((a.bloop_note || clear.has('bloop_note')) && !ctx.access.read_journal) {
+        throw new Say('What is written about a bloop is kept with the journal, which this app has not been allowed to read. Nothing was changed.')
+      }
       const done = await changeDay(ctx, a.date, { unlock: a.change_locked_day }, (day, r) => {
         let d = day
+        if (clear.has('japa_rounds')) d = withJapaRounds(withMinutes(d, JAPA_ID, 0), null, r.config)
+        if (clear.has('wake_time')) d = { ...d, wakeAt: null }
+        if (clear.has('bed_time')) d = { ...d, sleepAt: null }
+        if (clear.has('work_day')) d = { ...d, off: null }
+        if (a.ekadasi != null) d = { ...d, type: a.ekadasi ? 'ek' : 'reg' }
+        if (a.work_day != null) d = { ...d, off: !a.work_day }
         if (a.japa_rounds != null) d = withJapaRounds(d, a.japa_rounds, r.config)
         if (a.wake_time != null) d = { ...d, wakeAt: a.wake_time }
         if (a.bed_time != null) d = { ...d, sleepAt: a.bed_time }
         if (a.gym_rest_day != null) d = { ...d, gymOff: a.gym_rest_day }
-        if (a.bloop != null) d = { ...d, blooped: a.bloop }
+        // Taking a bloop off takes its words with it, as in the app.
+        if (a.bloop != null) d = { ...d, blooped: a.bloop, bloopNote: a.bloop ? d.bloopNote : '' }
+        if (a.bloop_note != null || clear.has('bloop_note')) d = { ...d, bloopNote: a.bloop_note ?? '' }
         if (parts.some((v) => v != null)) {
           const p = d.morningProgram
           d = withProgram(d, {
@@ -383,7 +291,48 @@ export const TOOLS: Tool[] = [
       })
       const after: RecordView = { ...done.r, dayFor: (d) => (d === done.date ? done.after : done.r.dayFor(d)) }
       const { boxes: _boxes, ...day } = describeDay(after, done.date, ctx.access)
-      return { saved: true, day }
+      return { ...done.saved, day }
+    },
+  }),
+  tool({
+    name: 'set_parallel_time',
+    title: 'Mark time as done in parallel',
+    description: 'Says that time in a box was spent alongside another box, such as hearing while at the gym. It still counts for its own box, but only once in the day\'s total.',
+    needs: 'can_log',
+    writes: true,
+    idempotent: true,
+    input: {
+      box: z.string().describe('The box that was done alongside something else.'),
+      minutes: z.number().min(0).max(BOX_MAX_MINUTES).optional().describe('How many of its minutes. Leave out for all of them; 0 takes the mark off.'),
+      date: dateArg,
+      change_locked_day: unlockArg,
+    },
+    run: async ({ box, minutes, date, change_locked_day }, ctx) => {
+      const done = await changeDay(ctx, date, { unlock: change_locked_day }, (day, r) => {
+        const a = boxOf(box, r.activities)
+        if (minutes !== 0 && !givenMinutes(a, day, r.config)) throw new Say(`${a.name} has no time in it that day, so there is nothing to mark. Log the time first.`)
+        return withParallel(day, a.id, minutes === 0 ? null : minutes ?? 'all')
+      })
+      const a = boxOf(box, done.r.activities)
+      const after: RecordView = { ...done.r, dayFor: (d) => (d === done.date ? done.after : done.r.dayFor(d)) }
+      return {
+        ...done.saved, date: done.date, box: a.name, minutes_in_box: givenMinutes(a, done.after, done.r.config),
+        in_parallel: minutes === 0 ? 'none' : minutes == null ? 'all of it' : `${round(minutes)} minutes`,
+        time_given_that_day: describeDay(after, done.date, ctx.access).time_given,
+      }
+    },
+  }),
+  tool({
+    name: 'lock_today',
+    title: 'Lock or unlock today',
+    description: 'Locks today by hand so its record cannot be changed by mistake, or unlocks it. Past days are always locked.',
+    needs: 'can_log',
+    writes: true,
+    idempotent: true,
+    input: { locked: z.boolean().optional().describe('False unlocks it. True when left out.') },
+    run: async ({ locked }, ctx) => {
+      const done = await changeDay(ctx, 'today', { whateverTheLock: true }, (day) => ({ ...day, locked: locked ?? true }))
+      return { ...done.saved, date: done.date, locked: locked ?? true }
     },
   }),
   tool({
@@ -398,13 +347,13 @@ export const TOOLS: Tool[] = [
       const on = entered ?? true
       const done = await changeDay(ctx, date, { whateverTheLock: true }, (day) => ({ ...day, entered: on }))
       const left = unmarkedDays({ ...done.r.days, [done.date]: done.after }, done.r.today)
-      return { saved: true, date: done.date, marked_as_entered: on, past_days_still_unmarked: left.slice(-60) }
+      return { ...done.saved, date: done.date, marked_as_entered: on, past_days_still_unmarked: left.slice(-60) }
     },
   }),
   tool({
     name: 'add_journal_note',
     title: 'Add a journal note',
-    description: 'Writes a new note in the journal, in the person\'s own words. It never changes or removes an existing note.',
+    description: 'Writes a new note in the journal, in the person\'s own words. It leaves every existing note alone.',
     needs: 'can_log',
     writes: true,
     input: {
@@ -422,8 +371,9 @@ export const TOOLS: Tool[] = [
       // The app reads a note's tags from its words, so they are written there too.
       const missing = given.filter((t) => !extractTags(text).includes(t))
       const body = missing.length ? `${text.trimEnd()}\n${missing.map((t) => `#${t}`).join(' ')}` : text
-      const id = await ctx.db.addNote({ id: crypto.randomUUID(), date: on, title: title ?? '', body: body.slice(0, LIMITS.body), tags: safeTags(extractTags(body)), mood: mood ?? null })
-      return { saved: true, id, date: on, link: `${APP}#/journal/${id}` }
+      const id = crypto.randomUUID()
+      const undo_id = await ctx.db.addNote({ id, date: on, title: title ?? '', body: body.slice(0, LIMITS.body), tags: safeTags(extractTags(body)), mood: mood ?? null })
+      return { saved: true, undo_id, id, date: on, link: `${APP}#/journal/${id}` }
     },
   }),
   tool({
@@ -458,6 +408,8 @@ export const TOOLS: Tool[] = [
       return noteOut(n, true)
     },
   }),
+  ...INSIGHT_TOOLS,
+  ...CHANGE_TOOLS,
   // The two below are the pair ChatGPT's research modes look for by name, in
   // the shape they expect. Other apps can use them too.
   tool({
@@ -512,7 +464,7 @@ export const TOOLS: Tool[] = [
 
 /** The tools this connection may use; the rest are not offered at all. */
 export function toolsFor(access: Access): Tool[] {
-  return TOOLS.filter((t) => (t.needs ? access[t.needs] : access.see_figures || access.read_journal))
+  return TOOLS.filter((t) => may(access, t.needs))
 }
 
 /** Runs a tool and says plainly what went wrong when it did. */
@@ -525,7 +477,8 @@ export async function runTool(t: Tool, args: unknown, ctx: Ctx): Promise<{ conte
     if (e instanceof Refused && e.status === 403) {
       return said('Anchor has not been told to allow this. The person can change what this app may do in Anchor, under Settings, AI apps.', true)
     }
-    if (e instanceof Refused && e.status === 409) return said('This day is being changed somewhere else right now. Nothing was saved; try again in a moment.', true)
+    if (e instanceof Refused && e.status === 409) return said('This was changed somewhere else at the same moment, so nothing was saved. Look at it again, then try again.', true)
+    if (e instanceof Refused && e.status === 404) return said('There is nothing with that id. Nothing was changed.', true)
     if (e instanceof Refused) return said('Anchor could not save or read that just now. Nothing was changed.', true)
     throw e
   }

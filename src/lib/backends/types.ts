@@ -11,6 +11,11 @@ export interface PhotoBlob {
 export interface News {
   days: Day[]
   entries: JournalEntry[]
+  /** Ids of notes deleted. */
+  gone: string[]
+  /** The settings and the boxes whole, when either changed. */
+  config?: Config
+  activities?: Activity[]
 }
 
 /** Everything Anchor holds. Personal history is small enough to keep in memory. */
@@ -55,8 +60,8 @@ export interface Backend {
   refused?(): Promise<Refused[]>
   forgetRefused?(): Promise<void>
   /**
-   * Days and notes changed in the account since they were last read: on
-   * another device, or by a connected AI app. `mine` says which are being
+   * What changed in the account since they were last read: on
+   * another device, or by a connected AI app. `mine` says what is being
    * edited here right now; those are left alone, as is anything still waiting
    * to be sent. Synced backends only.
    */

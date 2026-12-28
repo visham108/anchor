@@ -6,6 +6,7 @@ export interface Allowed {
   see_figures: boolean
   can_log: boolean
   read_journal: boolean
+  can_set: boolean
 }
 
 export interface ConnectedApp extends Allowed {
@@ -18,21 +19,26 @@ export interface ConnectedApp extends Allowed {
   expires_at: string | null
 }
 
-const COLUMNS = 'id, kind, name, client_id, see_figures, can_log, read_journal, created_at, last_used_at, expires_at'
+const COLUMNS = 'id, kind, name, client_id, see_figures, can_log, read_journal, can_set, created_at, last_used_at, expires_at'
 
 /** The journal starts shut: it is the one part that is only words. */
-export const FIRST_ALLOWED: Allowed = { see_figures: true, can_log: true, read_journal: false }
+export const FIRST_ALLOWED: Allowed = { see_figures: true, can_log: true, read_journal: false, can_set: true }
 
 /** The address an AI app is given. */
 export function connectorAddress(): string {
   return `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mcp`
 }
 
-/** Turning one switch: adding to a day needs seeing it, so the two move together. */
+/** Just the switches, out of anything that carries them. */
+export function allowedOf(a: Allowed): Allowed {
+  return { see_figures: a.see_figures, can_log: a.can_log, read_journal: a.read_journal, can_set: a.can_set }
+}
+
+/** Turning one switch: changing a thing needs seeing it, so those move together. */
 export function withAllowed(a: Allowed, key: keyof Allowed, on: boolean): Allowed {
-  const next = { see_figures: a.see_figures, can_log: a.can_log, read_journal: a.read_journal, [key]: on }
-  if (key === 'can_log' && on) next.see_figures = true
-  if (key === 'see_figures' && !on) next.can_log = false
+  const next = { ...allowedOf(a), [key]: on }
+  if ((key === 'can_log' || key === 'can_set') && on) next.see_figures = true
+  if (key === 'see_figures' && !on) next.can_log = next.can_set = false
   return next
 }
 
@@ -59,6 +65,34 @@ export async function allowApp(c: SupabaseClient, app: { client_id: string; name
 export async function changeAllowed(c: SupabaseClient, id: string, allowed: Allowed): Promise<void> {
   const { error } = await c.from('connected_apps').update(allowed).eq('id', id)
   if (error) throw new Error(error.message)
+}
+
+/** Something an app changed, as the list in Settings tells it. */
+export interface AppChange {
+  id: string
+  app: string
+  at: string
+  what: 'day' | 'note' | 'boxes' | 'settings'
+  key: string
+  added: boolean
+  deleted: boolean
+}
+
+/** What apps changed lately, newest first. Kept for 30 days. */
+export async function listChanges(c: SupabaseClient, limit = 20): Promise<AppChange[]> {
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
+  const { data, error } = await c.from('connector_changes').select('id, app, at, what, key, added, now_stamp')
+    .gt('at', since).order('at', { ascending: false }).limit(limit)
+  if (error) throw new Error(error.message)
+  return (data as Array<AppChange & { now_stamp: string | null }>).map(({ now_stamp, ...r }) => ({ ...r, deleted: now_stamp == null }))
+}
+
+/** Puts back what one change replaced. False when it has been changed again since. */
+export async function undoAppChange(c: SupabaseClient, id: string): Promise<boolean> {
+  const { error } = await c.rpc('undo_app_change', { p_id: id })
+  if (error?.code === 'PT409') return false
+  if (error) throw new Error(error.message)
+  return true
 }
 
 /**

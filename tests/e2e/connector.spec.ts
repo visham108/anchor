@@ -18,16 +18,17 @@ test('the page says who asks and where it leads, and starts with the journal shu
   await expect(page.getByRole('heading', { name: 'Let “Some AI” use your Anchor?' })).toBeVisible()
   await expect(page.locator('.connect')).toContainText('ai.example')
   await expect(toggle(page, 'See your figures')).toHaveAttribute('aria-pressed', 'true')
-  await expect(toggle(page, 'Add to your record')).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle(page, 'Change your days and notes')).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle(page, 'Change boxes and settings')).toHaveAttribute('aria-pressed', 'true')
   await expect(toggle(page, 'Read your journal')).toHaveAttribute('aria-pressed', 'false')
   // The request is off the address, so it is in no history entry or bookmark.
   expect(page.url()).not.toContain('authorization_id')
 
-  await toggle(page, 'Add to your record').click()
+  await toggle(page, 'Change your days and notes').click()
   await page.getByRole('button', { name: 'Allow', exact: true }).click()
   await page.waitForURL('https://ai.example/callback?code=abc')
   expect(acc.tables.connected_apps).toHaveLength(1)
-  expect(acc.tables.connected_apps![0]).toMatchObject({ client_id: 'c-1', name: 'Some AI', see_figures: true, can_log: false, read_journal: false })
+  expect(acc.tables.connected_apps![0]).toMatchObject({ client_id: 'c-1', name: 'Some AI', see_figures: true, can_log: false, read_journal: false, can_set: true })
 })
 
 test('refusing keeps nothing and tells the app so', async ({ page }) => {
@@ -43,9 +44,10 @@ test('the switches keep each other honest, and one at least must be on', async (
   await signedIn(page, { asking: APP })
   await page.goto('/?authorization_id=req-1')
   await toggle(page, 'See your figures').click()
-  await expect(toggle(page, 'Add to your record')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Change your days and notes')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Change boxes and settings')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByRole('button', { name: 'Allow', exact: true })).toBeDisabled()
-  await toggle(page, 'Add to your record').click()
+  await toggle(page, 'Change your days and notes').click()
   await expect(toggle(page, 'See your figures')).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -144,4 +146,67 @@ test('what an AI logged shows up in an open Anchor, and an edit here keeps it', 
   await page.goto('/#/today')
   await page.getByRole('button', { name: 'Everything entered' }).click()
   await expect.poll(() => acc.tables.days![0]).toMatchObject({ entered: true, japa_rounds: 12, log: { read: 1800 } })
+})
+
+const OWNER = '11111111-1111-4111-8111-111111111111'
+const note = (id: string, body: string, at: string) => ({ id, user_id: OWNER, at, date: at.slice(0, 10), title: '', body, tags: [], mood: null, pinned: false, created_at: at, updated_at: at, changed_at: at, photos: [], place: '', weather: '' })
+const look = async (page: Page) => {
+  await page.waitForTimeout(2100)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+}
+
+test('settings, boxes and a deleted note reach an open Anchor, and an edit here keeps them', async ({ page }) => {
+  const acc = await signedIn(page)
+  const old = '2026-12-01T10:00:00Z'
+  const [a, b] = ['22222222-2222-4222-8222-222222222221', '22222222-2222-4222-8222-222222222222']
+  acc.tables.journal_entries = [note(a, 'The first note', old), note(b, 'The second note', old)]
+  await page.goto('/#/settings')
+  const target = page.getByLabel('Rounds that score 100 on a regular day')
+  await expect(target).toHaveValue('16')
+  await expect.poll(() => acc.tables.activities!.length).toBeGreaterThan(10)
+
+  const now = new Date().toISOString()
+  const config = acc.tables.settings![0]!.config as object
+  acc.tables.settings = [{ user_id: OWNER, config: { ...config, japaRoundsTarget: 20, theme: 'dark' }, updated_at: now }]
+  acc.tables.activities = acc.tables.activities!.map((x) => (x.id === 'gym' ? { ...x, name: 'Strength', updated_at: now } : x))
+  acc.tables.journal_entries = acc.tables.journal_entries!.filter((x) => x.id === b)
+  acc.tables.journal_tombstones = [{ user_id: OWNER, id: a, deleted_at: now }, { user_id: OWNER, id: b, deleted_at: now }]
+  await look(page)
+  await expect(target).toHaveValue('20')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await expect(page.getByLabel('Strength name')).toBeVisible()
+
+  // One setting changed here goes up with the others as they now are.
+  await page.getByLabel('Rounds that score 100 on Ekādaśī').fill('30')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => acc.tables.settings![0]!.config).toMatchObject({ japaRoundsTarget: 20, japaEkadasiRounds: 30, theme: 'dark' })
+
+  await page.goto('/#/journal')
+  await expect(page.getByText('The second note')).toBeVisible()
+  await expect(page.getByText('The first note')).toHaveCount(0)
+})
+
+test('what an AI changed is listed in Settings and can be undone there', async ({ page }) => {
+  const acc = await signedIn(page)
+  const now = new Date().toISOString()
+  const change = (id: string, over: object) => ({ id, user_id: OWNER, app: 'Some AI', at: now, what: 'day', key: '2026-12-20', added: false, now_stamp: now, ...over })
+  acc.tables.connector_changes = [change('c1', {}), change('c2', { what: 'note', key: 'n', now_stamp: null }), change('c3', { what: 'settings', key: '' })]
+  acc.undo = (id) => {
+    if (id === 'c1') return false
+    acc.tables.connector_changes = acc.tables.connector_changes!.filter((c) => c.id !== id)
+    acc.tables.journal_entries!.push(note('33333333-3333-4333-8333-333333333333', 'Back again', new Date().toISOString()))
+    return true
+  }
+  await page.goto('/#/settings')
+  const block = page.locator('#set-ai-apps')
+  await block.getByText('What AI apps changed in the last 30 days').click()
+  const list = block.getByRole('list', { name: 'Changes made by AI apps' })
+  await expect(list.getByRole('listitem')).toHaveCount(3)
+  await expect(list).toContainText('Changed 20 Dec 2026')
+  await list.getByRole('button', { name: /^Undo: Deleted a note/ }).click()
+  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await list.getByRole('button', { name: /^Undo: Changed 20 Dec/ }).click()
+  await expect(block.getByRole('alert')).toContainText('changed again since')
+  await page.goto('/#/journal')
+  await expect(page.getByText('Back again')).toBeVisible()
 })

@@ -201,3 +201,23 @@ grant execute on function public.reminder_test() to authenticated;
 -- Every quarter of an hour, so a chosen hour is kept in any timezone. It costs
 -- one small query; the function is called only when somebody is due.
 select cron.schedule('anchor-reminders', '*/15 * * * *', 'select private.remind_tick()');
+-- And once a day, what apps changed more than 30 days ago is forgotten.
+select cron.schedule('anchor-forget-changes', '20 21 * * *', 'select private.forget_old_changes()');
+
+-- The reminder's hour, and whether it is sent, for an app allowed to change
+-- settings; with neither given it only says how they stand. Which devices are
+-- told is chosen on each device, so that is not here.
+create function public.connector_reminder(p_enabled boolean default null, p_hour smallint default null, p_key text default null)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare c public.connected_apps := private.connection(p_key, case when p_enabled is null and p_hour is null then 'figures' else 'set' end);
+begin
+  update public.reminders set enabled = coalesce(p_enabled, enabled), hour = coalesce(p_hour, hour)
+  where user_id = c.user_id and (p_enabled is not null or p_hour is not null);
+  return (
+    select jsonb_build_object('enabled', r.enabled, 'hour', r.hour,
+      'devices', (select count(*) from public.push_devices p where p.user_id = c.user_id))
+    from public.reminders r where r.user_id = c.user_id);
+end;
+$$;
+revoke all on function public.connector_reminder(boolean, smallint, text) from public;
+grant execute on function public.connector_reminder(boolean, smallint, text) to anon, authenticated;

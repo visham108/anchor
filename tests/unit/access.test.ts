@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { ANN, BOB, openDb, type Db, type Who } from '../db/pg'
 
@@ -28,7 +28,7 @@ beforeAll(async () => {
 }, 60_000)
 
 describe('a connected app and the tables', () => {
-  const TABLES = ['profiles', 'settings', 'activities', 'days', 'journal_entries', 'journal_tombstones', 'connected_apps', 'reminders', 'push_devices']
+  const TABLES = ['profiles', 'settings', 'activities', 'days', 'journal_entries', 'journal_tombstones', 'connected_apps', 'reminders', 'push_devices', 'connector_changes']
 
   it('reads nothing from any of them, though its owner can', async () => {
     for (const t of TABLES) {
@@ -117,9 +117,146 @@ describe('what an app may do', () => {
     expect(await find('')).toHaveLength(2)
   })
 
+  it('changes boxes and settings only when allowed, and only to what Anchor can read', async () => {
+    const set = (c: unknown) => db.as(app, 'select connector_save_settings($1)', [JSON.stringify(c)])
+    const boxes = (b: unknown) => db.as(app, 'select connector_save_boxes($1)', [JSON.stringify([b])])
+    const gym = { id: 'gym', name: 'Gym', description: '', category: 'b', min_work: 45, min_off: 45, position: 13, enabled: true }
+    expect(await code(set({ theme: 'dark' }))).toBe('PT403')
+    expect(await code(boxes(gym))).toBe('PT403')
+    expect(await code(db.as(app, 'select connector_reminder(true, 7::smallint)'))).toBe('PT403')
+    await allow('can_set = true')
+    for (const bad of [{ theme: 'pink' }, { japaRoundsTarget: 0 }, { japaRoundsTarget: '16' }, { japaRoundsTarget: 16.5 }, { offDays: [7] }, { offDays: 'x' },
+      { autoEkadasi: 1 }, { minutesPerRound: null }, { calendarPlace: 'x' }, { knownBoxes: [] }]) expect(await code(set(bad)), JSON.stringify(bad)).toBe('PT400')
+    await set({ theme: 'dark', offDays: [0, 6], minutesPerRound: 7.25 })
+    expect((await db.as<{ config: unknown }>(ann, 'select config from settings'))[0]!.config).toMatchObject({ theme: 'dark', offDays: [0, 6], minutesPerRound: 7.25 })
+    for (const bad of [{ name: '' }, { category: 'z' }, { min_work: 901 }, { description: 'x'.repeat(1001) }, { id: 'x'.repeat(41) }])
+      expect(['PT400', '23514'], JSON.stringify(bad)).toContain(await code(boxes({ ...gym, ...bad })))
+    await boxes({ ...gym, name: 'Strength' })
+    expect(await db.as(ann, `select name from activities where id = 'gym'`)).toEqual([{ name: 'Strength' }])
+  })
+
+  it('changes a note only with the journal open to it, and writes about a bloop only then', async () => {
+    const [{ id, s }] = await db.as<{ id: string; s: string }>(ann, `select id, changed_at::text s from journal_entries where title = 'Evening'`)
+    await allow('read_journal = false')
+    expect(await code(db.as(app, 'select connector_delete_note($1)', [id]))).toBe('PT403')
+    expect(await code(db.as(app, `select connector_save_note($1, '{"title": "x"}', $2)`, [id, s]))).toBe('PT403')
+    expect(await code(db.as(app, `select connector_save_day('2026-12-26', '{"bloop_note": "x"}')`))).toBe('PT403')
+    await allow('read_journal = true, can_log = false')
+    expect(await code(db.as(app, 'select connector_delete_note($1)', [id]))).toBe('PT403')
+    await allow('can_log = true')
+    expect(await code(db.as(app, `select connector_save_note($1, '{"photos": []}', $2)`, [id, s]))).toBe('PT400')
+    expect(await code(db.as(app, `select connector_save_note(gen_random_uuid(), '{"title": "x"}', $1)`, [s]))).toBe('PT404')
+    await db.as(app, `select connector_save_note($1, '{"title": "Late evening"}', $2)`, [id, s])
+    expect(await code(db.as(app, `select connector_save_note($1, '{"title": "x"}', $2)`, [id, s]))).toBe('PT409')
+  })
+
   it('stops the moment it is disconnected', async () => {
     await db.as(ann, `delete from connected_apps where client_id = 'app-1'`)
     expect(await code(db.as(app, 'select connector_record()'))).toBe('PT401')
+  })
+})
+
+describe('putting back what an app changed', () => {
+  const run = async (sql: string, params: unknown[] = []) => (await db.as<{ out: string }>(app, `select ${sql} as out`, params))[0]!.out
+  const undo = (id: string, who: Who = app) => db.as(who, `select ${who === app ? 'connector_undo' : 'undo_app_change'}($1)`, [id])
+  const stamp = async (sql: string, p: unknown[] = []) => (await db.as<{ s: string }>(ann, sql, p))[0]!.s
+  const note = async (id: string) => (await db.as<Record<string, unknown>>(ann, 'select title, body, pinned, photos from journal_entries where id = $1', [id]))[0]
+  let id = ''
+
+  beforeEach(async () => {
+    await db.root('delete from connector_changes')
+    await db.root('delete from journal_entries')
+    await db.root('delete from connected_apps')
+    await db.as(ann, `insert into connected_apps (kind, name, client_id, see_figures, can_log, read_journal, can_set) values ('app', 'Some AI', 'app-1', true, true, true, true)`)
+    ;[{ id }] = await db.as<{ id: string }>(ann, `insert into journal_entries (id, user_id, at, date, title, body, photos)
+      values (gen_random_uuid(), $1, now(), '2026-12-20', 'Morning', 'Words', '[{"id": "pic"}]') returning id`, [ANN]) as [{ id: string }]
+  })
+
+  it('undoes a day, to what it was or to nothing', async () => {
+    await db.root(`delete from days where date in ('2026-12-10', '2026-12-11')`)
+    await db.as(ann, `insert into days (user_id, date, japa_rounds, bloop_note) values ($1, '2026-12-10', 9, 'mine')`, [ANN])
+    const seen = await stamp(`select updated_at::text s from days where date = '2026-12-10'`)
+    const u = await run(`connector_save_day('2026-12-10', '{"japa_rounds": null, "bloop_note": "", "locked": true}', $1)`, [seen])
+    expect(await db.as(ann, `select japa_rounds, locked from days where date = '2026-12-10'`)).toEqual([{ japa_rounds: null, locked: true }])
+    await undo(u)
+    expect(await db.as(ann, `select japa_rounds, locked, bloop_note from days where date = '2026-12-10'`)).toEqual([{ japa_rounds: 9, locked: false, bloop_note: 'mine' }])
+    await undo(await run(`connector_save_day('2026-12-11', '{"wake_at": "04:00", "entered": true}')`))
+    expect(await db.as(ann, `select wake_at, entered from days where date = '2026-12-11'`)).toEqual([{ wake_at: null, entered: false }])
+  })
+
+  it('undoes several changes to a note in turn, a delete among them', async () => {
+    const changed = () => stamp('select changed_at::text s from journal_entries where id = $1', [id])
+    const first = await run(`connector_save_note($1, '{"body": "Other words"}', $2)`, [id, await changed()])
+    const second = await run(`connector_save_note($1, '{"pinned": true}', $2)`, [id, await changed()])
+    const third = await run('connector_delete_note($1)', [id])
+    expect(await note(id)).toBeUndefined()
+    expect(await code(undo(first))).toBe('PT409')
+    await undo(third)
+    expect(await note(id)).toEqual({ title: 'Morning', body: 'Other words', pinned: true, photos: [{ id: 'pic' }] })
+    await undo(second)
+    await undo(first)
+    expect(await note(id)).toEqual({ title: 'Morning', body: 'Words', pinned: false, photos: [{ id: 'pic' }] })
+    expect(await code(undo(first))).toBe('PT404')
+  })
+
+  it('takes away a note the app wrote, and leaves one you have changed since', async () => {
+    const add = (n: string) => run(`connector_add_note($1, '2026-12-20', '', 'New')`, [n])
+    const [a, b] = [crypto.randomUUID(), crypto.randomUUID()]
+    await undo(await add(a))
+    expect(await note(a)).toBeUndefined()
+    const u = await add(b)
+    await db.as(ann, `update journal_entries set body = 'Mine now', client_at = now() where id = $1`, [b])
+    expect(await code(undo(u))).toBe('PT409')
+    expect(await code(undo(u, ann))).toBe('PT409')
+  })
+
+  it('undoes boxes and settings', async () => {
+    const boxes = async () => db.as(ann, 'select id, name, min_work from activities order by id')
+    const was = await boxes()
+    const u = await run(`connector_save_boxes('[{"id": "read", "name": "Books", "description": "", "category": "s", "min_work": 5, "min_off": 5, "position": 3, "enabled": false},
+      {"id": "new", "name": "New", "description": "", "category": "s", "min_work": 5, "min_off": 5, "position": 30, "enabled": true}]')`)
+    expect(await boxes()).not.toEqual(was)
+    await undo(u)
+    expect(await boxes()).toEqual(was)
+    const config = async () => (await db.as<{ config: unknown }>(ann, 'select config from settings'))[0]!.config
+    const before = await config()
+    await undo(await run(`connector_save_settings('{"aratiMinutes": 11}')`))
+    expect(await config()).toEqual(before)
+  })
+
+  it('lets an app undo only what it could have done, and anyone else nothing', async () => {
+    const u = await run('connector_delete_note($1)', [id])
+    const s = await run(`connector_save_settings('{"theme": "light"}')`)
+    await allow('read_journal = false, can_set = false')
+    expect(await code(undo(u))).toBe('PT403')
+    expect(await code(undo(s))).toBe('PT403')
+    expect(await code(undo(u, { sub: BOB }))).toBe('PT404')
+    expect(await code(db.as(app, 'select undo_app_change($1)', [u]))).toBe('42501')
+    expect(await code(db.as(null, 'select undo_app_change($1)', [u]))).toBe('42501')
+    // The history says which note, never what was in it.
+    expect(JSON.stringify(await run('connector_history()'))).not.toContain('Words')
+    expect(await db.as({ sub: BOB }, 'select * from connector_changes')).toEqual([])
+    // Its owner needs no app at all.
+    await undo(u, ann)
+    expect(await note(id)).toMatchObject({ body: 'Words' })
+  })
+
+  it('forgets a note you delete yourself, and the words of everything after 30 days', async () => {
+    await run(`connector_save_note($1, '{"title": "x"}', $2)`, [id, await stamp('select changed_at::text s from journal_entries where id = $1', [id])])
+    await db.as(ann, 'delete from journal_entries where id = $1', [id])
+    expect(await db.as(ann, 'select * from connector_changes')).toEqual([])
+    await db.as(ann, `insert into journal_entries (id, user_id, at, date, title, body, photos)
+      values (gen_random_uuid(), $1, now(), '2026-12-20', 'With', 'Secret', '[{"id": "pic"}]'), (gen_random_uuid(), $1, now(), '2026-12-20', 'Without', 'Secret', '[]')`, [ANN])
+    const rows = await db.as<{ id: string }>(ann, 'select id from journal_entries')
+    for (const r of rows) await run('connector_delete_note($1)', [r.id])
+    await db.root(`select private.forget_old_changes()`)
+    expect(await db.as(ann, 'select * from connector_changes')).toHaveLength(2)
+    await db.root(`update connector_changes set at = now() - interval '31 days'`)
+    await db.root(`select private.forget_old_changes()`)
+    const left = await db.as<{ before: unknown }>(ann, 'select before from connector_changes')
+    expect(left).toHaveLength(1)
+    expect(JSON.stringify(left)).toContain('pic')
+    expect(JSON.stringify(left)).not.toContain('Secret')
   })
 })
 
@@ -127,7 +264,7 @@ describe('a personal key', () => {
   it('opens its owner’s record without a sign-in, and only its fingerprint is kept', async () => {
     await db.as(ann, `insert into connected_apps (kind, name, key_hash, see_figures, expires_at) values ('key', 'Laptop', $1, true, now() + interval '1 year')`, [hash(KEY)])
     const [{ r }] = await db.as<{ r: { days: unknown[] } }>(null, 'select connector_record($1) r', [KEY])
-    expect(r.days).toHaveLength(3)
+    expect(r.days).toHaveLength((await db.as(ann, 'select date from days')).length)
     expect(await code(db.as(null, 'select connector_record($1)', [KEY + 'x']))).toBe('PT401')
     expect(await code(db.as(null, 'select connector_record($1)', [hash(KEY)]))).toBe('PT401')
     expect(await code(db.as(null, `select connector_save_day('2026-12-24', '{}', null, $1)`, [KEY]))).toBe('PT403')

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AllowSwitches } from '../components/AllowSwitches'
 import { Mark } from '../components/ui'
-import { FIRST_ALLOWED, allowApp, disconnect, dropStrayGrants, listApps, type Allowed } from '../lib/connectedApps'
+import { FIRST_ALLOWED, allowApp, allowedOf, disconnect, dropStrayGrants, listApps, type Allowed } from '../lib/connectedApps'
 import { forgetConnectRequest, plainName, returnsTo, safeReturn } from '../lib/connect'
 import { supabase } from '../lib/supabase'
 import { usePageTitle } from '../lib/title'
@@ -51,7 +51,7 @@ export function Connect({ id, onClose }: { id: string; onClose: () => void }) {
         if (!('authorization_id' in data)) return goBack(data.redirect_url)
         const held = (await listApps(client))?.find((a) => a.client_id === data.client.id)
         if (!live) return
-        if (held) setAllowed({ see_figures: held.see_figures, can_log: held.can_log, read_journal: held.read_journal })
+        if (held) setAllowed(allowedOf(held))
         setAsking({ clientId: data.client.id, name: plainName(data.client.name), to: returnsTo(data.redirect_uri), known: held != null })
       } catch {
         if (live) setProblem('Your account could not be reached. Check the connection and open this page again.')
@@ -124,7 +124,7 @@ export function Connect({ id, onClose }: { id: string; onClose: () => void }) {
               </p>
               <AllowSwitches value={allowed} onChange={setAllowed} />
               <p className="cap">
-                What an app reads goes to the company that runs it, under that company’s terms. You are signed
+                Anything it changes or deletes can be put back for 30 days. What an app reads goes to the company that runs it, under that company’s terms. You are signed
                 in as {session.email}, and can change this or disconnect it any time in Settings, under AI apps.
               </p>
               <div className="row">

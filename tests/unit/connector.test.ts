@@ -27,8 +27,8 @@ let db: Db
 let handle: (req: Request) => Promise<Response>
 const calls: string[] = []
 
-const allow = (figures: boolean, log: boolean, journal: boolean) =>
-  db.as(ann, 'update connected_apps set see_figures = $1, can_log = $2, read_journal = $3', [figures, log, journal])
+const allow = (figures: boolean, log: boolean, journal: boolean, set = false) =>
+  db.as(ann, 'update connected_apps set see_figures = $1, can_log = $2, read_journal = $3, can_set = $4', [figures, log, journal, set])
 
 type Said = { text: string; bad: boolean; data: any }
 
@@ -141,15 +141,20 @@ describe('what is offered', () => {
     const read = await names()
     expect(read.every((t) => t.annotations.readOnlyHint)).toBe(true)
     expect(read.map((t) => t.name)).not.toContain('search_journal')
-    await allow(true, true, true)
+    await allow(true, true, false)
+    expect((await names()).map((t) => t.name).filter((n) => /journal_note|change_|box/.test(n))).toEqual(['list_boxes', 'add_journal_note'])
+    await allow(true, true, true, true)
     expect(await names()).toHaveLength(TOOLS.length)
     await allow(false, false, true)
     expect((await names()).map((t) => t.name).sort()).toEqual(['fetch', 'get_journal_note', 'search', 'search_journal'])
   })
 
-  it('has no way to delete, and says which tools write', () => {
-    expect(TOOLS.filter((t) => /delete|remove|erase/.test(t.name))).toEqual([])
-    expect(TOOLS.filter((t) => t.writes).map((t) => t.name).sort()).toEqual(['add_journal_note', 'log_time', 'mark_day_entered', 'record_day'])
+  it('deletes nothing but a note, and says which tools write and which replace', async () => {
+    expect(TOOLS.filter((t) => /delete|remove|erase/.test(t.name)).map((t) => t.name)).toEqual(['delete_journal_note'])
+    expect(TOOLS.filter((t) => t.writes).map((t) => t.name).sort()).toEqual(['add_journal_note', 'change_box', 'change_journal_note', 'change_settings',
+      'delete_journal_note', 'lock_today', 'log_time', 'mark_day_entered', 'record_day', 'restore_original_boxes', 'set_parallel_time', 'undo_change'])
+    await allow(true, true, true, true)
+    expect((await names()).filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(['change_journal_note', 'delete_journal_note', 'restore_original_boxes'])
   })
 
   it('keeps to names and inputs every model can read', () => {
@@ -279,6 +284,7 @@ describe('writing', () => {
   it('adds a note with its tags where the app reads them', async () => {
     const { data } = await call('add_journal_note', { text: 'A quiet day.', tags: ['Seva', '#good day'], mood: 4 })
     const [n] = await db.as<Record<string, unknown>>(ann, 'select * from journal_entries where id = $1', [data.id])
+    expect(data.undo_id).not.toBe(data.id)
     expect(n).toMatchObject({ body: 'A quiet day.\n#seva #good-day', tags: ['seva', 'good-day'], mood: 4 })
   })
 
@@ -322,5 +328,138 @@ describe('writing', () => {
     handle = keep
     expect(said.data.now_minutes).toBe(25)
     expect(await row(today)).toMatchObject({ japa_rounds: 12, log: { read: 1500 } })
+  })
+})
+
+describe('everything that can be changed by hand', () => {
+  const noteRow = async (id: string) => (await db.as<Record<string, unknown>>(ann, 'select * from journal_entries where id = $1', [id]))[0]
+  const undo = (id: string) => call('undo_change', { undo_id: id })
+  beforeEach(async () => {
+    await db.root('delete from connector_changes')
+    await db.root('delete from activities')
+    await db.root('delete from settings')
+    await db.root('delete from reminders')
+    await allow(true, true, true, true)
+  })
+
+  it('sets the kind of day, and clears what was entered by mistake', async () => {
+    const { data } = await call('record_day', { ekadasi: true, work_day: false, bloop: true, bloop_note: 'late night' })
+    expect(data.day).toMatchObject({ ekadasi: true, work_day: false, bloop: true, bloop_note: 'late night', japa_rounds_target: 25 })
+    await call('record_day', { clear: ['japa_rounds', 'work_day'], bloop: false })
+    expect(await row(today)).toMatchObject({ day_type: 'ek', is_off: null, japa_rounds: null, blooped: false, bloop_note: '', log: { japa: 0, read: 1200 } })
+    expect((await call('record_day', { clear: ['wake_time'], wake_time: '04:00' })).bad).toBe(true)
+  })
+
+  it('takes the words with a bloop it was never shown', async () => {
+    await allow(true, true, false)
+    expect((await call('record_day', { date: ago(2), change_locked_day: true, bloop_note: 'x' })).text).toContain('journal')
+    const { data } = await call('record_day', { date: ago(2), change_locked_day: true, bloop: false })
+    expect(await row(ago(2))).toMatchObject({ blooped: false, bloop_note: '' })
+    await undo(data.undo_id)
+    expect(await row(ago(2))).toMatchObject({ blooped: true, bloop_note: 'private words' })
+  })
+
+  it('marks time as parallel, all of it, part of it or none', async () => {
+    await call('log_time', { box: 'Gym', minutes: 60 })
+    expect((await call('set_parallel_time', { box: 'Reading' })).data).toMatchObject({ in_parallel: 'all of it', time_given_that_day: '1h 00m' })
+    expect((await row(today))!.parallel).toEqual({ read: 'all' })
+    expect((await call('set_parallel_time', { box: 'Reading', minutes: 5 })).data.time_given_that_day).toBe('1h 15m')
+    await call('set_parallel_time', { box: 'Reading', minutes: 0 })
+    expect((await row(today))!.parallel).toEqual({})
+    expect((await call('set_parallel_time', { box: 'Hearing' })).bad).toBe(true)
+  })
+
+  it('locks today, which then holds until it is unlocked', async () => {
+    await call('lock_today')
+    expect((await call('log_time', { box: 'Reading', minutes: 5 })).text).toContain('locked')
+    await call('lock_today', { locked: false })
+    expect((await call('log_time', { box: 'Reading', minutes: 5 })).bad).toBe(false)
+  })
+
+  it('adds to a note, retags it, pins it and rewrites it, keeping its tags true to its words', async () => {
+    const { id } = (await call('add_journal_note', { text: 'A quiet day.', tags: ['seva'] })).data
+    await call('change_journal_note', { id, add_text: 'And a walk.', add_tags: ['good day'], remove_tags: ['#seva'], pinned: true, mood: 5 })
+    const n = await noteRow(id)
+    expect(n).toMatchObject({ tags: ['good-day'], pinned: true, mood: 5 })
+    expect(n!.body).toMatch(/^A quiet day\.\n\nAnd a walk\.\n+#good-day$/)
+    await call('change_journal_note', { id, text: 'Only this.', title: 'Short', mood: 0 })
+    expect(await noteRow(id)).toMatchObject({ body: 'Only this.', title: 'Short', tags: [], mood: null, pinned: true })
+    expect((await call('change_journal_note', { id })).bad).toBe(true)
+    expect((await call('change_journal_note', { id, text: 'a', add_text: 'b' })).bad).toBe(true)
+  })
+
+  it('deletes one note and puts it back', async () => {
+    const { id } = (await call('add_journal_note', { text: 'Keep me.' })).data
+    const gone = await call('delete_journal_note', { id })
+    expect(gone.data).toMatchObject({ deleted: true, note: { begins: 'Keep me.' } })
+    expect(await noteRow(id)).toBeUndefined()
+    expect((await call('delete_journal_note', { id })).bad).toBe(true)
+    const [latest] = (await call('list_recent_changes')).data.changes
+    expect(latest).toMatchObject({ undo_id: gone.data.undo_id, what: 'Deleted a journal note', through: 'Some AI' })
+    expect((await undo(latest.undo_id)).data.undone).toBe(true)
+    expect(await noteRow(id)).toMatchObject({ body: 'Keep me.' })
+    expect((await undo(latest.undo_id)).text).toContain('no such change')
+  })
+
+  it('changes, moves and switches off a box, and restores the originals', async () => {
+    const { data } = await call('change_box', { box: 'gym', name: 'Strength', minimum_minutes_work_day: 60, place: 1, category: 'Projects' })
+    expect(data).toMatchObject({ was: { box: 'Gym', place: 13 }, now: { box: 'Strength', minimum_minutes_work_day: 60, place: 1, category: 'Projects' } })
+    let list = (await call('list_boxes')).data
+    expect(list.boxes.slice(0, 2).map((b: { box: string }) => b.box)).toEqual(['Strength', 'Japa'])
+    await call('change_box', { box: 'Podcasts', switched_on: false })
+    list = (await call('list_boxes')).data
+    expect(list.switched_off).toHaveLength(1)
+    expect((await call('log_time', { box: 'Podcasts', minutes: 5 })).bad).toBe(true)
+    await call('change_box', { box: 'Podcasts', switched_on: true })
+    expect((await call('list_boxes')).data.switched_off).toEqual([])
+    expect((await call('change_box', { box: 'Japa', minimum_minutes_work_day: 5 })).text).toContain('change_settings')
+    const back = await call('restore_original_boxes')
+    expect((await call('list_boxes')).data.boxes[0].box).toBe('Japa')
+    await undo(back.data.undo_id)
+    expect((await call('list_boxes')).data.boxes[0].box).toBe('Strength')
+  })
+
+  it('changes settings, and says so when nothing was given', async () => {
+    const { data } = await call('change_settings', { japa_rounds_target: 20, non_work_weekdays: ['Sunday', 'Saturday'], theme: 'match_device', immersion_measured_against: 'waking_hours' })
+    expect(data.settings).toMatchObject({ japa_rounds_target: 20, non_work_weekdays: ['Sunday', 'Saturday'], immersion_measured_against: 'waking_hours' })
+    expect((await call('get_day')).data.japa_rounds_target).toBe(20)
+    expect((await call('change_settings', { non_work_weekdays: [] })).data.settings.non_work_weekdays).toEqual([])
+    expect((await call('change_settings')).bad).toBe(true)
+    expect((await call('change_settings', { reminder_hour: 7 })).text).toContain('not been set up')
+    await db.as(ann, `insert into reminders (hour, timezone, vapid_public, vapid_private) values (9, 'Asia/Kolkata', $1, $2)`, ['p'.repeat(87), 's'.repeat(43)])
+    expect((await call('change_settings', { reminder_hour: 7, reminder_on: false })).data.settings.reminder).toEqual({ on: false, hour: 7, devices: 0 })
+    expect((await call('get_settings')).data.reminder).toMatchObject({ hour: 7 })
+  })
+
+  it('will not undo what has been changed again since', async () => {
+    const a = (await call('log_time', { box: 'Reading', minutes: 5 })).data.undo_id
+    const b = (await call('log_time', { box: 'Reading', minutes: 5 })).data.undo_id
+    expect((await undo(a)).text).toContain('changed again since')
+    await undo(b)
+    await undo(a)
+    expect((await row(today))!.log).toEqual({ read: 1200 })
+  })
+})
+
+describe('insights', () => {
+  it('answers on every topic, with a record and without one', async () => {
+    const topics = ['what_changed', 'typical_day', 'habits', 'weekdays', 'sadhana', 'bloops', 'gym', 'seals']
+    for (const topic of topics) expect((await call('get_insights', { topic })).bad, topic).toBe(false)
+    expect((await call('get_insights', { topic: 'bloops', days: 7 })).data).toMatchObject({ days_with: 1, days_without: 1, dates: [ago(2)] })
+    expect((await call('get_insights', { topic: 'typical_day', days: 7 })).data.recorded_days).toBe(2)
+    await db.root('delete from days')
+    for (const topic of topics) expect((await call('get_insights', { topic })).bad, topic).toBe(false)
+    expect((await call('get_insights', { topic: 'luck' })).bad).toBe(true)
+  })
+
+  it('lists figures over time, by day or summed', async () => {
+    const day = (await call('get_trend', { days: 7, boxes: ['reading'] })).data
+    expect(day.every).toBe('day')
+    expect(day.table).toHaveLength(1 + 8)
+    expect(day.table[0]).toMatch(/^date \| score .*Reading minutes$/)
+    expect(day.table.find((l: string) => l.startsWith(ago(2)))).toMatch(/\| 8 \| - \| - \| \d+ \| 1 \| 10$/)
+    const month = (await call('get_trend', { days: 200, every: 'month', boxes: ['all'] })).data
+    expect(month.table.length).toBeLessThan(10)
+    expect((await call('get_trend', { days: 200, every: 'day' })).bad).toBe(true)
   })
 })

@@ -9,6 +9,7 @@ import { useSession } from '../state/session'
 import { useToast } from '../state/toasts'
 import { AllowSwitches } from './AllowSwitches'
 import { Block, Field } from './settingsParts'
+import { AppChanges } from './AppChanges'
 
 /** "Used today", "Last used 3 Dec 2026", or that it never was. */
 function usedSaid(a: ConnectedApp): string {
@@ -38,7 +39,7 @@ function CopyLine({ value, label }: { value: string; label: string }) {
   )
 }
 
-/** Letting an AI app read the record and add to it, and seeing which can. */
+/** Letting an AI app read and change the record, and seeing which can. */
 export function ConnectedApps() {
   const { session, available } = useSession()
   const toast = useToast()
@@ -125,6 +126,7 @@ export function ConnectedApps() {
         </ul>
       )}
       {problem && <p className="warn" role="alert">{problem}</p>}
+      <AppChanges client={client} />
 
       <details className="keyMaker">
         <summary>For an app that cannot sign in through a browser</summary>

@@ -2037,6 +2037,10 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .apps .row button { flex: none }
 .appName { display: grid; min-width: 0; overflow-wrap: anywhere }
 .appName b { font-weight: 600 }
+.changes { list-style: none; margin: 0; padding: 0; display: grid }
+.changes li { flex-wrap: nowrap; padding: 12px 0; border-top: 1px solid var(--line) }
+.changes li:last-child { border-bottom: 1px solid var(--line) }
+.changes button { flex: none }
 .keyMaker summary { width: fit-content; min-height: 32px; display: flex; align-items: center; color: var(--mute); font-size: 14px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 4px }
 .keyMaker summary:hover { color: var(--ink) }
 .keyMaker > div, .keyMaker form { display: grid; gap: 20px }

@@ -236,6 +236,17 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
       busy = false
       if (!live) return
       const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+      const { config: set, activities: boxes } = news
+      if (set && !mine('config')) {
+        // The account hands the fields back in an order of its own.
+        const keys = (c: Config) => Object.keys(c) as Array<keyof Config>
+        setConfigState((prev) => ([...keys(set), ...keys(prev)].every((k) => same(prev[k], set[k])) ? prev : set))
+      }
+      if (boxes && !mine('activities')) setActivitiesState((prev) => (same(prev, boxes) ? prev : boxes))
+      if (news.gone.length) {
+        const gone = new Set(news.gone.filter((id) => !mine(`entry:${id}`)))
+        setJournal((prev) => (prev.some((e) => gone.has(e.id)) ? prev.filter((e) => !gone.has(e.id)) : prev))
+      }
       if (news.days.length) {
         setDays((prev) => {
           const fresh = news.days.filter((d) => !mine(`day:${d.date}`) && !same(prev[d.date], d))
@@ -253,13 +264,17 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
       }
     }
     const go = () => void look()
+    // Asked for by a button here that changes the account directly.
+    const now = () => { last = 0; void look() }
     const id = setInterval(go, 60_000)
     document.addEventListener('visibilitychange', go)
     window.addEventListener('focus', go)
     window.addEventListener('online', go)
+    window.addEventListener('anchor:look', now)
     return () => {
       live = false
       clearInterval(id)
+      window.removeEventListener('anchor:look', now)
       document.removeEventListener('visibilitychange', go)
       window.removeEventListener('focus', go)
       window.removeEventListener('online', go)
@@ -308,6 +323,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
       // Before the record has loaded, the settings on screen are the
       // defaults; saving a change to them would write those over the real ones.
       if (!loaded.current) return
+      edited.current.set('config', Date.now())
       setConfigState((prev) => {
         const next = change(prev)
         // Settings are chosen, not typed, so there is no storm to hold back:

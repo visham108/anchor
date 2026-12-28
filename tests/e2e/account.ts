@@ -17,12 +17,14 @@ export interface Account {
   log: string[]
   grants: Array<{ client: { id: string; name: string; uri: string; logo_uri: string }; scopes: string[]; granted_at: string }>
   asking: { name: string; client: string; redirect: string } | null
+  /** What the database does when a change is undone from Settings: true when it was, false when it was refused. */
+  undo: (id: string) => boolean
 }
 
 export async function signedIn(page: Page, over: Partial<Account> = {}, signedOut = false): Promise<Account> {
   const acc: Account = {
-    tables: { settings: [{ user_id: USER.id, config: {} }], activities: [], days: [], journal_entries: [], connected_apps: [], reminders: [], push_devices: [] },
-    missing: new Set(), log: [], grants: [], asking: null, ...over,
+    tables: { settings: [{ user_id: USER.id, config: {} }], activities: [], days: [], journal_entries: [], connected_apps: [], reminders: [], push_devices: [], connector_changes: [], journal_tombstones: [] },
+    missing: new Set(), log: [], grants: [], asking: null, undo: () => true, ...over,
   }
   if (!signedOut) {
     const part = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
@@ -62,6 +64,7 @@ export async function signedIn(page: Page, over: Partial<Account> = {}, signedOu
     }
 
     const table = url.pathname.split('/rest/v1/')[1] ?? ''
+    if (table === 'rpc/undo_app_change') return acc.undo(String((body as Row).p_id)) ? say(r, 200, {}) : say(r, 409, { code: 'PT409', message: 'changed again since' })
     if (table.startsWith('rpc/')) return say(r, 200, true)
     if (acc.missing.has(table)) return say(r, 404, { code: 'PGRST205', message: `Could not find the table 'public.${table}'` })
     const rows = (acc.tables[table] ??= [])
@@ -70,6 +73,10 @@ export async function signedIn(page: Page, over: Partial<Account> = {}, signedOu
       const [op, ...rest] = v.split('.')
       const want = rest.join('.')
       if (op === 'eq') return String(row[k] ?? (k === 'user_id' ? USER.id : '')) === want
+      const list = (l: string) => l.slice(l.indexOf('(') + 1, -1).split(',').map((x) => x.replace(/"/g, ''))
+      if (op === 'in') return list(want).includes(String(row[k]))
+      if (op === 'not') return !list(want).includes(String(row[k]))
+      if (op === 'is') return want === 'null' && row[k] == null
       if (op === 'gt') return Date.parse(String(row[k])) > Date.parse(want)
       return true
     })

@@ -202,6 +202,17 @@ class FakeQuery implements PromiseLike<Result> {
     return this
   }
 
+  in(column: string, values: string[]) {
+    this.oneOf = [column, values]
+    return this
+  }
+  private oneOf: [string, string[]] | null = null
+
+  is(column: string, value: null) {
+    this.filters.push([column, value])
+    return this
+  }
+
   gt(column: string, value: string) {
     this.after = [column, value]
     return this
@@ -228,6 +239,7 @@ class FakeQuery implements PromiseLike<Result> {
   private matches(row: Row): boolean {
     for (const [c, v] of this.filters) if (row[c] !== v) return false
     if (this.after && !(Date.parse(String(row[this.after[0]])) > Date.parse(this.after[1]))) return false
+    if (this.oneOf && !this.oneOf[1].includes(String(row[this.oneOf[0]]))) return false
     if (this.notIn) {
       const [c, names] = this.notIn
       if (names.includes(String(row[c]))) return false
@@ -830,6 +842,50 @@ describe('what changed elsewhere while Anchor was open', () => {
   it('says nothing when the account cannot be reached', async () => {
     const { server, b } = await opened()
     server.offline = true
-    expect(await b.news(nobody)).toEqual({ days: [], entries: [] })
+    expect(await b.news(nobody)).toEqual({ days: [], entries: [], gone: [] })
+  })
+
+  it('brings settings and boxes changed elsewhere, unless they are being changed here', async () => {
+    const { server, user, b } = await opened()
+    const at = '2026-12-05T10:00:00Z'
+    server.tables.settings = [{ user_id: user, config: { ...DEFAULT_CONFIG, japaRoundsTarget: 20 }, updated_at: at }]
+    server.tables.activities = DEFAULT_ACTIVITIES.map((a) => ({
+      user_id: user, id: a.id, name: a.id === 'gym' ? 'Strength' : a.name, description: a.description, category: a.category,
+      min_work: a.minWork, min_off: a.minOff, position: a.position, enabled: a.enabled, updated_at: a.id === 'gym' ? at : '2026-01-01T00:00:00Z',
+    }))
+    const kept = await b.news((k) => k === 'config' || k === 'activities')
+    expect([kept.config, kept.activities]).toEqual([undefined, undefined])
+    server.tables.settings[0].updated_at = server.tables.activities.find((a) => a.id === 'gym')!.updated_at = '2026-12-05T11:00:00Z'
+    const news = await b.news(nobody)
+    expect(news.config).toMatchObject({ japaRoundsTarget: 20 })
+    // The whole list comes, not only the box that changed.
+    expect(news.activities).toHaveLength(DEFAULT_ACTIVITIES.length)
+    expect(news.activities!.find((a) => a.id === 'gym')!.name).toBe('Strength')
+  })
+
+  it('takes away a note deleted elsewhere, but not one that is still in the account', async () => {
+    const { server, user, b } = await opened()
+    const [one, two] = ['One', 'Two'].map((t) => newEntry(new Date('2026-12-01T09:00:00Z'), t))
+    await b.saveEntry(one!)
+    await b.saveEntry(two!)
+    server.tables.journal_tombstones = [one!, two!].map((e) => ({ user_id: user, id: e.id, deleted_at: '2026-12-05T10:00:00Z' }))
+    server.tables.journal_entries = server.tables.journal_entries.filter((r) => r.id !== one!.id)
+    expect((await b.news(nobody)).gone).toEqual([one!.id])
+  })
+
+  it('clears out what AI apps changed: old pictures when opened, all of it when the record is replaced', async () => {
+    const { server, user, b } = await opened()
+    const row = (id: string, at: Date, photo: string) => ({ user_id: user, id, what: 'note', now_stamp: null, at: at.toISOString(), photos: [{ id: photo }] })
+    server.tables.connector_changes = [
+      row('old', new Date(Date.now() - 31 * 86_400_000), 'p-old'), row('new', new Date(), 'p-new'), row('used', new Date(), 'p-used'),
+      { user_id: user, id: 'day', what: 'day', now_stamp: 'x', at: new Date().toISOString() },
+    ]
+    await b.load()
+    await vi.waitFor(() => expect(server.tables.connector_changes!.map((r) => r.id)).toEqual(['new', 'used', 'day']))
+    expect(server.removed).toEqual([`${user}/p-old`])
+    const note = newEntry(new Date('2026-12-01T09:00:00Z'), 'Kept', { photos: [{ id: 'p-used', type: 'image/png' }] })
+    await b.replaceAll({ config: DEFAULT_CONFIG, activities: DEFAULT_ACTIVITIES.map((a) => ({ ...a })), days: {}, journal: [note] })
+    expect(server.tables.connector_changes).toEqual([])
+    expect(server.removed).toEqual([`${user}/p-old`, `${user}/p-new`])
   })
 })

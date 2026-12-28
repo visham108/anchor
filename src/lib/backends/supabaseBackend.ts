@@ -105,9 +105,11 @@ function latest(held: string, rows: Array<Record<string, unknown>>, column: stri
   return max
 }
 
-/** The days and notes a queued change touches, as the store names them; null for all of them. */
+/** What a queued change touches, as the store names it; null for all of it. */
 function touches(p: Pending): string[] | null {
   switch (p.op) {
+    case 'config': return ['config']
+    case 'activities': return ['activities']
     case 'day': return [`day:${p.day.date}`]
     case 'deleteDay': return [`day:${p.date}`]
     case 'entry': return [`entry:${p.entry.id}`]
@@ -139,6 +141,9 @@ export class SupabaseBackend implements Backend {
   /** How far into the account's changes this device has read, by the server's clock. */
   private readDays = NEVER
   private readNotes = NEVER
+  private readGone = NEVER
+  private readConfig = NEVER
+  private readBoxes = NEVER
 
   constructor(
     private readonly client: SupabaseClient,
@@ -288,7 +293,8 @@ export class SupabaseBackend implements Backend {
             journal: snap.journal.map((e) => strip(fromEntry(e, u))),
           },
         })
-        return check(r.error, r.status)
+        check(r.error, r.status)
+        return this.forgetAppChanges(true, new Set(snap.journal.flatMap((e) => (e.photos ?? []).map((p) => p.id))))
       }
     }
   }
@@ -354,14 +360,16 @@ export class SupabaseBackend implements Backend {
     try {
       await this.flush()
       const [settings, activities, days, journal] = await Promise.all([
-        this.client.from('settings').select('config').eq('user_id', this.userId).maybeSingle(),
-        this.readAll<ActivityRow>('activities'),
+        this.client.from('settings').select('config, updated_at').eq('user_id', this.userId).maybeSingle(),
+        this.readAll<ActivityRow & { updated_at?: string }>('activities'),
         this.readAll<DayRow>('days'),
         this.readAll<EntryRow>('journal_entries'),
       ])
       check(settings.error, settings.status)
       this.readDays = latest(NEVER, days, 'updated_at')
       this.readNotes = latest(NEVER, journal, 'changed_at')
+      this.readConfig = latest(NEVER, settings.data ? [settings.data] : [], 'updated_at')
+      this.readBoxes = latest(NEVER, activities, 'updated_at')
 
       const byDate: Record<string, Day> = {}
       for (const row of days) if (isDayKey(row.date)) byDate[row.date] = toDay(row)
@@ -385,6 +393,7 @@ export class SupabaseBackend implements Backend {
       await this.mirror.prunePhotos(snap.journal).catch(() => undefined)
       this.note = 'Synced'
       await this.count()
+      void this.forgetAppChanges().catch(() => undefined)
       return snap
     } catch {
       // Offline, or the server is having a bad day. The mirror is what this
@@ -411,16 +420,21 @@ export class SupabaseBackend implements Backend {
   }
 
   async news(mine: (key: string) => boolean): Promise<News> {
-    const none: News = { days: [], entries: [] }
+    const none: News = { days: [], entries: [], gone: [] }
     try {
       const q = await this.queue()
       // Looked at on both sides of the read: a change sent while it was under
       // way may be missing from what came back.
       const before = await q.items()
-      const [days, notes] = await Promise.all([
+      const [days, notes, gone, settings, boxes] = await Promise.all([
         this.readSince<DayRow>('days', 'updated_at', this.readDays),
         this.readSince<EntryRow>('journal_entries', 'changed_at', this.readNotes),
+        this.readSince<{ id: string; deleted_at: string }>('journal_tombstones', 'deleted_at', this.readGone),
+        this.readSince<{ config: Partial<Config>; updated_at: string }>('settings', 'updated_at', this.readConfig),
+        this.readSince<ActivityRow & { updated_at: string }>('activities', 'updated_at', this.readBoxes),
       ])
+      // The boxes are saved and drawn as one list, so one change brings them all.
+      const allBoxes = boxes.length ? await this.readAll<ActivityRow>('activities') : []
       const held = new Set<string>()
       for (const item of [...before, ...(await q.items())]) {
         const keys = touches(item)
@@ -429,17 +443,67 @@ export class SupabaseBackend implements Backend {
       }
       this.readDays = latest(this.readDays, days, 'updated_at')
       this.readNotes = latest(this.readNotes, notes, 'changed_at')
+      this.readGone = latest(this.readGone, gone, 'deleted_at')
+      this.readConfig = latest(this.readConfig, settings, 'updated_at')
+      this.readBoxes = latest(this.readBoxes, boxes, 'updated_at')
       const free = (key: string) => !held.has(key) && !mine(key)
       const out: News = {
         days: days.filter((r) => isDayKey(r.date) && free(`day:${r.date}`)).map(toDay),
         entries: notes.filter((r) => free(`entry:${r.id}`)).map(toEntry),
+        gone: (await this.reallyGone(gone.map((r) => r.id))).filter((id) => free(`entry:${id}`)),
       }
+      if (settings[0] && free('config')) out.config = { ...DEFAULT_CONFIG, ...settings[0].config }
+      if (allBoxes.length && free('activities')) out.activities = orderActivities(allBoxes.map(toActivity))
+      for (const id of out.gone) void this.mirror.deleteEntry(id).catch(() => undefined)
+      if (out.config) void this.mirror.saveConfig(out.config).catch(() => undefined)
+      if (out.activities) void this.mirror.saveActivities(out.activities).catch(() => undefined)
       if (out.days.length || out.entries.length) void this.mirror.saveMany(out.days, out.entries).catch(() => undefined)
       return out
     } catch {
       // Offline or busy; the next look will find it.
       return none
     }
+  }
+
+  /**
+   * Of the notes on the deleted list, those held here that the account no
+   * longer has. One edited after it was deleted, or put back, is on the list
+   * and in the account as well.
+   */
+  private async reallyGone(ids: string[]): Promise<string[]> {
+    if (!ids.length) return []
+    const held = new Set((await this.mirror.entries()).map((e) => e.id))
+    const ours = ids.filter((id) => held.has(id))
+    if (!ours.length) return []
+    const { data, error, status } = await this.client.from('journal_entries').select('id').eq('user_id', this.userId).in('id', ours)
+    check(error, status)
+    const there = new Set(((data ?? []) as Array<{ id: string }>).map((r) => r.id))
+    return ours.filter((id) => !there.has(id))
+  }
+
+  /**
+   * Takes out the pictures of notes a connected AI app deleted, once the 30
+   * days in which that can be undone are over. The database forgets the rest
+   * by itself, but the pictures are files and only Anchor can remove them.
+   * With `all`, everything apps changed is forgotten now, as when the record
+   * is erased or replaced; `keep` holds pictures the new record still uses.
+   */
+  private async forgetAppChanges(all = false, keep = new Set<string>()): Promise<void> {
+    const c = this.client
+    const { data, error, status } = await c.from('connector_changes').select('id, at, photos:before->photos')
+      .eq('user_id', this.userId).eq('what', 'note').is('now_stamp', null)
+    // An account from before AI apps could connect has no such list.
+    if (error?.code === 'PGRST205' || error?.code === '42P01') return
+    check(error, status)
+    const month = Date.now() - 30 * 86_400_000
+    const over = ((data ?? []) as Array<{ id: string; at: string; photos: Array<{ id: string }> | null }>)
+      .filter((r) => all || Date.parse(r.at) < month)
+    const pictures = over.flatMap((r) => r.photos ?? []).map((p) => p.id).filter((id) => !keep.has(id))
+    if (pictures.length) checkStorage((await c.storage.from(PHOTO_BUCKET).remove(pictures.map((id) => photoPath(this.userId, id)))).error)
+    if (!all && !over.length) return
+    const mine = c.from('connector_changes').delete().eq('user_id', this.userId)
+    const cut = await (all ? mine : mine.in('id', over.map((r) => r.id)))
+    check(cut.error, cut.status)
   }
 
   async saveConfig(config: Config): Promise<void> {
