@@ -35,6 +35,8 @@ interface StoreValue {
   mergeIn: (days: Day[], notes: JournalEntry[]) => Promise<void>
   /** Reads the save line again, after something outside a write changed it. */
   refreshNote: () => void
+  /** Sends every change still waiting out its moment, and resolves once each is kept. */
+  settle: () => Promise<void>
   /** Default boxes added to this record on opening it, by name; shown once. */
   addedBoxes: string[]
 }
@@ -199,16 +201,19 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
    * the moment the page is hidden every waiting write goes out at once —
    * otherwise the last thing you did is the one thing that is lost.
    */
+  const settle = useCallback(async () => {
+    const runs = [...pending.current].map(([key, run]) => {
+      const timer = timers.current.get(key)
+      if (timer) clearTimeout(timer)
+      timers.current.delete(key)
+      return run()
+    })
+    pending.current.clear()
+    await Promise.allSettled(runs)
+  }, [])
+
   useEffect(() => {
-    function flush() {
-      for (const [key, run] of pending.current) {
-        const timer = timers.current.get(key)
-        if (timer) clearTimeout(timer)
-        timers.current.delete(key)
-        void run()
-      }
-      pending.current.clear()
-    }
+    const flush = () => void settle()
     const onHide = () => { if (document.visibilityState === 'hidden') flush() }
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('pagehide', flush)
@@ -216,7 +221,7 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', flush)
     }
-  }, [])
+  }, [settle])
 
   // What changed in the account while Anchor was open (on another device, or
   // logged by a connected AI) is read when the page is seen again and once a
@@ -421,12 +426,12 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     () => ({
       ready, config, activities, days, journal, calendar, today, backend: be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote, addedBoxes,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote, settle, addedBoxes,
     }),
     [
       ready, config, activities, days, journal, calendar, today, be, saveNote,
       dayFor, updateDay, replaceDay, setConfig, setActivities,
-      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote, addedBoxes,
+      addEntry, updateEntry, removeEntry, applySnapshot, mergeIn, refreshNote, settle, addedBoxes,
     ],
   )
 

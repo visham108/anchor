@@ -4,6 +4,7 @@ import { useStore } from '../state/store'
 import { useToast } from '../state/toasts'
 import { ACCEPT, attachmentType, describeSize, kindOf, refuse, refusalText } from '../lib/attachments'
 import { LIMITS } from '../lib/limits'
+import { holdUnsavedFiles } from '../lib/updates'
 import type { PhotoBlob } from '../lib/backends/types'
 import type { PhotoRef } from '../lib/types'
 
@@ -39,6 +40,13 @@ export function useAttachments(already = 0): Attachments {
 
   // Previews are let go of when the note is saved, discarded or closed.
   useEffect(() => () => live.current.forEach((p) => p.url && URL.revokeObjectURL(p.url)), [])
+
+  // Words being written outlive a reload; files do not, so a refresh asks first.
+  const holds = items.length > 0
+  useEffect(() => {
+    holdUnsavedFiles(live, holds)
+    return () => holdUnsavedFiles(live, false)
+  }, [holds])
 
   const add = useCallback(
     (list: FileList | File[]) => {

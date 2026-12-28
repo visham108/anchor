@@ -133,6 +133,7 @@ export class SupabaseBackend implements Backend {
   private waiting = 0
   private refusedCount = 0
   private note = 'Syncing…'
+  private reached = true
   private unwatch: (() => void) | null = null
   /** The send in progress, if any; there is only ever one. */
   private sending: Promise<number> | null = null
@@ -182,6 +183,10 @@ export class SupabaseBackend implements Backend {
         : this.note,
     )
     return parts.join(' · ')
+  }
+
+  fresh(): boolean {
+    return this.reached
   }
 
   /** Opened once: two callers at the same moment share one database handle. */
@@ -392,6 +397,7 @@ export class SupabaseBackend implements Backend {
       await this.mirror.replaceAll(snap)
       await this.mirror.prunePhotos(snap.journal).catch(() => undefined)
       this.note = 'Synced'
+      this.reached = true
       await this.count()
       return snap
     } catch {
@@ -399,6 +405,7 @@ export class SupabaseBackend implements Backend {
       // account last saw, with every change made here since, which is the
       // right thing to show.
       this.note = 'Offline — showing the copy on this device'
+      this.reached = false
       const local = await this.mirror.load()
       await this.count()
       return local

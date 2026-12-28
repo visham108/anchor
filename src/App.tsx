@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { ChartNoAxesColumnIncreasing, Feather, House, Moon, SlidersHorizontal, Sun } from 'lucide-react'
+import { ChartNoAxesColumnIncreasing, Feather, House, Moon, RotateCw, SlidersHorizontal, Sun } from 'lucide-react'
 import { Mark } from './components/ui'
 import { Palette } from './components/Palette'
 import { Home } from './pages/Home'
@@ -10,7 +10,7 @@ import { Insights } from './pages/Insights'
 import { SettingsPage } from './pages/Settings'
 import { useStore } from './state/store'
 import { useToast } from './state/toasts'
-import { reloadToNewBuild, watchForUpdates } from './lib/updates'
+import { isNewest, justRefreshed, refresh, watchForUpdates } from './lib/updates'
 
 /** The page colour behind each theme, for the browser's and phone's chrome. */
 const CHROME = { light: '#f3f4f8', dark: '#0a0f1e' } as const
@@ -51,7 +51,7 @@ function useDeviceDark(): boolean {
  * Light or dark in one tap, from any page. It flips what is on the screen;
  * "Match the device" stays a choice in Settings.
  */
-function ThemeSwitch({ className }: { className: string }) {
+function ThemeSwitch() {
   const { config, setConfig } = useStore()
   const deviceDark = useDeviceDark()
   const dark = config.theme === 'system' ? deviceDark : config.theme === 'dark'
@@ -59,7 +59,7 @@ function ThemeSwitch({ className }: { className: string }) {
   return (
     <button
       type="button"
-      className={className}
+      className="cornerBtn"
       aria-label={`Switch to the ${next} theme`}
       title={`Switch to the ${next} theme`}
       onClick={() => setConfig((c) => ({ ...c, theme: next }))}
@@ -69,12 +69,56 @@ function ThemeSwitch({ className }: { className: string }) {
   )
 }
 
+/** Refreshes, or says why not. `busy` while the last changes are being sent. */
+function useRefresh(): { busy: boolean; go: () => void } {
+  const { settle } = useStore()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const go = useCallback(() => {
+    setBusy(true)
+    void refresh(settle).then((why) => {
+      if (why == null) return
+      setBusy(false)
+      toast.show(why)
+    })
+  }, [settle, toast])
+  return { busy, go }
+}
+
+function RefreshButton() {
+  const { busy, go } = useRefresh()
+  return (
+    <button type="button" className="cornerBtn" aria-label="Refresh Anchor" title="Refresh Anchor" aria-busy={busy} disabled={busy} onClick={go}>
+      <RotateCw className={busy ? 'navIcon turning' : 'navIcon'} aria-hidden="true" />
+    </button>
+  )
+}
+
+/** After a refresh, says that it worked, and only when it did. */
+function Refreshed() {
+  const { ready, backend } = useStore()
+  const toast = useToast()
+  const asked = useRef<boolean | null>(null)
+  useEffect(() => {
+    asked.current ??= justRefreshed()
+    if (!ready || !asked.current) return
+    asked.current = false
+    void isNewest().then((newest) => {
+      if (newest == null || backend.fresh?.() === false) toast.show('Your account could not be reached. This is the copy on this device.')
+      // Not the newest yet: the offer to reload is on screen and says so.
+      else if (newest) toast.show('Refreshed. Anchor is up to date.')
+    })
+  }, [ready, backend, toast])
+  return null
+}
+
 /**
  * A new build is offered, never imposed: a reload in the middle of writing a
  * note would lose the sentence, so the choice is the person's.
  */
 function NewBuild() {
   const [ready, setReady] = useState(false)
+  const { busy, go } = useRefresh()
   useEffect(() => {
     const watch = watchForUpdates(() => setReady(true))
     return () => watch.stop()
@@ -83,7 +127,7 @@ function NewBuild() {
   return (
     <div className="newbuild" role="status">
       <span>A newer Anchor is ready.</span>
-      <button type="button" onClick={() => void reloadToNewBuild()}>Reload</button>
+      <button type="button" disabled={busy} onClick={go}>Reload</button>
     </div>
   )
 }
@@ -138,6 +182,7 @@ function Shell() {
       <NewBoxes />
       <Palette />
       <NewBuild />
+      <Refreshed />
       <nav className="rail" aria-label="Anchor">
         <span className="brand" title="Anchor">
           <Mark size={34} />
@@ -155,14 +200,20 @@ function Shell() {
           <ChartNoAxesColumnIncreasing className="navIcon" aria-hidden="true" />
         </Tab>
         <span className="spacer" />
-        <ThemeSwitch className="themeSwitch inRail" />
+        <span className="corner inRail">
+          <RefreshButton />
+          <ThemeSwitch />
+        </span>
         <Tab to="/settings" match={['/settings']} label="Settings">
           <SlidersHorizontal className="navIcon" aria-hidden="true" />
         </Tab>
       </nav>
 
       <main className="main">
-        <ThemeSwitch className="themeSwitch onPage" />
+        <div className="corner onPage">
+          <RefreshButton />
+          <ThemeSwitch />
+        </div>
         {!ready ? (
           <div className="waiting">
             <Mark size={44} />

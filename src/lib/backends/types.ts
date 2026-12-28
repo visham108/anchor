@@ -66,6 +66,8 @@ export interface Backend {
    * to be sent. Synced backends only.
    */
   news?(mine: (key: string) => boolean): Promise<News>
+  /** False when the record on screen is this device's copy, the account being out of reach. Synced backends only. */
+  fresh?(): boolean
   /** Lets go of anything the backend is listening to. Not every one listens. */
   dispose?(): void
 }
