@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { b64url, seal, unb64url, vapid } from '../../supabase/functions/remind/webpush'
+import { describe, expect, it, vi } from 'vitest'
+import { b64url, push, seal, unb64url, vapid } from '../../supabase/functions/remind/webpush'
 import { createRemind, messageFor } from '../../supabase/functions/remind/remind'
 
 async function pair(use: 'ECDH' | 'ECDSA') {
@@ -50,6 +50,7 @@ describe('the sender', () => {
     const [s, d] = [await pair('ECDSA'), await pair('ECDH')]
     const device = (n: string) => ({ endpoint: `https://fcm.googleapis.com/${n}`, p256dh: d.publicKey, auth: b64url(crypto.getRandomValues(new Uint8Array(16))) })
     const seen: Array<[string, unknown]> = []
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
     const net = (async (url: string, init: RequestInit) => {
       if (url.includes('/rpc/')) {
         const fn = url.split('/rpc/')[1]!
@@ -67,7 +68,26 @@ describe('the sender', () => {
     const post = (body: unknown) => run(new Request('https://p.example/remind', { method: 'POST', body: JSON.stringify(body) }))
     expect((await post({})).status).toBe(404)
     expect((await post({ ticket: 'bad' })).status).toBe(404)
-    expect(await (await post({ ticket: 'good' })).json()).toEqual({ sent: 1, gone: 1 })
+    expect(await (await post({ ticket: 'good' })).json()).toEqual({ sent: 1, gone: 1, failed: 1 })
     expect(seen.at(-1)).toEqual(['reminders_gone', { p_ticket: 'good', p_endpoints: ['https://fcm.googleapis.com/old'] }])
+    expect(said).toHaveBeenCalledTimes(2)
+    said.mockRestore()
+  })
+
+  it('sends only what every service takes, and says why one refused, but not for which device', async () => {
+    const [s, d] = [await pair('ECDSA'), await pair('ECDH')]
+    const device = { endpoint: 'https://web.push.apple.com/secret-device', p256dh: d.publicKey, auth: b64url(crypto.getRandomValues(new Uint8Array(16))) }
+    let sent = new Headers()
+    const answer = (status: number, body: string | null) => (async (_: string, init: RequestInit) => {
+      sent = new Headers(init.headers)
+      return new Response(body, { status })
+    }) as unknown as typeof fetch
+    expect(await push(device, s, 'hello', answer(201, null))).toBe('sent')
+    expect([...sent.keys()].sort()).toEqual(['authorization', 'content-encoding', 'content-type', 'ttl'])
+
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await push(device, s, 'hello', answer(400, '{"reason":"BadWebPushTopic"}'))).toBe('failed')
+    expect(said).toHaveBeenCalledWith('Not sent: web.push.apple.com 400 {"reason":"BadWebPushTopic"}')
+    said.mockRestore()
   })
 })

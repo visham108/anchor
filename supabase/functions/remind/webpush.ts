@@ -81,14 +81,22 @@ export async function push(device: Device, signer: Signer, message: string, send
       headers: {
         Authorization: await vapid(device.endpoint, signer),
         'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
-        // Kept for half a day for a phone that is off; one still waiting is replaced.
-        TTL: '43200', Urgency: 'normal', Topic: 'unmarked-days',
+        // Kept for half a day for a phone that is off. No Topic or Urgency:
+        // Apple refuses the whole message over a value it does not like, and
+        // the page's own tag already lets a new one replace the last.
+        TTL: '43200',
       },
       body: await seal(message, device),
     })
-    await res.body?.cancel()
-    return res.ok ? 'sent' : res.status === 404 || res.status === 410 ? 'gone' : 'failed'
-  } catch {
+    if (res.ok) {
+      await res.body?.cancel()
+      return 'sent'
+    }
+    // Which service and why, never which device.
+    console.error(`Not sent: ${new URL(device.endpoint).hostname} ${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`)
+    return res.status === 404 || res.status === 410 ? 'gone' : 'failed'
+  } catch (e) {
+    console.error(`Not sent: ${(e as Error).name}`)
     return 'failed'
   }
 }

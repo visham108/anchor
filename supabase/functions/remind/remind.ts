@@ -47,15 +47,17 @@ export function createRemind(env: { url: string; apikey: string; fetch?: typeof 
 
     const gone: string[] = []
     let sent = 0
+    let failed = 0
     await Promise.all(due.flatMap((d) => {
       const message = JSON.stringify(messageFor(d))
       return d.devices.map(async (device) => {
         const how = await push(device, { publicKey: d.vapid_public, privateKey: d.vapid_private }, message, go)
         if (how === 'sent') sent++
         if (how === 'gone') gone.push(device.endpoint)
+        if (how === 'failed') failed++
       })
     }))
     if (gone.length) await rpc('reminders_gone', { p_ticket: ticket, p_endpoints: gone })
-    return new Response(JSON.stringify({ sent, gone: gone.length }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    return new Response(JSON.stringify({ sent, gone: gone.length, failed }), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }
 }
