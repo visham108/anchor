@@ -234,7 +234,7 @@ export const CHANGE_TOOLS: Tool[] = [
   tool({
     name: 'undo_change',
     title: 'Undo a change',
-    description: 'Puts back what one change made through an AI app replaced, by its undo_id. It cannot take away a note, or anything recorded on a past day: the person can do that in Anchor. It is refused when the same thing has been changed again since, so undo several changes newest first.',
+    description: 'Puts back what one change made through an AI app replaced, by its undo_id. It cannot take away a note, or leave a past day with nothing recorded: the person can do that in Anchor. It is refused when the same thing has been changed again since, so undo several changes newest first.',
     needs: 'any_change',
     writes: true,
     input: { undo_id: z.string().describe('The undo_id a change answered with, or one from list_recent_changes.') },

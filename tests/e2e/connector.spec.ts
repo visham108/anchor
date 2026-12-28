@@ -21,7 +21,7 @@ test('the page says who asks and where it leads, and starts with everything allo
   await expect(toggle(page, 'Change your days and notes')).toHaveAttribute('aria-pressed', 'true')
   await expect(toggle(page, 'Change boxes and settings')).toHaveAttribute('aria-pressed', 'true')
   await expect(toggle(page, 'Read your journal')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.connect')).toContainText('can’t delete anything')
+  await expect(page.locator('.connect')).toContainText('can’t delete a note or a past day’s whole log')
   // The request is off the address, so it is in no history entry or bookmark.
   expect(page.url()).not.toContain('authorization_id')
 

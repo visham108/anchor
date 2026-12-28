@@ -124,7 +124,7 @@ export function Connect({ id, onClose }: { id: string; onClose: () => void }) {
               </p>
               <AllowSwitches value={allowed} onChange={setAllowed} />
               <p className="cap">
-                It can’t delete anything, and what it changes can be put back for 30 days. What an app reads goes to the company that runs it, under that company’s terms. You are signed
+                It can’t delete a note or a past day’s whole log, and what it changes can be put back for 30 days. What an app reads goes to the company that runs it, under that company’s terms. You are signed
                 in as {session.email}, and can change this or disconnect it any time in Settings, under AI apps.
               </p>
               <div className="row">

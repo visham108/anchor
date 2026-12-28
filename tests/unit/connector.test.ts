@@ -360,24 +360,21 @@ describe('everything that can be changed by hand', () => {
     expect(await row(today)).toMatchObject({ blooped: true, bloop_note: 'private words' })
   })
 
-  it('corrects a past day when asked, but takes nothing off it', async () => {
+  it('corrects a past day when asked, down to zero, but does not empty it', async () => {
     const past = { date: ago(2), change_locked_day: true }
-    expect((await call('log_time', { ...past, box: 'Reading', minutes: 5, set_total: true })).data).toMatchObject({ was_minutes: 10, now_minutes: 5 })
-    expect((await call('record_day', { ...past, japa_rounds: 12, wake_time: '04:00' })).bad).toBe(false)
-    const before = await row(ago(2))
-    for (const [name, args] of [
-      ['log_time', { box: 'Reading', minutes: 0, set_total: true }], ['record_day', { clear: ['japa_rounds'] }], ['record_day', { japa_rounds: 0 }],
-      ['record_day', { clear: ['wake_time'] }], ['record_day', { bloop: false }],
-    ] as const) {
-      const r = await call(name, { ...past, ...args })
-      expect(r.bad, JSON.stringify(args)).toBe(true)
-      expect(r.text).toContain('can add and correct, but not remove')
-    }
-    expect(await row(ago(2))).toEqual(before)
-    // Nor by undoing what was added to it.
-    const added = (await call('log_time', { ...past, box: 'Gym', minutes: 30 })).data.undo_id
-    expect((await undo(added)).text).toContain('would delete something')
-    expect((await row(ago(2)))!.log).toMatchObject({ gym: 1800 })
+    expect((await call('log_time', { ...past, box: 'Gym', minutes: 60 })).bad).toBe(false)
+    expect((await call('log_time', { ...past, box: 'Gym', minutes: 0, set_total: true })).data).toMatchObject({ was_minutes: 60, now_minutes: 0 })
+    expect((await call('log_time', { ...past, box: 'Hearing', minutes: 0, set_total: true })).bad).toBe(false)
+    expect((await call('log_time', { ...past, box: 'Hearing', minutes: 20 })).data).toMatchObject({ was_minutes: 0, now_minutes: 20 })
+    for (const args of [{ japa_rounds: 0 }, { bloop: false }, { wake_time: '04:00' }, { clear: ['wake_time'] }]) expect((await call('record_day', { ...past, ...args })).bad).toBe(false)
+    expect((await call('log_time', { ...past, box: 'Reading', minutes: 0, set_total: true })).bad).toBe(false)
+    const last = await call('log_time', { ...past, box: 'Hearing', minutes: 0, set_total: true })
+    expect(last.text).toContain('leave nothing recorded')
+    expect((await row(ago(2)))!.log).toMatchObject({ hear: 1200 })
+    // Nor by undoing the only thing in it.
+    const only = (await call('log_time', { date: ago(9), change_locked_day: true, box: 'Gym', minutes: 30 })).data.undo_id
+    expect((await undo(only)).text).toContain('would delete something')
+    expect((await row(ago(9)))!.log).toMatchObject({ gym: 1800 })
   })
 
   it('marks time as parallel, all of it, part of it or none', async () => {

@@ -196,7 +196,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'log_time',
     title: 'Log time in a box',
-    description: 'Adds minutes to a box for a day, or sets its total. On a past day a box that has time cannot be emptied. Adding is the default: "I read for 20 minutes" adds 20. For japa counted in rounds, use record_day instead.',
+    description: 'Adds minutes to a box for a day, or sets its total. To empty a box, set its total to 0. Adding is the default: "I read for 20 minutes" adds 20. For japa counted in rounds, use record_day instead.',
     needs: 'can_log',
     writes: true,
     input: {
@@ -249,7 +249,7 @@ export const TOOLS: Tool[] = [
       bloop: z.boolean().optional().describe('Whether there was a bloop (a slip). Set only when the person says so.'),
       bloop_note: z.string().max(LIMITS.body).optional().describe('What they want written about the bloop. It replaces what is there.'),
       clear: z.array(z.enum(['japa_rounds', 'wake_time', 'bed_time', 'work_day', 'bloop_note'])).optional()
-        .describe('Things to put back to "not recorded", when something was entered by mistake. Today only: on a past day things can be corrected, not taken off.'),
+        .describe('Things to put back to "not recorded", when something was entered by mistake.'),
       change_locked_day: unlockArg,
     },
     run: async (a, ctx) => {

@@ -254,7 +254,7 @@ describe('putting back what an app changed', () => {
   })
 })
 
-describe('what is recorded stays recorded', () => {
+describe('a day is changed, not deleted', () => {
   const day = async (offset: number) =>
     (await db.as<{ d: string }>(ann, `select ((now() at time zone 'Asia/Kolkata')::date + $1::int)::text d`, [offset]))[0]!.d
   const FULL = `'{"read": 1800, "gym": 600}', 16, '03:45', '21:00', true, '{"mangala": true, "japaSession": false, "minutes": 40}', true, 'words'`
@@ -271,27 +271,43 @@ describe('what is recorded stays recorded', () => {
       values ($1, $2, ${FULL})`, [ANN, await day(n)])
   })
 
-  const WIPES = [
-    { log: {} }, { log: { read: 1800 } }, { log: { read: 0, gym: 600 } }, { japa_rounds: null }, { japa_rounds: 0 }, { wake_at: null }, { sleep_at: null },
-    { is_off: null }, { morning_program: {} }, { morning_program: { mangala: false, minutes: 40 } }, { morning_program: { mangala: true } }, { blooped: false }, { bloop_note: '' }, { bloop_note: '  ' },
+  const EACH = [
+    { log: {} }, { log: { read: 0, gym: 600 } }, { japa_rounds: null }, { japa_rounds: 0 }, { wake_at: null }, { sleep_at: null },
+    { is_off: null }, { morning_program: {} }, { bloop_note: '' }, { blooped: false, bloop_note: '' },
   ]
+  const NOTHING = { log: { read: 0 }, japa_rounds: 0, wake_at: null, sleep_at: null, morning_program: { mangala: false, minutes: null }, blooped: false, bloop_note: ' ' }
 
-  it('lets nothing be taken off a past day, one thing at a time or among others', async () => {
+  it('lets any one thing be corrected or taken down to nothing, on any day', async () => {
+    for (const n of [-1, 0]) for (const w of EACH) {
+      const date = await day(n)
+      await db.root(`update days set (log, japa_rounds, wake_at, sleep_at, is_off, morning_program, blooped, bloop_note) = (${FULL}) where date = '${date}'`)
+      expect(await save(date, w), JSON.stringify(w)).toBe('no refusal')
+    }
+  })
+
+  it('does not let the whole log of a past day go at once, whatever is marked on it', async () => {
     const past = await day(-1)
     const before = await db.as(ann, 'select * from days where date = $1', [past])
-    for (const w of WIPES) expect(await save(past, { ...w, entered: true }), JSON.stringify(w)).toBe('PT422')
+    for (const more of [{}, { entered: true, is_off: false, locked: true }]) expect(await save(past, { ...NOTHING, ...more })).toBe('PT422')
     expect(await db.as(ann, 'select * from days where date = $1', [past])).toEqual(before)
+    expect(await save(await day(0), NOTHING)).toBe('no refusal')
   })
 
-  it('lets a past day be added to and corrected', async () => {
-    expect(await save(await day(-1), {
-      log: { read: 600, gym: 600, work: 60 }, japa_rounds: 14, wake_at: '04:10', is_off: false, entered: true, parallel: { gym: 'all' },
-      morning_program: { mangala: true, japaSession: true, minutes: 30 }, bloop_note: 'other words',
-    })).toBe('no refusal')
+  it('nor one thing after another: the last of them stays, whichever it is', async () => {
+    const past = await day(-1)
+    const parts = Object.entries({ ...NOTHING, log: {} }).filter(([k]) => k !== 'blooped' && k !== 'bloop_note').map(([k, v]) => ({ [k]: v }) as Record<string, unknown>)
+      .concat({ blooped: false, bloop_note: '' })
+    for (let first = 0; first < parts.length; first++) {
+      await db.root(`update days set (log, japa_rounds, wake_at, sleep_at, is_off, morning_program, blooped, bloop_note) = (${FULL}) where date = '${past}'`)
+      const order = [...parts.slice(first), ...parts.slice(0, first)]
+      for (const [i, w] of order.entries()) expect(await save(past, w), JSON.stringify(w)).toBe(i < order.length - 1 ? 'no refusal' : 'PT422')
+    }
   })
 
-  it('lets anything be cleared today', async () => {
-    for (const w of WIPES) expect(await save(await day(0), w), JSON.stringify(w)).toBe('no refusal')
+  it('lets a past day with nothing in it stay so', async () => {
+    const past = await day(-1)
+    await db.root(`update days set log = '{}', japa_rounds = null, wake_at = null, sleep_at = null, morning_program = '{}', blooped = false, bloop_note = '' where date = '${past}'`)
+    expect(await save(past, { log: { read: 0 }, japa_rounds: 0 })).toBe('no refusal')
   })
 
   it('goes by the day where the person is, and holds when the place is not one it knows', async () => {

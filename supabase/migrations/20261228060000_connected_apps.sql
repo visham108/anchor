@@ -192,27 +192,24 @@ exception when invalid_parameter_value then
 end;
 $$;
 
--- No app deletes anything. A past day can be added to and corrected, but what
--- was recorded in it is never taken off: this names what would be. Today is
--- still being written, so there anything can be cleared.
-create function private.taken_off(was public.days, d public.days) returns text
+-- Whether anything is recorded in a day. A mark or a choice about the day
+-- (entered, locked, a work day) is not a record of it.
+create function private.holds(d public.days) returns boolean
 language sql immutable set search_path = '' as $$
-  select nullif(concat_ws(', ',
-    case when exists (select 1 from jsonb_each_text(was.log) l where l.value::numeric > 0 and coalesce((d.log ->> l.key)::numeric, 0) <= 0) then 'time in a box' end,
-    case when was.japa_rounds > 0 and coalesce(d.japa_rounds, 0) <= 0 then 'japa rounds' end,
-    case when was.wake_at is not null and d.wake_at is null then 'the wake time' end,
-    case when was.sleep_at is not null and d.sleep_at is null then 'the bed time' end,
-    case when was.is_off is not null and d.is_off is null then 'the kind of day' end,
-    case when exists (select 1 from jsonb_each(was.morning_program) m
-      where m.value not in ('false', 'null', '0') and coalesce(d.morning_program -> m.key, 'null') in ('false', 'null', '0')) then 'a part of the morning program' end,
-    case when was.blooped and not d.blooped then 'a bloop' end,
-    case when btrim(was.bloop_note) <> '' and btrim(d.bloop_note) = '' then 'the words about a bloop' end), '')
+  select exists (select 1 from jsonb_each_text(d.log) l where l.value::numeric > 0)
+    or coalesce(d.japa_rounds, 0) > 0 or d.wake_at is not null or d.sleep_at is not null
+    or exists (select 1 from jsonb_each(d.morning_program) m where m.value not in ('false', 'null', '0'))
+    or d.blooped or btrim(d.bloop_note) <> ''
 $$;
+
+-- An app can correct any one thing in a day, down to nothing. What it cannot
+-- do is delete a past day's log: the last thing recorded there stays, whether
+-- the rest would go at once or one by one. Today is still being written.
 create function private.keep_past(was public.days, d public.days) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
-  if private.taken_off(was, d) is not null and was.date < private.today_of(was.user_id) then
-    raise exception '%', private.taken_off(was, d) using errcode = 'PT422';
+  if private.holds(was) and not private.holds(d) and was.date < private.today_of(was.user_id) then
+    raise exception 'the whole log of a past day' using errcode = 'PT422';
   end if;
 end;
 $$;
@@ -449,7 +446,7 @@ $$;
 -- changed again since, by an app or in Anchor, so an undo never takes away
 -- more than the change it is for. Several are undone newest first. An app
 -- asks with `p_by_app`, and may then not delete by undoing either: a note that
--- was added stays, and a past day keeps what it holds.
+-- was added stays, and a past day is not emptied.
 create function private.put_back(h public.connector_changes, p_by_app boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare

@@ -109,7 +109,7 @@ export async function changeDay(
       return { r, date, before, after, saved: { saved: true, undo_id } }
     } catch (e) {
       if (e instanceof Refused && e.status === 422) {
-        throw new Say(`That would take off something already recorded on ${formatDay(date, { weekday: 'long' })} (${e.message}). On a past day an AI app can add and correct, but not remove. Nothing was changed. The person can remove it themselves in Anchor.`)
+throw new Say(`That would leave nothing recorded on ${formatDay(date, { weekday: 'long' })}. An AI app can change any entry, or set it to zero, but not delete a past day's whole log. Nothing was changed. The person can do that themselves in Anchor.`)
       }
       if (!(e instanceof Refused && e.status === 409) || attempt >= 2) throw e
     }

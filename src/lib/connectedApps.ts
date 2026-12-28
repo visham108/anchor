@@ -21,7 +21,7 @@ export interface ConnectedApp extends Allowed {
 
 const COLUMNS = 'id, kind, name, client_id, see_figures, can_log, read_journal, can_set, created_at, last_used_at, expires_at'
 
-/** Everything starts allowed; what no app can do, delete, is held in the database. */
+/** Everything starts allowed; what no app can do (delete a note or a whole day) is held in the database. */
 export const FIRST_ALLOWED: Allowed = { see_figures: true, can_log: true, read_journal: true, can_set: true }
 
 /** The address an AI app is given. */
