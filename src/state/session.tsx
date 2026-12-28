@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { redirectTarget, supabase } from '../lib/supabase'
+import { goQuiet } from '../lib/reminders'
 
 /**
  * Who is signed in, if anyone.
@@ -146,6 +147,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const client = supabase
     if (!client) return null
     remember(null)
+    await goQuiet()
     const { error } = await client.auth.signOut({ scope: 'local' })
     // A failed request to revoke the token on the server still leaves this
     // device signed out, which is what was asked; only other failures count.

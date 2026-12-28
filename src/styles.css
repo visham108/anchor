@@ -1560,6 +1560,10 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .spark path.end { stroke-width: 8 }
 
 /* A few sentences, only when there is something worth saying: a soft list. */
+.unmarked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 16px 22px; background: var(--s1); border-radius: var(--r-card); box-shadow: var(--lift) }
+.unmarked h2 { font-family: var(--sans); font-size: var(--t-3); font-weight: 600; letter-spacing: 0; margin: 0 }
+.unmarked ul { list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; padding: 0 }
+.unmarked a { display: inline-block; padding: 4px 0; color: var(--ink); text-decoration-color: var(--gold); text-underline-offset: 4px }
 .standouts h2 { margin-bottom: 18px }
 .standouts ul { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; background: var(--s1); border-radius: var(--r-card); box-shadow: var(--lift) }
 .standouts a {
@@ -2017,6 +2021,32 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .fld { display: grid; gap: 8px; align-content: start }
 .fld input, .fld select { max-width: 13em }
 .fld .cap { font-size: 12.5px }
+
+/* AI apps: an address to copy, and what each app may do. */
+.copyLine { display: flex; gap: 8px; max-width: 620px }
+.copyLine input { flex: 1; min-width: 0; max-width: none; font-size: 14px; text-overflow: ellipsis }
+.copyLine button { flex: none }
+.allow { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px }
+.allow li { display: grid; gap: 6px; justify-items: start }
+.allow li .cap { padding-left: 54px }
+.allow.brief { display: flex; flex-wrap: wrap; gap: 8px }
+.apps { list-style: none; margin: 0; padding: 0; display: grid }
+.apps > li { display: grid; gap: 14px; padding: 20px 0; border-top: 1px solid var(--line) }
+.apps > li:last-child { border-bottom: 1px solid var(--line) }
+.apps .row { flex-wrap: nowrap }
+.apps .row button { flex: none }
+.appName { display: grid; min-width: 0; overflow-wrap: anywhere }
+.appName b { font-weight: 600 }
+.keyMaker summary { width: fit-content; min-height: 32px; display: flex; align-items: center; color: var(--mute); font-size: 14px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 4px }
+.keyMaker summary:hover { color: var(--ink) }
+.keyMaker > div, .keyMaker form { display: grid; gap: 20px }
+.keyMaker > div { padding-top: 14px }
+
+/* The page an app sends you to, on its own with nothing else to press. */
+.connect { width: min(560px, 100% - 32px); margin: clamp(16px, 8dvh, 96px) auto; display: grid; gap: 20px; justify-items: start; padding: clamp(24px, 5vw, 44px) }
+.connect .markSvg { color: var(--gold) }
+.connect h1 { font-size: var(--t-6); line-height: 1.2; overflow-wrap: anywhere }
+.connect p { margin: 0; line-height: 1.6; overflow-wrap: anywhere }
 .keyline { display: none; font-size: 13px }
 .keyline b { color: var(--ink); font-weight: 600 }
 

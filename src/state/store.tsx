@@ -71,7 +71,7 @@ export function useStore(): StoreValue {
 const SAVE_DELAY = 400
 
 export function Store({ children, backend }: { children: ReactNode; backend?: Backend }) {
-  const be = useMemo(() => backend ?? new LocalBackend(), [backend])
+  const be = useMemo<Backend>(() => backend ?? new LocalBackend(), [backend])
   const [ready, setReady] = useState(false)
   const [config, setConfigState] = useState<Config>(DEFAULT_CONFIG)
   const [activities, setActivitiesState] = useState<Activity[]>(() => DEFAULT_ACTIVITIES.map((a) => ({ ...a })))
@@ -172,7 +172,11 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
   /** Writes still waiting out their delay, so a sudden close can flush them. */
   const pending = useRef(new Map<string, () => Promise<void>>())
 
+  /** When each day and note was last edited here, so older news never lands on it. */
+  const edited = useRef(new Map<string, number>())
+
   const later = useCallback((key: string, run: () => Promise<void>) => {
+    edited.current.set(key, Date.now())
     const existing = timers.current.get(key)
     if (existing) clearTimeout(existing)
     pending.current.set(key, run)
@@ -213,6 +217,54 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
       window.removeEventListener('pagehide', flush)
     }
   }, [])
+
+  // What changed in the account while Anchor was open (on another device, or
+  // logged by a connected AI) is read when the page is seen again and once a
+  // minute while it is in view. Without it, a phone left open on this morning's
+  // copy would send that copy back over the change with its next edit.
+  useEffect(() => {
+    if (!ready || !be.news) return
+    let live = true
+    let last = 0
+    let busy = false
+    const look = async () => {
+      if (busy || document.visibilityState !== 'visible' || Date.now() - last < 2_000) return
+      busy = true
+      const from = last = Date.now()
+      const mine = (key: string) => pending.current.has(key) || (edited.current.get(key) ?? 0) >= from
+      const news = await be.news!(mine)
+      busy = false
+      if (!live) return
+      const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+      if (news.days.length) {
+        setDays((prev) => {
+          const fresh = news.days.filter((d) => !mine(`day:${d.date}`) && !same(prev[d.date], d))
+          return fresh.length ? { ...prev, ...Object.fromEntries(fresh.map((d) => [d.date, d])) } : prev
+        })
+      }
+      if (news.entries.length) {
+        setJournal((prev) => {
+          const byId = new Map(prev.map((e) => [e.id, e]))
+          const fresh = news.entries.filter((e) => !mine(`entry:${e.id}`) && !same(byId.get(e.id), e))
+          if (!fresh.length) return prev
+          const ids = new Set(fresh.map((e) => e.id))
+          return [...fresh, ...prev.filter((e) => !ids.has(e.id))]
+        })
+      }
+    }
+    const go = () => void look()
+    const id = setInterval(go, 60_000)
+    document.addEventListener('visibilitychange', go)
+    window.addEventListener('focus', go)
+    window.addEventListener('online', go)
+    return () => {
+      live = false
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', go)
+      window.removeEventListener('focus', go)
+      window.removeEventListener('online', go)
+    }
+  }, [be, ready])
 
   const dayFor = useCallback(
     (date: string): Day => {
@@ -330,6 +382,8 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
     async (givenDays: Day[], givenNotes: JournalEntry[]) => {
       const more = givenDays.map(safeDay)
       const notes = givenNotes.map(safeEntry)
+      for (const d of more) edited.current.set(`day:${d.date}`, Date.now())
+      for (const e of notes) edited.current.set(`entry:${e.id}`, Date.now())
       setDays((prev) => {
         const next = { ...prev }
         for (const d of more) next[d.date] = d

@@ -75,12 +75,13 @@ export function Seg<T extends string>({
 
 /** One switch with one name: pressed or not. */
 export function Toggle({
-  pressed, onChange, children, title,
+  pressed, onChange, children, title, describedBy,
 }: {
   pressed: boolean
   onChange: (next: boolean) => void
   children: ReactNode
   title?: string
+  describedBy?: string
 }) {
   return (
     <button
@@ -88,6 +89,7 @@ export function Toggle({
       className="toggle"
       aria-pressed={pressed}
       title={title}
+      aria-describedby={describedBy}
       onClick={() => onChange(!pressed)}
     >
       <span className="sw" aria-hidden="true" />

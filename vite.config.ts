@@ -73,6 +73,27 @@ function versionPlugin(build: string): Plugin {
   }
 }
 
+/**
+ * The same page under a second name, /connect: where Supabase sends someone
+ * whose AI app is asking to be let in. GitHub Pages serves files, not routes,
+ * so the address has to be a file.
+ */
+function connectPagePlugin(): Plugin {
+  return {
+    name: 'anchor-connect-page',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const page = bundle['index.html']
+        if (page?.type !== 'asset') return this.error('index.html was not built, so connect.html cannot be.')
+        this.emitFile({ type: 'asset', fileName: 'connect.html', source: page.source })
+      },
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   // From the .env files, not process.env: Vite does not put them there, and
   // reading the wrong one silently widened the policy to the Supabase
@@ -83,7 +104,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     define: { __ANCHOR_BUILD__: JSON.stringify(build) },
-    plugins: [react(), cspPlugin(supabaseUrl), versionPlugin(build)],
+    plugins: [react(), cspPlugin(supabaseUrl), versionPlugin(build), connectPagePlugin()],
     build: {
       target: 'es2022',
       sourcemap: mode !== 'production',

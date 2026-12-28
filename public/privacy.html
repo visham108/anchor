@@ -28,7 +28,7 @@
 <body>
 <main>
   <h1>What happens to your data</h1>
-  <p class="date">Anchor · last updated 9 December 2026</p>
+  <p class="date">Anchor · last updated 28 December 2026</p>
 
   <p>Anchor is a personal record of how you spend your days. This page says
     plainly where that record lives and who can read it. It describes the app
@@ -71,6 +71,37 @@
   <p>Signing in never writes over the record already on the device: Anchor
     offers to add it to your account, and only does so if you say yes.</p>
 
+  <h2>If you connect an AI app</h2>
+  <p>You can let an AI app, such as Claude, ChatGPT, Gemini, Perplexity or
+    Grok, read your record and add to it. None can until you connect it
+    yourself, signed in, on a page that says which app is asking. You choose
+    what it may do: see your figures, add to your record, read your journal.
+    Reading the journal starts switched off.</p>
+  <p>The database holds each app to what you chose. An app cannot delete
+    anything, change your settings, see your pictures and files, or give
+    itself more. Settings lists every app you have let in, with when it was
+    last used, and disconnecting one shuts it out at once.</p>
+  <p><strong>What an app reads leaves Anchor.</strong> It goes to the company
+    that runs the app, which may keep it, and that company's own terms say
+    what it does with it. Disconnecting an app does not take back what it has
+    already read. An app that runs an open model on your own computer may
+    keep everything there; that depends on the app.</p>
+  <p>A personal key, for apps that cannot sign in through a browser, works
+    the same way and stops after a year. Anchor shows it once and keeps only
+    its fingerprint, from which the key cannot be worked out.</p>
+
+  <h2>Reminders</h2>
+  <p>If you turn on reminders, your account looks back once a day for past
+    days not marked as entered and, if there are any, sends one notification
+    to the devices you turned it on for. For that it keeps the address your
+    browser gave for notifications, the hour you chose and your time zone.</p>
+  <p>The notification travels through your browser maker's service: Google
+    for Chrome, Apple for Safari, Mozilla for Firefox, Microsoft for Edge. It
+    says how many days are not marked and names up to two of them, and is
+    sealed so that only your browser can read it. The service sees that
+    Anchor sent something, and when. Turning reminders off on a device, or
+    signing out there, stops them.</p>
+
   <h2>Speaking a note</h2>
   <p>Where your browser can listen, the journal and the day's note have a
     <em>Speak</em> button. It uses the browser's own speech recognition, not
@@ -94,6 +125,10 @@
     <li><strong>Your record, if you sign in</strong>, to your account, as
       described above. Signing in itself goes through Google and
       Supabase.</li>
+    <li><strong>What a connected AI app reads, if you connect one</strong>, to
+      the company that runs it, as described above.</li>
+    <li><strong>A sealed reminder, if you turn them on</strong>, through your
+      browser's notification service, as described above.</li>
     <li><strong>Your voice, if you press Speak</strong>, to your browser's
       speech service, as described above.</li>
   </ul>
@@ -111,10 +146,11 @@
       Anchor's own files, so it opens offline; and, while you are signed in,
       the sign-in itself, with the account's id and email address so the
       app can open offline as you.</li>
-    <li>No notifications, and no push service.</li>
-    <li>No AI service is called by Anchor. Every score, badge and insight is
-      computed on your device by code you can read. Speech recognition, if you
-      use it, is your browser's.</li>
+    <li>No notifications, unless you turn on reminders.</li>
+    <li>Anchor never sends your record to an AI service on its own. An AI app
+      reads it only if you connect one, and then only what it asks for within
+      what you allowed. Every score, badge and insight is worked out by code
+      you can read. Speech recognition, if you use it, is your browser's.</li>
   </ul>
 
   <h2>Imports</h2>

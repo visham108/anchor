@@ -177,3 +177,40 @@ self.addEventListener('fetch', (event) => {
   )
 })
 
+/**
+ * The daily reminder. A browser requires every push to show something, so a
+ * message that cannot be read still says a plain true thing.
+ */
+self.addEventListener('push', (event) => {
+  let said = {}
+  try {
+    said = event.data?.json() ?? {}
+  } catch {
+    // Not ours, or damaged on the way.
+  }
+  event.waitUntil(
+    self.registration.showNotification(typeof said.title === 'string' ? said.title : 'Anchor', {
+      body: typeof said.body === 'string' ? said.body : 'Some past days may not be marked as entered.',
+      icon: './icons/icon-192.png',
+      // One reminder at a time: a new one takes the place of the last.
+      tag: 'unmarked-days',
+      data: { url: said.url },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  // Only ever a page of this app, whatever the message said.
+  const home = self.registration.scope
+  const asked = event.notification.data?.url
+  const url = typeof asked === 'string' && asked.startsWith(home) ? asked : home
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then(async (open) => {
+      const page = open.find((c) => c.url.startsWith(home))
+      if (!page) return self.clients.openWindow(url)
+      await page.focus()
+      return page.navigate(url).catch(() => self.clients.openWindow(url))
+    }),
+  )
+})

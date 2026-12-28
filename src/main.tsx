@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Boot } from './Boot'
 import { SessionProvider } from './state/session'
 import { registerWorker } from './lib/updates'
+import { takeConnectRequest } from './lib/connect'
 import './styles.css'
 
 const host = document.getElementById('root')
@@ -23,6 +24,7 @@ if (window.self !== window.top) {
   throw new Error('Anchor will not render in a frame.')
 }
 
+takeConnectRequest()
 registerWorker()
 
 createRoot(host).render(

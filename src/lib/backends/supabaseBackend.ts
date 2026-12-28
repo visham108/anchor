@@ -1,13 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Activity, CategoryKey, Config, Day, JournalEntry, PhotoRef } from '../types'
-import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, readProgram } from '../types'
-import { blankDay, orderActivities } from '../day'
+import type { Activity, Config, Day, JournalEntry } from '../types'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG } from '../types'
+import { orderActivities } from '../day'
 import { isDayKey } from '../date'
-import type { Backend, PhotoBlob, Snapshot } from './types'
+import type { Backend, News, PhotoBlob, Snapshot } from './types'
 import { LocalBackend } from './localBackend'
 import { openDb } from './idb'
 import { Outbox, Permanent, overlay, type Pending, type Refused } from './outbox'
-import { safeDay, safeEntry, safeParallel } from '../limits'
+import { fromActivity, fromDay, fromEntry, toActivity, toDay, toEntry, type ActivityRow, type DayRow, type EntryRow } from './rows'
 
 /**
  * The record in Postgres, with this device as its mirror.
@@ -28,188 +28,10 @@ import { safeDay, safeEntry, safeParallel } from '../limits'
  * moving it up is an offer you accept, not something that happens to you.
  */
 
-type DayRow = {
-  date: string
-  day_type: string
-  is_off: boolean | null
-  gym_off: boolean
-  log: Record<string, number> | null
-  /** Absent until the parallel-time migration has run. */
-  parallel?: unknown
-  /** Absent until the day-lock migration has run. */
-  locked?: boolean | null
-  /** Absent until the day-entered migration has run. */
-  entered?: boolean | null
-  wake_at: string | null
-  sleep_at: string | null
-  japa_rounds: number | null
-  morning_program: Record<string, unknown> | null
-  blooped: boolean
-  bloop_note: string | null
-  legacy_scores: Record<string, number> | null
-}
-
-type ActivityRow = {
-  id: string
-  name: string
-  description: string | null
-  category: string
-  min_work: number
-  min_off: number
-  position: number
-  enabled: boolean
-}
-
-type EntryRow = {
-  id: string
-  at: string
-  date: string
-  title: string | null
-  body: string | null
-  tags: string[] | null
-  mood: number | null
-  pinned: boolean
-  created_at: string
-  updated_at: string
-  /** Absent until the photos migration has run. */
-  photos?: unknown
-  place?: string | null
-  weather?: string | null
-}
-
-/** Postgres returns a `time` as HH:MM:SS; Anchor reads and writes HH:MM. */
-function hhmm(t: string | null): string | null {
-  return t ? t.slice(0, 5) : null
-}
-
-function toDay(row: DayRow): Day {
-  const base = blankDay(row.date)
-  return {
-    ...base,
-    type: row.day_type === 'ek' ? 'ek' : 'reg',
-    off: row.is_off,
-    gymOff: row.gym_off,
-    log: row.log ?? {},
-    parallel: safeParallel(row.parallel),
-    locked: row.locked === true,
-    entered: row.entered === true,
-    wakeAt: hhmm(row.wake_at),
-    sleepAt: hhmm(row.sleep_at),
-    japaRounds: row.japa_rounds,
-    morningProgram: readProgram(row.morning_program),
-    blooped: row.blooped,
-    bloopNote: row.bloop_note ?? '',
-    legacyScores: row.legacy_scores,
-  }
-}
-
-function fromDay(raw: Day, userId: string) {
-  const day = safeDay(raw)
-  return {
-    user_id: userId,
-    date: day.date,
-    day_type: day.type,
-    is_off: day.off,
-    gym_off: day.gymOff,
-    log: day.log,
-    parallel: day.parallel ?? {},
-    locked: day.locked === true,
-    entered: day.entered === true,
-    wake_at: day.wakeAt,
-    sleep_at: day.sleepAt,
-    japa_rounds: day.japaRounds,
-    morning_program: day.morningProgram,
-    blooped: day.blooped,
-    bloop_note: day.bloopNote,
-    legacy_scores: day.legacyScores,
-  }
-}
-
-function toActivity(row: ActivityRow): Activity {
-  // Every key the database accepts. Leaving one out once read Project work
-  // back as Spiritual, and so counted building time as sādhana.
-  const category: CategoryKey = (['s', 'm', 'f', 'b', 'p'] as const).find((k) => k === row.category) ?? 's'
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description ?? '',
-    category,
-    minWork: row.min_work,
-    minOff: row.min_off,
-    position: row.position,
-    enabled: row.enabled,
-  }
-}
-
-function fromActivity(a: Activity, userId: string) {
-  return {
-    user_id: userId,
-    id: a.id,
-    name: a.name,
-    description: a.description,
-    category: a.category,
-    min_work: a.minWork,
-    min_off: a.minOff,
-    position: a.position,
-    enabled: a.enabled,
-  }
-}
-
 /** Where a picture lives in the account: the account's own folder, then its id. */
 export const PHOTO_BUCKET = 'journal-photos'
 export function photoPath(userId: string, id: string): string {
   return `${userId}/${id}`
-}
-
-function readPhotos(raw: unknown): PhotoRef[] | undefined {
-  if (!Array.isArray(raw) || !raw.length) return undefined
-  const out = raw
-    .filter((p): p is { id: string; type?: unknown; name?: unknown; size?: unknown } => Boolean(p) && typeof p.id === 'string')
-    .map((p) => {
-      const ref: PhotoRef = { id: p.id, type: typeof p.type === 'string' ? p.type : 'image/jpeg' }
-      if (typeof p.name === 'string' && p.name) ref.name = p.name
-      if (typeof p.size === 'number' && Number.isFinite(p.size)) ref.size = p.size
-      return ref
-    })
-  return out.length ? out : undefined
-}
-
-function toEntry(row: EntryRow): JournalEntry {
-  return {
-    id: row.id,
-    at: row.at,
-    date: row.date,
-    title: row.title ?? '',
-    body: row.body ?? '',
-    tags: row.tags ?? [],
-    mood: row.mood,
-    pinned: row.pinned,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    photos: readPhotos(row.photos),
-    place: row.place || undefined,
-    weather: row.weather || undefined,
-  }
-}
-
-function fromEntry(raw: JournalEntry, userId: string) {
-  const e = safeEntry(raw)
-  return {
-    user_id: userId,
-    id: e.id,
-    at: e.at,
-    date: e.date,
-    title: e.title,
-    body: e.body,
-    tags: e.tags,
-    mood: e.mood,
-    pinned: e.pinned,
-    created_at: e.createdAt,
-    updated_at: e.updatedAt,
-    photos: e.photos ?? [],
-    place: e.place ?? '',
-    weather: e.weather ?? '',
-  }
 }
 
 /**
@@ -273,6 +95,34 @@ function checkStorage(error: unknown): void {
   throw new Error(text)
 }
 
+/** The latest of some times, or the one held already. */
+function latest(held: string, rows: Array<Record<string, unknown>>, column: string): string {
+  let max = held
+  for (const r of rows) {
+    const t = r[column]
+    if (typeof t === 'string' && Date.parse(t) > Date.parse(max)) max = t
+  }
+  return max
+}
+
+/** The days and notes a queued change touches, as the store names them; null for all of them. */
+function touches(p: Pending): string[] | null {
+  switch (p.op) {
+    case 'day': return [`day:${p.day.date}`]
+    case 'deleteDay': return [`day:${p.date}`]
+    case 'entry': return [`entry:${p.entry.id}`]
+    case 'deleteEntry': return [`entry:${p.id}`]
+    case 'many': return [...p.days.map((d) => `day:${d.date}`), ...p.entries.map((e) => `entry:${e.id}`)]
+    case 'replaceAll': return null
+    default: return []
+  }
+}
+
+/** Before anything was read. */
+const NEVER = '1970-01-01T00:00:00Z'
+/** Two changes can finish out of order; this much is read again to be sure. */
+const OVERLAP = 5_000
+
 export class SupabaseBackend implements Backend {
   readonly kind = 'supabase' as const
 
@@ -286,6 +136,9 @@ export class SupabaseBackend implements Backend {
   private sending: Promise<number> | null = null
   /** Set when a change arrives while a send is running, so it goes round again. */
   private again = false
+  /** How far into the account's changes this device has read, by the server's clock. */
+  private readDays = NEVER
+  private readNotes = NEVER
 
   constructor(
     private readonly client: SupabaseClient,
@@ -507,6 +360,8 @@ export class SupabaseBackend implements Backend {
         this.readAll<EntryRow>('journal_entries'),
       ])
       check(settings.error, settings.status)
+      this.readDays = latest(NEVER, days, 'updated_at')
+      this.readNotes = latest(NEVER, journal, 'changed_at')
 
       const byDate: Record<string, Day> = {}
       for (const row of days) if (isDayKey(row.date)) byDate[row.date] = toDay(row)
@@ -539,6 +394,51 @@ export class SupabaseBackend implements Backend {
       const local = await this.mirror.load()
       await this.count()
       return local
+    }
+  }
+
+  /** Rows changed after `since`, oldest change first. */
+  private async readSince<T>(table: string, column: string, since: string): Promise<T[]> {
+    const { data, error, status } = await this.client
+      .from(table)
+      .select('*')
+      .eq('user_id', this.userId)
+      .gt(column, new Date(Math.max(0, Date.parse(since) - OVERLAP)).toISOString())
+      .order(column)
+      .range(0, PAGE - 1)
+    check(error, status)
+    return (data ?? []) as T[]
+  }
+
+  async news(mine: (key: string) => boolean): Promise<News> {
+    const none: News = { days: [], entries: [] }
+    try {
+      const q = await this.queue()
+      // Looked at on both sides of the read: a change sent while it was under
+      // way may be missing from what came back.
+      const before = await q.items()
+      const [days, notes] = await Promise.all([
+        this.readSince<DayRow>('days', 'updated_at', this.readDays),
+        this.readSince<EntryRow>('journal_entries', 'changed_at', this.readNotes),
+      ])
+      const held = new Set<string>()
+      for (const item of [...before, ...(await q.items())]) {
+        const keys = touches(item)
+        if (!keys) return none
+        for (const k of keys) held.add(k)
+      }
+      this.readDays = latest(this.readDays, days, 'updated_at')
+      this.readNotes = latest(this.readNotes, notes, 'changed_at')
+      const free = (key: string) => !held.has(key) && !mine(key)
+      const out: News = {
+        days: days.filter((r) => isDayKey(r.date) && free(`day:${r.date}`)).map(toDay),
+        entries: notes.filter((r) => free(`entry:${r.id}`)).map(toEntry),
+      }
+      if (out.days.length || out.entries.length) void this.mirror.saveMany(out.days, out.entries).catch(() => undefined)
+      return out
+    } catch {
+      // Offline or busy; the next look will find it.
+      return none
     }
   }
 

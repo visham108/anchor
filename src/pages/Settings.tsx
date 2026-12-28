@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Download, Upload } from 'lucide-react'
 import { Seg } from '../components/ui'
+import { Block, Field, sectionId } from '../components/settingsParts'
+import { ConnectedApps } from '../components/ConnectedApps'
+import { Reminders } from '../components/Reminders'
 import { hm } from '../lib/date'
 import { describeExport, exportFiles } from '../lib/export'
 import { isAnchorSpreadsheet, previewImport, previewNotes, SOURCE_NAMES, type ImportPreview } from '../lib/import/detect'
@@ -36,10 +39,11 @@ export function SettingsPage() {
     [config, activities, days, journal],
   )
 
-  // Other pages link straight to importing (#/settings?go=import).
+  // Other pages link straight to a section (#/settings?go=import).
   useEffect(() => {
-    if (go !== 'import') return
-    const el = document.getElementById(sectionId('Bring your history across'))
+    const title = go === 'import' ? 'Bring your history across' : go === 'reminders' ? 'Reminders' : null
+    if (!title) return
+    const el = document.getElementById(sectionId(title))
     el?.scrollIntoView({ block: 'start' })
     el?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
   }, [go])
@@ -61,6 +65,8 @@ export function SettingsPage() {
             find is not an offer.
           */}
           <Account />
+          <ConnectedApps />
+          <Reminders />
           <Boxes activities={activities} config={config} onChange={setActivities} />
           <Sadhana config={config} setConfig={setConfig} />
           <Week config={config} setConfig={setConfig} />
@@ -84,13 +90,9 @@ export function SettingsPage() {
 }
 
 const SECTIONS = [
-  'Account', 'The boxes', 'Sādhana', 'The week', 'Appearance',
+  'Account', 'AI apps', 'Reminders', 'The boxes', 'Sādhana', 'The week', 'Appearance',
   'Bring your history across', 'Take it with you', 'Danger',
 ]
-
-function sectionId(title: string): string {
-  return 'set-' + title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
-}
 
 /**
  * The page is long, so a wide screen keeps its contents beside it. These are
@@ -161,19 +163,6 @@ function Contents() {
         </button>
       ))}
     </nav>
-  )
-}
-
-function Block({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
-  const id = sectionId(title)
-  return (
-    <section className="block" id={id} aria-labelledby={`${id}-h`}>
-      <div className="blockHead">
-        <h2 id={`${id}-h`} tabIndex={-1}>{title}</h2>
-        {note && <p className="cap">{note}</p>}
-      </div>
-      {children}
-    </section>
   )
 }
 
@@ -349,16 +338,6 @@ function NumberInput({ value, onCommit, min, max, step, label, decimals = 0 }: {
 /* ───────────────────────────── preferences ──────────────────────────── */
 
 type ConfigSetter = (change: (c: Config) => Config) => void
-
-function Field({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
-  return (
-    <div className="fld">
-      <span className="lab">{label}</span>
-      {children}
-      {note && <span className="cap">{note}</span>}
-    </div>
-  )
-}
 
 function Sadhana({ config, setConfig }: { config: Config; setConfig: ConfigSetter }) {
   return (

@@ -13,6 +13,7 @@ import {
   clockOf, immersionWindow, kpis, lastBloopSaid, overview, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type BoxFigure, type ImmersionWindow, type Kpi, type Overview, type Standout,
 } from '../lib/home'
 import { plural } from '../lib/plural'
+import { unmarkedDays } from '../lib/entered'
 import { usePageTitle } from '../lib/title'
 import { useStore } from '../state/store'
 import { firstGymDay, gymStats, type GymStats } from '../lib/insights/gym'
@@ -80,6 +81,7 @@ export function Home() {
   const over = useMemo(() => overview(activities, stored, dayFor, config, win, today), [activities, stored, dayFor, config, win, today])
   const stand = useMemo(() => standouts(activities, dayFor, config, over, calendar, win.now, today), [activities, dayFor, config, over, calendar, win, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
+  const unmarked = useMemo(() => unmarkedDays(stored, today), [stored, today])
   const seals = useMemo(() => sealsInReach(badgeHistory(stored, activities, config, today), config, today), [stored, activities, config, today])
   const firstGym = useMemo(() => firstGymDay(stored), [stored])
   const gym = useMemo(
@@ -177,6 +179,8 @@ export function Home() {
           </DayRing>
         </Link>
       </SkyBand>
+
+      {unmarked.length > 0 && <Unmarked days={unmarked} today={today} />}
 
       <HomeImmersion
         row={todayRow}
@@ -343,6 +347,30 @@ export function Home() {
         </section>
       </div>
     </div>
+  )
+}
+
+/** How many are named before the rest are only counted. */
+const NAMED = 5
+
+/** Past days not yet marked as entered, latest first, each a way to that day. */
+function Unmarked({ days, today }: { days: string[]; today: string }) {
+  const shown = days.slice(-NAMED).reverse()
+  const more = days.length - shown.length
+  return (
+    <section className="unmarked" aria-labelledby="unmarked-h">
+      <h2 id="unmarked-h">{plural(days.length, 'day')} not marked as entered</h2>
+      <ul>
+        {shown.map((d) => (
+          <li key={d}>
+            <Link to={`/day/${d}`}>
+              {formatDay(d, { weekday: 'short', day: 'numeric', month: 'short', year: d.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric' })}
+            </Link>
+          </li>
+        ))}
+        {more > 0 && <li className="cap">and {more} earlier</li>}
+      </ul>
+    </section>
   )
 }
 

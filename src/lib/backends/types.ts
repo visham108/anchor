@@ -7,6 +7,12 @@ export interface PhotoBlob {
   blob: Blob
 }
 
+/** What changed elsewhere. */
+export interface News {
+  days: Day[]
+  entries: JournalEntry[]
+}
+
 /** Everything Anchor holds. Personal history is small enough to keep in memory. */
 export interface Snapshot {
   config: Config
@@ -48,6 +54,13 @@ export interface Backend {
   /** Changes the server would never accept, kept with the reason. Synced backends only. */
   refused?(): Promise<Refused[]>
   forgetRefused?(): Promise<void>
+  /**
+   * Days and notes changed in the account since they were last read: on
+   * another device, or by a connected AI app. `mine` says which are being
+   * edited here right now; those are left alone, as is anything still waiting
+   * to be sent. Synced backends only.
+   */
+  news?(mine: (key: string) => boolean): Promise<News>
   /** Lets go of anything the backend is listening to. Not every one listens. */
   dispose?(): void
 }

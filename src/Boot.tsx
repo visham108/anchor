@@ -1,8 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { App } from './App'
 import { Mark } from './components/ui'
 import { Store } from './state/store'
 import { Toasts } from './state/toasts'
+import { Connect } from './pages/Connect'
+import { connectRequest } from './lib/connect'
 import { useSession } from './state/session'
 import { supabase } from './lib/supabase'
 import type { Backend } from './lib/backends/types'
@@ -19,6 +21,8 @@ import { SupabaseBackend } from './lib/backends/supabaseBackend'
  */
 export function Boot() {
   const { session } = useSession()
+  /** An AI app waiting to be let in, or refused, before anything else. */
+  const [asked, setAsked] = useState(() => (supabase ? connectRequest() : null))
   const userId = session.status === 'in' ? session.userId : null
   const email = session.status === 'in' ? session.email : ''
 
@@ -47,6 +51,8 @@ export function Boot() {
       </div>
     )
   }
+
+  if (asked) return <Connect id={asked} onClose={() => setAsked(null)} />
 
   return (
     <Store key={userId ?? 'device'} backend={backend}>

@@ -202,6 +202,16 @@ class FakeQuery implements PromiseLike<Result> {
     return this
   }
 
+  gt(column: string, value: string) {
+    this.after = [column, value]
+    return this
+  }
+  private after: [string, string] | null = null
+
+  order(_column: string) {
+    return this
+  }
+
   range(from: number, to: number) {
     this.from_ = from
     this.to_ = to
@@ -217,6 +227,7 @@ class FakeQuery implements PromiseLike<Result> {
 
   private matches(row: Row): boolean {
     for (const [c, v] of this.filters) if (row[c] !== v) return false
+    if (this.after && !(Date.parse(String(row[this.after[0]])) > Date.parse(this.after[1]))) return false
     if (this.notIn) {
       const [c, names] = this.notIn
       if (names.includes(String(row[c]))) return false
@@ -763,5 +774,62 @@ describe('files on a note reach the account as what they are', () => {
     const saved = (await b.load()).journal[0]
     await b.saveEntry({ ...saved, photos: [pdf], updatedAt: new Date().toISOString() })
     expect(server.removed).toEqual([`${user}/${doc.id}`])
+  })
+})
+
+describe('what changed elsewhere while Anchor was open', () => {
+  beforeEach(() => {
+    stubWindow()
+  })
+
+  const nobody = () => false
+  async function opened() {
+    const server = new FakeServer()
+    const user = freshUser()
+    server.tables.settings.push({ user_id: user, config: DEFAULT_CONFIG })
+    const row = (date: string, read: number, at: string) => ({
+      user_id: user, date, day_type: 'reg', log: { read: read * 60 }, morning_program: {}, updated_at: at, client_at: at,
+    })
+    const put = (r: Row) => server.upsert('days', [r], ['user_id', 'date'])
+    put(row('2026-12-01', 10, '2026-12-01T10:00:00Z'))
+    put(row('2026-12-02', 20, '2026-12-02T10:00:00Z'))
+    const b = new SupabaseBackend(server.asClient(user), user, 'someone@example.com')
+    await b.load()
+    return { server, user, b, row, put }
+  }
+
+  it('brings only what is new, and keeps it on this device', async () => {
+    const { server, b, row, put } = await opened()
+    put(row('2026-12-01', 45, '2026-12-03T09:00:00Z'))
+    const news = await b.news(nobody)
+    // The last few seconds before are read again, in case two changes crossed;
+    // the store passes over a day that is the same.
+    expect(news.days.find((d) => d.date === '2026-12-01')!.log.read).toBe(2700)
+    put(row('2026-12-02', 21, '2026-12-03T09:30:00Z'))
+    expect((await b.news(nobody)).days.map((d) => [d.date, d.log.read])).toContainEqual(['2026-12-02', 1260])
+    put(row('2026-12-04', 5, '2026-12-04T09:30:00Z'))
+    await b.news(nobody)
+    expect((await b.news(nobody)).days.map((d) => d.date)).toEqual(['2026-12-04'])
+    await new Promise((r) => setTimeout(r, 20))
+    server.offline = true
+    expect((await b.load()).days['2026-12-01']!.log.read).toBe(2700)
+  })
+
+  it('leaves alone a day being edited here, or still waiting to be sent', async () => {
+    const { server, b, row, put } = await opened()
+    put(row('2026-12-01', 45, '2026-12-03T09:00:00Z'))
+    put(row('2026-12-02', 50, '2026-12-03T09:00:01Z'))
+    expect((await b.news((k) => k === 'day:2026-12-01')).days.map((d) => d.date)).toEqual(['2026-12-02'])
+
+    server.down = true
+    await b.saveDay(withMinutes(blankDay('2026-12-02'), 'read', 5))
+    put(row('2026-12-02', 55, '2026-12-03T09:00:02Z'))
+    expect((await b.news(nobody)).days.map((d) => d.date)).not.toContain('2026-12-02')
+  })
+
+  it('says nothing when the account cannot be reached', async () => {
+    const { server, b } = await opened()
+    server.offline = true
+    expect(await b.news(nobody)).toEqual({ days: [], entries: [] })
   })
 })
