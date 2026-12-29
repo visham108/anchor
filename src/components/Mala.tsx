@@ -14,9 +14,11 @@ import { percent } from '../lib/percent'
  * minimum still open and a full one is every minimum met. Time beyond the
  * minimums is the gold arc outside.
  *
- * The middle says what is left in hours and minutes, which is what a person
- * plans by; the percentage is there, smaller, for the glance. Pointing at a
- * section puts that box in the middle instead.
+ * What is done is what stands out: the filled part is the full colour and the
+ * full width, and what is open is a thinner band of the same colour, dimmed.
+ * The middle says the same in hours and minutes, the time done first and what
+ * is still to go under it. Pointing at a section puts that box in the middle
+ * instead.
  */
 
 const BOX = 400
@@ -128,14 +130,14 @@ export function Mala({
     ? `Day ring: a day of rest, ${hm(given)} given.`
     : complete
       ? `Day ring: every minimum met, ${hm(given)} given${beyond > 0 ? `, ${hm(beyond)} beyond the minimum` : ''}.`
-      : `Day ring: ${hm(open)} ${isToday ? 'still' : 'left'} open of ${hm(whole)} minimum, ${pct}% done${beyond > 0 ? `, and ${hm(beyond)} beyond it` : ''}.`
+      : `Day ring: ${hm(done)} completed, ${pct}% of the ${hm(whole)} minimum, ${hm(open)} ${isToday ? 'to go' : 'left open'}${beyond > 0 ? `, and ${hm(beyond)} beyond it` : ''}.`
 
   let eyebrow: string, big: string, line: string, small: string | null
   if (hot) {
     eyebrow = CATEGORIES[hot.activity.category]
     big = hm(hot.got)
     line = `${hot.activity.name}, of ${hm(hot.want)}`
-    small = hot.got >= hot.want ? 'Minimum met' : `${hm(hot.want - hot.got)} still open`
+    small = hot.got >= hot.want ? 'Minimum met' : `${hm(hot.want - hot.got)} ${isToday ? 'to go' : 'left open'}`
   } else if (!whole) {
     eyebrow = 'A day of rest'
     big = hm(given)
@@ -144,13 +146,13 @@ export function Mala({
   } else if (complete) {
     eyebrow = 'Every minimum met'
     big = hm(given)
-    line = beyond > 0 ? `given, ${hm(beyond)} beyond the minimum` : `given, the ${hm(whole)} minimum in full`
+    line = beyond > 0 ? `given, ${hm(beyond)} beyond the minimum` : 'given, the minimum in full'
     small = kind
   } else {
-    eyebrow = isToday ? 'Still open today' : 'Left open that day'
-    big = hm(open)
-    line = `of ${hm(whole)} minimum · ${kind}`
-    small = `${pct}% done${beyond > 0 ? `, ${hm(beyond)} beyond` : ''}`
+    eyebrow = isToday ? 'Completed so far' : 'Completed that day'
+    big = hm(done)
+    line = `${hm(open)} ${isToday ? 'to go' : 'left open'}`
+    small = `${pct}% of ${hm(whole)}, ${kind}`
   }
 
   return (

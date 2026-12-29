@@ -32,12 +32,16 @@ test('logging minutes moves the mālā, the totals and the chips', async ({ page
   await expect(chips).toHaveCount(0)
   await expect(page.getByRole('listitem').filter({ hasText: 'Professional study' })).toContainText('Minimum met')
 
-  // The ring says, in time, what is still open, and a screen reader hears
-  // the same: the open time matches the figure beside it.
+  // The ring leads with the time completed and says what was left, and a
+  // screen reader hears the same: both match the figures beside it.
   const stillOpen = await page.locator('.stats div', { hasText: /Still open|Left open/ }).locator('dd').innerText()
+  const done = await page.locator('.stats div', { hasText: 'Toward minimums' }).locator('dd').innerText()
+  expect(done).toBe('2h 00m')
   const ring = page.getByRole('img', { name: /^Day ring/ })
-  await expect(ring).toHaveAccessibleName(new RegExp(`^Day ring: ${stillOpen} left open of \\d+h \\d+m minimum, \\d+% done`))
-  await expect(page.locator('.malaMid b')).toHaveText(stillOpen)
+  await expect(ring).toHaveAccessibleName(new RegExp(`^Day ring: ${done} completed, \\d+% of the \\d+h \\d+m minimum, ${stillOpen} left open`))
+  await expect(page.locator('.malaMid b')).toHaveText(done)
+  await expect(page.locator('.malaMid .eb')).toHaveText('Completed that day')
+  await expect(page.locator('.malaMid .ln')).toHaveText(`${stillOpen} left open`)
   await expect(page.locator('.malaMid')).toContainText('work day')
 })
 

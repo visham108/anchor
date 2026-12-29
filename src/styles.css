@@ -704,8 +704,8 @@ section.band { padding-bottom: 110px }
 .mala .inner { fill: none; stroke: var(--gold); stroke-opacity: .35; stroke-width: 1 }
 .mala .restTrack { fill: none; stroke: var(--track); stroke-width: 22 }
 .mala .sec { cursor: pointer }
-.mala .sec .track { fill: none; stroke-width: 22; stroke-opacity: .2 }
-.mala .sec .fill { fill: none; stroke-width: 22; transition: d .5s ease }
+.mala .sec .track { fill: none; stroke-width: 14; stroke-opacity: .34 }
+.mala .sec .fill { fill: none; stroke-width: 26; transition: d .5s ease }
 .mala .sec.dim { opacity: .35 }
 .mala .sec, .mala .sec.dim { transition: opacity .2s ease }
 .mala .hit { fill: none; stroke: transparent; stroke-width: 40; pointer-events: stroke }
@@ -1404,8 +1404,8 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .dayRing { position: relative; width: 100%; aspect-ratio: 1 }
 .dayRing svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform .4s var(--ease) }
 .dayRing .restTrack { fill: none; stroke: var(--track); stroke-width: 22 }
-.dayRing .track { fill: none; stroke-width: 22; stroke-opacity: .2 }
-.dayRing .fill { fill: none; stroke-width: 22 }
+.dayRing .track { fill: none; stroke-width: 14; stroke-opacity: .34 }
+.dayRing .fill { fill: none; stroke-width: 26 }
 .dayRing .beyond { fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round }
 .ringMid {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
