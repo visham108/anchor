@@ -21,6 +21,8 @@ import { dropDraft, isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
 /** How many tags the row under the search shows before "Show all". */
 const TAGS_FOLDED = 20
+/** How many notes the list opens with, and how many more each press brings. */
+const NOTES_AT_A_TIME = 20
 const ORDER_KEY = 'anchor.journal.order'
 const ORDERS = [
   { value: 'newest', label: 'Newest first' },
@@ -90,6 +92,29 @@ export function Journal() {
     [journal, query, tags, from, to, onThisDay, today],
   )
   const days = useMemo(() => groupByDay(found, order), [found, order])
+  // The list opens with its first notes, in whole days, and grows by a press. What
+  // is searched for is a new list, so it starts from its first notes again.
+  const list = JSON.stringify([query, tags, from, to, onThisDay, order])
+  const [grown, setGrown] = useState({ list, notes: NOTES_AT_A_TIME })
+  const atLeast = grown.list === list ? grown.notes : NOTES_AT_A_TIME
+  const shown = useMemo(() => {
+    let notes = 0
+    let upTo = 0
+    // A note linked to, or being rewritten, is always in the list, however far down.
+    const holds = days.findIndex((d) => d.entries.some((e) => e.id === wanted || e.id === editing))
+    while (upTo < days.length && (notes < atLeast || upTo <= holds)) notes += days[upTo++]!.entries.length
+    return { days: days.slice(0, upTo), notes }
+  }, [days, atLeast, wanted, editing])
+  const timeline = useRef<HTMLDivElement>(null)
+  function showMore() {
+    const next = shown.days.length
+    setGrown({ list, notes: shown.notes + NOTES_AT_A_TIME })
+    // The reader, and the keyboard, go on from the first of what was added.
+    requestAnimationFrame(() => {
+      const heading = timeline.current?.children[next]?.querySelector<HTMLElement>('h2')
+      heading?.focus({ preventScroll: true })
+    })
+  }
   const ranges = useMemo(() => quickRanges(journal, today), [journal, today])
   // The pick that is lit follows the dates, so typing a date unlights it.
   const picked = onThisDay
@@ -258,10 +283,11 @@ export function Journal() {
       {journal.length === 0 ? null : days.length === 0 ? (
         <p className="empty">Nothing matches that. Try fewer words, or clear the filters.</p>
       ) : (
-        <div className="timeline">
-          {days.map(({ date, entries }) => (
+        <>
+        <div className="timeline" ref={timeline}>
+          {shown.days.map(({ date, entries }) => (
             <div className="jday" key={date}>
-              <h2 className="when">
+              <h2 className="when" tabIndex={-1}>
                 {/* The year shows once a note is from another year than this one. */}
                 {formatDay(date, date.slice(0, 4) === today.slice(0, 4) ? { year: undefined } : {})}
                 <span>{formatDayLong(date).split(',')[0]}</span>
@@ -357,6 +383,15 @@ export function Journal() {
             </div>
           ))}
         </div>
+        {shown.notes < found.length && (
+          <div className="moreNotes">
+            <button type="button" onClick={showMore}>
+              Show {order === 'newest' ? 'earlier' : 'later'} notes
+            </button>
+            <p>{shown.notes} of {found.length} shown</p>
+          </div>
+        )}
+        </>
       )}
 
       {wanted && (

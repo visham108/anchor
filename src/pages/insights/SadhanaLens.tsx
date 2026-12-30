@@ -16,7 +16,7 @@ import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Gr
 import { rangeDays, type Range } from '../../lib/insights/range'
 import { dayRows, habits } from '../../lib/insights/routine'
 import { bloopStatus, type BloopStatus } from '../../lib/home'
-import { HabitsFigure, NothingYet, THE_REST } from './parts'
+import { Chapter, HabitsFigure, habitsTitle, NothingYet, THE_REST } from './parts'
 import { useStore } from '../../state/store'
 import { plural } from '../../lib/plural'
 import { shares } from '../../lib/percent'
@@ -148,6 +148,7 @@ export function SadhanaLens({ range }: { range: Range }) {
   const gaps = new Set(buckets.filter((b) => b.loggedDays === 0).map((b) => b.key))
   const pending = buckets.find((b) => b.hasToday)?.key
   const line = { gaps, pending }
+  const sealsSaid = sealsTitle(badges.filter((b) => b.active).length, badges.reduce((s, b) => s + b.timesWon, 0))
   // A dot a day while they can be told apart; over years, columns say more.
   const dotted = rows.length <= 400
   const dotDays = rows.filter((r) => !r.isToday || r.logged).map((r) => ({
@@ -385,144 +386,148 @@ export function SadhanaLens({ range }: { range: Range }) {
         </div>
       </Reveal>
 
-      <h2 className="chapter wide">Rhythm</h2>
+      {/* The rest of the view, a line each: its finding shows, and what is behind it opens. */}
+      <Chapter id="rhythm" name="Rhythm" finding={nightTitle(nights)}>
+        <Figure
+          wide
+          title={nightTitle(nights)}
+          note={`When you went to bed and when you woke the next morning, ${grainWord}${grain === 'day' ? '' : ' on average'}; the shaded band between is the night's sleep.`}
+          table={
+            <DataTable
+              columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Asleep' }]}
+              rows={nights.map((n) => ({
+                d: tip(n.key),
+                b: n.bed == null ? '—' : clockOf(n.bed),
+                w: n.wake == null ? '—' : clockOf(n.wake),
+                l: n.bed != null && n.wake != null && n.wake > n.bed ? hm(n.wake - n.bed) : '—',
+              }))}
+            />
+          }
+        >
+          <NightLines clock={clockOf} nights={nights.map((n) => ({ ...n, label: axis(n.key) }))} />
+        </Figure>
+      </Chapter>
 
-      <Figure
-        wide
-        title={nightTitle(nights)}
-        note={`When you went to bed and when you woke the next morning, ${grainWord}${grain === 'day' ? '' : ' on average'}; the shaded band between is the night's sleep.`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Asleep' }]}
-            rows={nights.map((n) => ({
-              d: tip(n.key),
-              b: n.bed == null ? '—' : clockOf(n.bed),
-              w: n.wake == null ? '—' : clockOf(n.wake),
-              l: n.bed != null && n.wake != null && n.wake > n.bed ? hm(n.wake - n.bed) : '—',
-            }))}
-          />
-        }
-      >
-        <NightLines clock={clockOf} nights={nights.map((n) => ({ ...n, label: axis(n.key) }))} />
-      </Figure>
-
-      <h2 className="chapter wide">Japa</h2>
-
-      <Figure
-        wide
-        title={roundsTitle(logged)}
-        note={`Rounds chanted, ${grainWord}${grain === 'day' ? '' : ' on average'}; the dashed line is the target, which rises on Ekādaśī.`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 'r', label: 'Rounds' }, { key: 't', label: 'Target' }]}
-            rows={buckets.map((b) => ({ d: tip(b.key), r: b.rounds == null ? '—' : b.rounds.toFixed(1).replace(/\.0$/, ''), t: b.roundTarget.toFixed(1).replace(/\.0$/, '') }))}
-          />
-        }
-      >
-        <TimeLine
-          format={(v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))}
-          xLabel={axis}
-          tipLabel={tip}
-          marks="rounds"
-          integer
-          series={[
-            { id: 'target', name: 'Target', colour: 'var(--mute)', dashed: true, points: buckets.map((b) => ({ x: b.key, y: b.roundTarget })) },
-            { id: 'rounds', name: 'Rounds', colour: 'var(--k-japa)', pending, points: buckets.map((b) => ({ x: b.key, y: b.rounds })) },
-          ]}
-        />
-      </Figure>
-
-      <h2 className="chapter wide">Bloops</h2>
-
-      <Figure
-        title={figures.bloops === 0 ? 'No bloops in range' : `${pct(100 - (figures.bloopRate ?? 0), 0)} of the logged days were bloop-free`}
-        note={`Over the ${summary.loggedDays} logged days.  Now: ${sinceBloop}.`}
-        table={
-          <DataTable
-            columns={[{ key: 'k', label: 'Days', lead: true }, { key: 'n', label: 'Count' }]}
-            rows={[{ k: 'Bloop-free', n: bloopFree }, { k: 'With a bloop', n: figures.bloops }]}
-          />
-        }
-      >
-        <div className="bigFig">
-          <p>
-            <b>{bloopFree}</b>
-            <span>bloop-free {bloopFree === 1 ? 'day' : 'days'} of {summary.loggedDays} logged</span>
-          </p>
-          <span
-            className="thinBar"
-            role="img"
-            aria-label={`${bloopFree} bloop-free and ${figures.bloops} with a bloop`}
-          >
-            <i style={{ width: `${summary.loggedDays ? (bloopFree / summary.loggedDays) * 100 : 0}%` }} />
-          </span>
-        </div>
-      </Figure>
-
-      <Figure
-        title="How often bloops came"
-        note={dotted ? 'A dot for each day, oldest first.' : `Bloops counted ${grainWord}.`}
-        table={
-          <DataTable
-            columns={[{ key: 'd', label: 'Period', lead: true }, { key: 'n', label: 'Bloops' }, { key: 'l', label: 'Days logged' }]}
-            rows={buckets.map((b) => ({ d: tip(b.key), n: b.bloops, l: b.loggedDays }))}
-          />
-        }
-      >
-        {dotted ? (
-          <DayDots
-            names={{ hit: 'A bloop', clear: 'Clear' }}
-            label={`${plural(dotDays.length, 'day')} from ${formatDay(dotDays[0]!.date)}: ${figures.bloops === 0 ? 'no bloop' : plural(figures.bloops, 'bloop')}.`}
-            note={`${formatDay(dotDays[0]!.date, { year: undefined })} to ${formatDay(dotDays[dotDays.length - 1]!.date, { year: undefined })}.${runs.longestFree ? ` The longest clear run was ${dayCount(runs.longestFree.length)}.` : ''}`}
-            days={dotDays}
-          />
-        ) : <Columns
-          format={(v) => String(Math.round(v))}
-          integer
-          colour="var(--f)"
-          empty="No bloop was recorded in this range."
-          bars={buckets.map((b) => ({ key: b.key, label: axis(b.key), value: b.bloops, title: `${tip(b.key)}: ${b.bloops} ${b.bloops === 1 ? 'bloop' : 'bloops'}` }))}
-        />}
-      </Figure>
-
-      <h2 className="chapter wide">Habits</h2>
-
-      <HabitsFigure habits={kept} from={range.from} rangeLabel={range.label} what="spiritual box" />
-
-      <h2 className="chapter wide">Seals</h2>
-
-      <Figure
-        wide
-        title={sealsTitle(badges.filter((b) => b.active).length, badges.reduce((s, b) => s + b.timesWon, 0))}
-        note="A run counts once, not once a day, and can be won again after it breaks. Read over the whole history, not the range."
-        table={
-          <DataTable
-            columns={[
-              { key: 'b', label: 'Seal', lead: true },
-              { key: 'need', label: 'Days needed' },
-              { key: 'run', label: 'Run now' },
-              { key: 'best', label: 'Best run' },
-              { key: 'won', label: 'Won' },
+      <Chapter id="japa" name="Japa" finding={roundsTitle(logged)}>
+        <Figure
+          wide
+          title={roundsTitle(logged)}
+          note={`Rounds chanted, ${grainWord}${grain === 'day' ? '' : ' on average'}; the dashed line is the target, which rises on Ekādaśī.`}
+          table={
+            <DataTable
+              columns={[{ key: 'd', label: 'Period', lead: true }, { key: 'r', label: 'Rounds' }, { key: 't', label: 'Target' }]}
+              rows={buckets.map((b) => ({ d: tip(b.key), r: b.rounds == null ? '—' : b.rounds.toFixed(1).replace(/\.0$/, ''), t: b.roundTarget.toFixed(1).replace(/\.0$/, '') }))}
+            />
+          }
+        >
+          <TimeLine
+            format={(v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))}
+            xLabel={axis}
+            tipLabel={tip}
+            marks="rounds"
+            integer
+            series={[
+              { id: 'target', name: 'Target', colour: 'var(--mute)', dashed: true, points: buckets.map((b) => ({ x: b.key, y: b.roundTarget })) },
+              { id: 'rounds', name: 'Rounds', colour: 'var(--k-japa)', pending, points: buckets.map((b) => ({ x: b.key, y: b.rounds })) },
             ]}
-            rows={badges.map((b) => ({
-              b: `${b.def.emoji} ${b.def.name}`,
-              need: b.def.days,
-              run: b.currentRun,
-              best: b.bestRun,
-              won: b.timesWon,
-            }))}
           />
-        }
-      >
-        {badges.some((b) => b.active) && (
-          <div className="seals">{badges.filter((b) => b.active).map((b) => <Seal key={b.def.id} b={b} />)}</div>
-        )}
-        {badges.some((b) => !b.active) && (
-          <Reveal className="numbers" summary={`${plural(badges.filter((b) => !b.active).length, 'seal')} not live now`}>
-            <div className="seals">{badges.filter((b) => !b.active).map((b) => <Seal key={b.def.id} b={b} />)}</div>
-          </Reveal>
-        )}
-      </Figure>
+        </Figure>
+      </Chapter>
+
+      <Chapter id="bloops" name="Bloops" finding={sinceBloop.charAt(0).toUpperCase() + sinceBloop.slice(1)}>
+        <Figure
+          title={figures.bloops === 0 ? 'No bloops in range' : `${pct(100 - (figures.bloopRate ?? 0), 0)} of the logged days were bloop-free`}
+          note={`Over the ${summary.loggedDays} logged days.  Now: ${sinceBloop}.`}
+          table={
+            <DataTable
+              columns={[{ key: 'k', label: 'Days', lead: true }, { key: 'n', label: 'Count' }]}
+              rows={[{ k: 'Bloop-free', n: bloopFree }, { k: 'With a bloop', n: figures.bloops }]}
+            />
+          }
+        >
+          <div className="bigFig">
+            <p>
+              <b>{bloopFree}</b>
+              <span>bloop-free {bloopFree === 1 ? 'day' : 'days'} of {summary.loggedDays} logged</span>
+            </p>
+            <span
+              className="thinBar"
+              role="img"
+              aria-label={`${bloopFree} bloop-free and ${figures.bloops} with a bloop`}
+            >
+              <i style={{ width: `${summary.loggedDays ? (bloopFree / summary.loggedDays) * 100 : 0}%` }} />
+            </span>
+          </div>
+        </Figure>
+
+        <Figure
+          title="How often bloops came"
+          note={dotted ? 'A dot for each day, oldest first.' : `Bloops counted ${grainWord}.`}
+          table={
+            <DataTable
+              columns={[{ key: 'd', label: 'Period', lead: true }, { key: 'n', label: 'Bloops' }, { key: 'l', label: 'Days logged' }]}
+              rows={buckets.map((b) => ({ d: tip(b.key), n: b.bloops, l: b.loggedDays }))}
+            />
+          }
+        >
+          {dotted ? (
+            <DayDots
+              names={{ hit: 'A bloop', clear: 'Clear' }}
+              label={`${plural(dotDays.length, 'day')} from ${formatDay(dotDays[0]!.date)}: ${figures.bloops === 0 ? 'no bloop' : plural(figures.bloops, 'bloop')}.`}
+              note={`${formatDay(dotDays[0]!.date, { year: undefined })} to ${formatDay(dotDays[dotDays.length - 1]!.date, { year: undefined })}.${runs.longestFree ? ` The longest clear run was ${dayCount(runs.longestFree.length)}.` : ''}`}
+              days={dotDays}
+            />
+          ) : <Columns
+            format={(v) => String(Math.round(v))}
+            integer
+            colour="var(--f)"
+            empty="No bloop was recorded in this range."
+            bars={buckets.map((b) => ({ key: b.key, label: axis(b.key), value: b.bloops, title: `${tip(b.key)}: ${b.bloops} ${b.bloops === 1 ? 'bloop' : 'bloops'}` }))}
+          />}
+        </Figure>
+      </Chapter>
+
+      {kept.length > 0 && (
+        <Chapter id="habits" name="Habits" finding={habitsTitle(kept, range.label, 'spiritual box')}>
+          <HabitsFigure habits={kept} from={range.from} rangeLabel={range.label} what="spiritual box" />
+        </Chapter>
+      )}
+
+      <Chapter id="seals" name="Seals" finding={sealsSaid}>
+        <Figure
+          wide
+          title={sealsSaid}
+          note="A run counts once, not once a day, and can be won again after it breaks. Read over the whole history, not the range."
+          table={
+            <DataTable
+              columns={[
+                { key: 'b', label: 'Seal', lead: true },
+                { key: 'need', label: 'Days needed' },
+                { key: 'run', label: 'Run now' },
+                { key: 'best', label: 'Best run' },
+                { key: 'won', label: 'Won' },
+              ]}
+              rows={badges.map((b) => ({
+                b: `${b.def.emoji} ${b.def.name}`,
+                need: b.def.days,
+                run: b.currentRun,
+                best: b.bestRun,
+                won: b.timesWon,
+              }))}
+            />
+          }
+        >
+          {badges.some((b) => b.active) && (
+            <div className="seals">{badges.filter((b) => b.active).map((b) => <Seal key={b.def.id} b={b} />)}</div>
+          )}
+          {badges.some((b) => !b.active) && (
+            <Reveal className="numbers" summary={`${plural(badges.filter((b) => !b.active).length, 'seal')} not live now`}>
+              <div className="seals">{badges.filter((b) => !b.active).map((b) => <Seal key={b.def.id} b={b} />)}</div>
+            </Reveal>
+          )}
+        </Figure>
+      </Chapter>
+
       <Reveal className="wide tray" summary="Every day, one row each">
         <div className="ins inner">
           <Figure

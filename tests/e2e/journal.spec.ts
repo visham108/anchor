@@ -180,3 +180,62 @@ test('every tag is under the search, by name, folded until asked', async ({ page
   await expect(page.locator('.tagsHead')).toHaveText('30 tags, 10 matching')
   await expect(bar.getByRole('button', { name: /^Show all/ })).toHaveCount(0)
 })
+
+/** Fifty made-up notes, one a day back from 9 December, but two on 20 November, the twentieth day. */
+async function fifty(page: Page) {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((done) => {
+      const r = indexedDB.open('anchor')
+      r.onsuccess = () => done(r.result)
+    })
+    const tx = db.transaction('journal', 'readwrite')
+    for (let i = 0; i < 50; i++) {
+      const date = new Date(Date.UTC(2026, 11, 9) - (i < 20 ? i : i - 1) * 864e5).toISOString().slice(0, 10)
+      const at = `${date}T0${i === 20 ? 8 : 9}:00:00.000Z`
+      tx.objectStore('journal').put({ id: `n${i}`, at, date, title: '', body: `Made-up note ${i}. #${i % 2 ? 'odd' : 'even'}`, tags: [i % 2 ? 'odd' : 'even'], mood: null, pinned: false, createdAt: at, updatedAt: at }, `n${i}`)
+    }
+    await new Promise((done) => { tx.oncomplete = done })
+    db.close()
+  })
+}
+
+test('the journal opens with its latest notes, and the earlier ones come when asked for', async ({ page }) => {
+  await fifty(page)
+  await page.goto('about:blank')
+  await page.goto('/#/journal')
+  const cards = page.locator('.jcard')
+  // Whole days: the twentieth note's day has another, so both are shown.
+  await expect(cards).toHaveCount(21)
+  await expect(page.locator('.moreNotes p')).toHaveText('21 of 50 shown')
+
+  const more = page.getByRole('button', { name: 'Show earlier notes' })
+  await more.click()
+  await expect(cards).toHaveCount(41)
+  // The keyboard goes on from the first day that was added.
+  await expect(page.locator('.jday h2').nth(20)).toBeFocused()
+  await more.click()
+  await expect(cards).toHaveCount(50)
+  await expect(more).toHaveCount(0)
+
+  // A search looks through every note, shown or not, and starts a list of its own.
+  await page.locator('#tagbar').getByRole('button', { name: '#odd' }).click()
+  await expect(cards).toHaveCount(20)
+  await expect(page.locator('.moreNotes p')).toHaveText('20 of 25 shown')
+  await page.getByRole('searchbox').fill('note 49')
+  await expect(cards).toHaveCount(1)
+  await expect(more).toHaveCount(0)
+})
+
+test('oldest first offers the later notes, and a link to an old note still finds it', async ({ page }) => {
+  await fifty(page)
+  await page.goto('about:blank')
+  await page.goto('/#/journal/n45')
+  await expect(page.locator('#entry-n45')).toBeInViewport()
+  await page.goto('about:blank')
+  await page.goto('/#/journal')
+  await page.getByRole('button', { name: 'Oldest first' }).click()
+  await expect(page.locator('.jcard').first()).toContainText('Made-up note 49.')
+  await expect(page.locator('.jcard')).toHaveCount(20)
+  await page.getByRole('button', { name: 'Show later notes' }).click()
+  await expect(page.locator('.jcard')).toHaveCount(40)
+})

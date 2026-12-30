@@ -306,15 +306,20 @@ export function Info({ label, children, className }: { label: string; children: 
  * chart, the detail behind a figure — folded under one line that opens it.
  */
 export function Reveal({
-  summary, children, className, open,
+  summary, children, className, open, onToggle,
 }: {
   summary: ReactNode
   children: ReactNode
   className?: string
   open?: boolean
+  onToggle?: (open: boolean) => void
 }) {
   return (
-    <details className={`reveal${className ? ` ${className}` : ''}`} open={open}>
+    <details
+      className={`reveal${className ? ` ${className}` : ''}`}
+      open={open}
+      onToggle={onToggle && ((e) => onToggle(e.currentTarget.open))}
+    >
       <summary>
         <span className="revealSum">{summary}</span>
         <ChevronDown className="revealChev" size={18} aria-hidden="true" />

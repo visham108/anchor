@@ -26,6 +26,13 @@ export async function unlock(page: Page) {
   }
 }
 
+/** Opens a chapter of the Sādhana view, folded to its finding until it is asked for. */
+export async function openChapter(page: Page, name: string) {
+  const chapter = page.locator('details.chap', { has: page.getByRole('heading', { name, exact: true, level: 2 }) })
+  await chapter.locator('> summary').click()
+  await expect(chapter).toHaveAttribute('open', '')
+}
+
 /**
  * Settings lists each box as one line where the room is narrow; a tap opens
  * its fields. Where the fields are all in view there is nothing to open.

@@ -1,4 +1,6 @@
+import { useState, type ReactNode } from 'react'
 import { Figure } from '../../components/charts'
+import { Reveal } from '../../components/ui'
 import { formatDay, hm } from '../../lib/date'
 import type { Activity } from '../../lib/types'
 import type { Habit } from '../../lib/insights/routine'
@@ -28,6 +30,43 @@ export function signed(m: number): string {
   return r === 0 ? 'no change' : `${r > 0 ? '+' : '−'}${hm(Math.abs(r))}`
 }
 
+const OPEN_KEY = 'anchor.insights.open'
+
+function openChapters(): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]')
+    return Array.isArray(kept) ? kept.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * A chapter of a long view, folded to its name and what it found. One opened
+ * is remembered on this device, so what is read often stays open.
+ */
+export function Chapter({ id, name, finding, children }: { id: string; name: string; finding: string; children: ReactNode }) {
+  const [open] = useState(() => openChapters().includes(id))
+  const keep = (now: boolean) => {
+    const rest = openChapters().filter((x) => x !== id)
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify(now ? [...rest, id] : rest))
+    } catch {
+      /* it still opens; it is only not remembered */
+    }
+  }
+  return (
+    <Reveal
+      className="wide tray chap"
+      open={open}
+      onToggle={keep}
+      summary={<><h2>{name}</h2>{' '}<span className="finding">{finding}</span></>}
+    >
+      <div className="ins inner">{children}</div>
+    </Reveal>
+  )
+}
+
 export function daysWord(n: number): string {
   return `${n} ${n === 1 ? 'day' : 'days'}`
 }
@@ -50,6 +89,19 @@ export function BoxBar({ a, v, top, share }: { a: Pick<Activity, 'name' | 'categ
   )
 }
 
+/** The spiritual boxes, or the rest, gone quiet for three days or more, longest first. */
+function quiet(habits: Habit[]): Habit[] {
+  return habits
+    .filter((h) => h.since && h.daysSince != null && h.daysSince >= 3)
+    .sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0))
+}
+
+export function habitsTitle(habits: Habit[], rangeLabel: string, what: string): string {
+  const slipping = quiet(habits)
+  if (slipping.length) return `${slipping[0]!.activity.name} has not been touched in ${slipping[0]!.daysSince} days`
+  return habits.some((h) => h.since) ? `Every ${what} in use was touched in the last two days` : `No ${what} was used in ${rangeLabel}`
+}
+
 /**
  * Habits: what has gone quiet, said in a line; each box's rate, usual amount
  * and runs fold under it, the longest-untouched first. Shared by the Sādhana view, for the spiritual
@@ -58,15 +110,13 @@ export function BoxBar({ a, v, top, share }: { a: Pick<Activity, 'name' | 'categ
 export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit[]; from: string; rangeLabel: string; what: string }) {
   const used = habits.filter((h) => h.since)
   const unused = habits.filter((h) => !h.since)
-  const slipping = used
-    .filter((h) => h.daysSince != null && h.daysSince >= 3)
-    .sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0))
+  const slipping = quiet(habits)
   const order = used.slice().sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0) || (b.perWeek ?? 0) - (a.perWeek ?? 0))
   if (!habits.length) return null
   return (
     <Figure
       wide
-      title={slipping.length ? `${slipping[0]!.activity.name} has not been touched in ${slipping[0]!.daysSince} days` : used.length ? `Every ${what} in use was touched in the last two days` : `No ${what} was used in ${rangeLabel}`}
+      title={habitsTitle(habits, rangeLabel, what)}
       note="A habit here is a box done at all, not done to its minimum. A rest day does not break a run; a day without it when it was asked for does. Rates count from the day each box began."
       tableLabel="Show each habit"
       table={used.length > 0 && (

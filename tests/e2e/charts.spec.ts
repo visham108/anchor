@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openChapter } from './fold'
 
 /**
  * The charts over time, on 70 made-up days up to Thursday 10 December 2026.
@@ -77,6 +78,7 @@ test('immersion is two lines over a dot a day, and says the day pointed at', asy
 
 test('sleep is a line for bed and one for waking, broken where a night is missing', async ({ page, isMobile }) => {
   await open(page, 'insights?lens=sadhana&over=30')
+  await openChapter(page, 'Rhythm')
   const nights = page.locator('.fig2.nights')
   // 1 December's morning after, and 2 December itself, are not known: the band stops and starts again.
   await expect(nights.locator('path.slept')).toHaveCount(2)
@@ -87,6 +89,7 @@ test('sleep is a line for bed and one for waking, broken where a night is missin
 
 test('bloops are a dot a day, with the longest clear run said', async ({ page, isMobile }) => {
   await open(page, 'insights?lens=sadhana&over=30')
+  await openChapter(page, 'Bloops')
   const bloops = card(page, 'How often bloops came')
   await expect(bloops.locator('.dayDots i')).toHaveCount(31)
   await expect(bloops.locator('.dayDots .hit')).toHaveCount(2)
@@ -113,4 +116,25 @@ test('weeks are a line with their average, and a part week stands apart', async 
   await open(page, 'insights?lens=journal&over=7')
   await expect(card(page, 'Notes written, by week').locator('.legend')).toHaveCount(0)
   await expect(card(page, 'Notes written, by week').locator('.fig2 svg')).toBeVisible()
+})
+
+test('the later chapters of the Sādhana view are a line each, and one opened stays open', async ({ page }) => {
+  await open(page, 'insights?lens=sadhana&over=30')
+  const chapters = page.locator('details.chap')
+  await expect(chapters.locator('h2')).toHaveText(['Rhythm', 'Japa', 'Bloops', 'Habits', 'Seals'])
+  await expect(page.locator('details.chap[open]')).toHaveCount(0)
+  // The finding is there without opening anything: 5 December was the last bloop.
+  await expect(chapters.nth(2).locator('.finding')).toHaveText('5 days since the last bloop')
+
+  await openChapter(page, 'Bloops')
+  await expect(card(page, 'How often bloops came')).toBeVisible()
+  await expect(chapters.nth(2).locator('.finding')).toBeHidden()
+
+  await open(page, 'insights?lens=sadhana&over=90')
+  await expect(page.locator('details.chap[open] h2')).toHaveText(['Bloops'])
+  await chapters.nth(2).locator('> summary').click()
+  await expect(page.locator('details.chap[open]')).toHaveCount(0)
+  await open(page, 'insights?lens=sadhana&over=30')
+  await expect(chapters).toHaveCount(5)
+  await expect(page.locator('details.chap[open]')).toHaveCount(0)
 })

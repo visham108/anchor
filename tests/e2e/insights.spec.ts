@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import { unfold } from './fold'
+import { openChapter, unfold } from './fold'
 
 /**
  * Insights reads what the other two screens wrote, so each test puts the
@@ -206,6 +206,7 @@ test('Ārati and kīrtana count in sādhana immersion, with a figure of their ow
   await expect(row).toContainText('after midnight')
   await expect(row).toContainText('30m')
   // The spiritual boxes' habits live here; the routine's in the Routine lens.
+  await openChapter(page, 'Habits')
   await expect(page.getByRole('heading', { name: 'Ārati and kīrtana has not been touched in 28 days' })).toBeVisible()
 
   // Nothing outside sādhana was kept, so the Day lens says so.
@@ -225,6 +226,7 @@ test('the Sādhana lens scores what was entered, and says what it counted', asyn
   const barometer = page.locator('.barometer')
   await expect(barometer).toContainText('Japa')
   await expect(barometer.locator('.bigscore')).toContainText('0.')
+  await openChapter(page, 'Japa')
   await expect(page.getByRole('heading', { name: 'The japa target was reached on 1 of 1 day' })).toBeVisible()
   await expect(page.getByText('How often each part of the morning program was kept')).toHaveCount(0)
 })
