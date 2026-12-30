@@ -99,3 +99,9 @@ export function rangeDays(range: Range): string[] {
 export function settledDays(range: Range, today: string): string[] {
   return rangeDays(range).filter((d) => d !== today)
 }
+
+/** Whether a range holds only part of a week, given by its Monday: cut off at an end, or not over yet. */
+export function partWeek(monday: string, range: { from: string; to: string }, today: string): boolean {
+  const sunday = addDays(monday, 6)
+  return monday < range.from || sunday > range.to || sunday >= today
+}

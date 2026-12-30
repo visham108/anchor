@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Columns, DataTable, Figure, TimeLine } from '../../components/charts'
-import { Donut, Gauge, NightBars, Tiles, type Night, type Slice } from '../../components/figures'
+import { DayDots, Donut, Gauge, NightLines, Tiles, type Night, type Slice } from '../../components/figures'
 import { Reveal, Seg } from '../../components/ui'
 import { formatDay, fromMinutes, hm, WEEKDAY_NAMES } from '../../lib/date'
 import { badgeHistory, evaluateBadges, type BadgeStatus } from '../../lib/sadhana/badges'
@@ -148,6 +148,13 @@ export function SadhanaLens({ range }: { range: Range }) {
   const gaps = new Set(buckets.filter((b) => b.loggedDays === 0).map((b) => b.key))
   const pending = buckets.find((b) => b.hasToday)?.key
   const line = { gaps, pending }
+  // A dot a day while they can be told apart; over years, columns say more.
+  const dotted = rows.length <= 400
+  const dotDays = rows.filter((r) => !r.isToday || r.logged).map((r) => ({
+    date: r.date,
+    hit: r.logged ? r.blooped : null,
+    title: `${formatDay(r.date, { weekday: 'short' })}: ${!r.logged ? 'not filled in' : r.blooped ? 'a bloop' : 'clear'}${r.isToday ? ' so far' : ''}`,
+  }))
   // A practice's line begins in the period that holds its first recorded day
   // in range, so a box begun later is not drawn as months of zeros before it.
   const startsAt = new Map(kept.map((h) => {
@@ -383,7 +390,7 @@ export function SadhanaLens({ range }: { range: Range }) {
       <Figure
         wide
         title={nightTitle(nights)}
-        note={`Each bar hangs from bedtime down to the next morning's waking, ${grainWord}${grain === 'day' ? '' : ' on average'}; its length is the night's sleep.`}
+        note={`When you went to bed and when you woke the next morning, ${grainWord}${grain === 'day' ? '' : ' on average'}; the shaded band between is the night's sleep.`}
         table={
           <DataTable
             columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Asleep' }]}
@@ -396,7 +403,7 @@ export function SadhanaLens({ range }: { range: Range }) {
           />
         }
       >
-        <NightBars clock={clockOf} nights={nights.map((n) => ({ ...n, label: axis(n.key) }))} />
+        <NightLines clock={clockOf} nights={nights.map((n) => ({ ...n, label: axis(n.key) }))} />
       </Figure>
 
       <h2 className="chapter wide">Japa</h2>
@@ -454,7 +461,7 @@ export function SadhanaLens({ range }: { range: Range }) {
 
       <Figure
         title="How often bloops came"
-        note={`Bloops counted ${grainWord}.`}
+        note={dotted ? 'A dot for each day, oldest first.' : `Bloops counted ${grainWord}.`}
         table={
           <DataTable
             columns={[{ key: 'd', label: 'Period', lead: true }, { key: 'n', label: 'Bloops' }, { key: 'l', label: 'Days logged' }]}
@@ -462,13 +469,20 @@ export function SadhanaLens({ range }: { range: Range }) {
           />
         }
       >
-        <Columns
+        {dotted ? (
+          <DayDots
+            names={{ hit: 'A bloop', clear: 'Clear' }}
+            label={`${plural(dotDays.length, 'day')} from ${formatDay(dotDays[0]!.date)}: ${figures.bloops === 0 ? 'no bloop' : plural(figures.bloops, 'bloop')}.`}
+            note={`${formatDay(dotDays[0]!.date, { year: undefined })} to ${formatDay(dotDays[dotDays.length - 1]!.date, { year: undefined })}.${runs.longestFree ? ` The longest clear run was ${dayCount(runs.longestFree.length)}.` : ''}`}
+            days={dotDays}
+          />
+        ) : <Columns
           format={(v) => String(Math.round(v))}
           integer
           colour="var(--f)"
           empty="No bloop was recorded in this range."
           bars={buckets.map((b) => ({ key: b.key, label: axis(b.key), value: b.bloops, title: `${tip(b.key)}: ${b.bloops} ${b.bloops === 1 ? 'bloop' : 'bloops'}` }))}
-        />
+        />}
       </Figure>
 
       <h2 className="chapter wide">Habits</h2>

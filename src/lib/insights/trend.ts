@@ -90,3 +90,17 @@ export function extremes(values: Array<number | null>): Extremes {
 export function mean(values: number[]): number | null {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
 }
+
+/**
+ * Each value as the average of itself and the `n - 1` before it, or of as many
+ * as there are. Nothing before the first known value is counted, so a line
+ * does not climb out of the days before a record began.
+ */
+export function trailingMean(values: Array<number | null>, n: number): Array<number | null> {
+  const first = values.findIndex((v) => v != null)
+  return values.map((_, i) => {
+    if (first < 0 || i < first) return null
+    const held = values.slice(Math.max(first, i - n + 1), i + 1)
+    return held.reduce<number>((a, v) => a + (v ?? 0), 0) / held.length
+  })
+}

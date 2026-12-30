@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { BarRows, Columns, DataTable, Figure } from '../../components/charts'
+import { BarRows, Columns, DataTable, Figure, TimeLine } from '../../components/charts'
 import { Tiles } from '../../components/figures'
 import { GymCalendar, GymKey, gymSummary, MARK_NAME } from '../../components/GymCal'
 import { formatDay, hm } from '../../lib/date'
 import { firstGymDay, gymStats } from '../../lib/insights/gym'
-import { rangeDays, type Range } from '../../lib/insights/range'
+import { partWeek, rangeDays, type Range } from '../../lib/insights/range'
 import { plural } from '../../lib/plural'
 import { useStore } from '../../state/store'
-import { ago, pc } from './parts'
+import { ago, oneDecimal, pc } from './parts'
 
 const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -49,7 +49,9 @@ export function GymLens({ range }: { range: Range }) {
       : { value: '—', label: 'Kept in a row, up to now', note: 'nothing planned yet' }
   const summary = gymSummary(counted, s.kept, s.planned)
   const weeksFull = s.weeks.length >= 3
-  const thisWeek = s.weeks[s.weeks.length - 1]?.start
+  const parts = new Set(s.weeks.filter((w) => partWeek(w.start, range, today)).map((w) => w.start))
+  // Three whole weeks make a line; fewer say more as columns.
+  const asLine = s.weeks.length - parts.size >= 3
   // Every row is full: a short calendar takes the weekdays beside it, a long
   // one takes the row, and the weekdays then stand beside the weeks.
   const hasWeekdays = s.planned >= 7
@@ -142,7 +144,7 @@ export function GymLens({ range }: { range: Range }) {
         <Figure
           wide={beside || !hasWeekdays}
           title="Sessions each week"
-          note="Every session counts here, rest days included. A week at either end of the range may be only part of a week, and is drawn faded."
+          note={`Every session counts here, rest days included. A week at either end of the range may be only part of a week, and is drawn ${asLine ? 'hollow and left out of the average' : 'faded'}.`}
           table={
             <DataTable
               columns={[{ key: 'w', label: 'Week of', lead: true }, { key: 's', label: 'Sessions' }, { key: 'k', label: 'Planned days trained' }]}
@@ -150,18 +152,27 @@ export function GymLens({ range }: { range: Range }) {
             />
           }
         >
-          <Columns
+          {asLine ? (
+            <TimeLine
+              integer
+              dots
+              marks="sessions"
+              format={oneDecimal}
+              tipLabel={(x) => `Week of ${formatDay(x, { year: undefined })}`}
+              series={[{ id: 'sessions', name: 'Sessions', colour: 'var(--b)', partial: parts, points: s.weeks.map((w) => ({ x: w.start, y: w.sessions })) }]}
+            />
+          ) : <Columns
             integer
             colour="var(--b)"
             format={(v) => String(Math.round(v))}
-            bars={s.weeks.map((w, i) => ({
+            bars={s.weeks.map((w) => ({
               key: w.start,
               label: formatDay(w.start, { year: undefined }),
               value: w.sessions,
-              dim: w.start === thisWeek || (i === 0 && w.start < range.from),
+              dim: parts.has(w.start),
               title: `Week of ${formatDay(w.start, { year: undefined })}: ${plural(w.sessions, 'session')}`,
             }))}
-          />
+          />}
         </Figure>
       )}
 

@@ -103,3 +103,6 @@ function HabitRow({ h, from }: { h: Habit; from: string }) {
     </div>
   )
 }
+
+/** A count as it is, an average of counts to one place. */
+export const oneDecimal = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type PointerEvent, type ReactNode } from 'react'
 import { formatDay } from '../lib/date'
 import { Info, Reveal } from './ui'
 import { MINUTE_STEPS, niceScale } from '../lib/insights/scale'
@@ -25,6 +25,29 @@ export function useSize<T extends HTMLElement>() {
     return () => ro.disconnect()
   }, [el])
   return [ref, size] as const
+}
+
+/**
+ * Which point of a chart is being read. A mouse reads what it rests on. A
+ * finger rests on nothing, so what it tapped stays read until it taps elsewhere.
+ */
+export function useReading(indexAt: (x: number) => number | null) {
+  const [at, setAt] = useState<number | null>(null)
+  const read = (e: PointerEvent<Element>) => setAt(indexAt(e.clientX - e.currentTarget.getBoundingClientRect().left))
+  const on = at != null
+  useEffect(() => {
+    if (!on) return
+    const clear = () => setAt(null)
+    // Before the chart's own handler, so a tap on another point reads that one.
+    window.addEventListener('pointerdown', clear, true)
+    return () => window.removeEventListener('pointerdown', clear, true)
+  }, [on])
+  return [at, {
+    onPointerDown: read,
+    onPointerMove: read,
+    onPointerLeave: (e: PointerEvent<Element>) => { if (e.pointerType !== 'touch') setAt(null) },
+    onPointerCancel: () => setAt(null),
+  }] as const
 }
 
 type Anchor = 'start' | 'middle' | 'end'
@@ -183,11 +206,16 @@ export interface Series {
   gaps?: Set<string>
   /** A point still being written — today — drawn hollow, apart from the line. */
   pending?: string
+  /** Points that cover only part of their period, drawn hollow and left out of the average. */
+  partial?: Set<string>
 }
+
+/** Whether a point is not whole yet, so it stands apart from the line. */
+const unfinished = (s: Series, x: string) => s.pending === x || !!s.partial?.has(x)
 
 /** Whether a point is part of its series' line. */
 function drawn(s: Series, p: { x: string; y: number | null }): p is { x: string; y: number } {
-  return p.y != null && !s.gaps?.has(p.x) && s.pending !== p.x
+  return p.y != null && !s.gaps?.has(p.x) && !unfinished(s, p.x)
 }
 
 const PAD = { top: 14, right: 16, bottom: 26, left: 42 }
@@ -205,7 +233,7 @@ function gutter(labels: string[]): number {
  * A line over dates. Gaps in the data stay gaps — a missing day is not joined
  * across, because a joined line would claim something that was never recorded.
  */
-export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes, xLabel, tipLabel, marks }: {
+export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes, xLabel, tipLabel, marks, dots }: {
   series: Series[]
   format: (v: number) => string
   max?: number
@@ -224,9 +252,10 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   tipLabel?: (x: string) => string
   /** The id of a series whose highest and lowest points, and mean, are marked. */
   marks?: string
+  /** Draws every point, for a line of few of them. */
+  dots?: boolean
 }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
-  const [hover, setHover] = useState<number | null>(null)
   // With several lines on one plot, one can be picked out: held by a click,
   // a tap or a key, or shown for as long as a pointer rests on its name.
   const [held, setHeld] = useState<string | null>(null)
@@ -247,6 +276,8 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   const plotW = Math.max(1, w - left - PAD.right)
   const plotH = Math.max(1, h - PAD.top - PAD.bottom)
   const xAt = (i: number) => left + (xs.length > 1 ? (i / (xs.length - 1)) * plotW : plotW / 2)
+  const [read, reading] = useReading((x) => Math.max(0, Math.min(xs.length - 1, Math.round(((x - left) / plotW) * (xs.length - 1)))))
+  const hover = read != null && read < xs.length ? read : null
   const yAt = (v: number) => PAD.top + plotH - ((v - min) / (top - min)) * plotH
   const lineAnchor = (i: number): Anchor =>
     xs.length === 1 ? 'middle' : i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'
@@ -257,7 +288,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   const ex = marked
     ? {
         ...extremes(marked.points.map((p) => (drawn(marked, p) ? p.y : null))),
-        mean: extremes(marked.points.map((p) => (p.x === marked.pending ? null : p.y))).mean,
+        mean: extremes(marked.points.map((p) => (unfinished(marked, p.x) ? null : p.y))).mean,
       }
     : null
 
@@ -270,13 +301,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
             height={h}
             role="img"
             aria-label={`${series.map((s) => s.name).join(' and ')} from ${xs[0] ? formatDay(xs[0]) : ''} to ${xs.length ? formatDay(xs[xs.length - 1]) : ''}.`}
-            onPointerMove={(e) => {
-              const box = e.currentTarget.getBoundingClientRect()
-              const rel = e.clientX - box.left - left
-              const i = Math.round((rel / plotW) * (xs.length - 1))
-              setHover(Math.max(0, Math.min(xs.length - 1, i)))
-            }}
-            onPointerLeave={() => setHover(null)}
+            {...reading}
           >
             {ticks.map((t) => (
               <g key={t}>
@@ -312,8 +337,6 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
                 } else run.push([xAt(i), yAt(p.y)])
               })
               if (run.length) runs.push(run)
-              const pendingAt = s.pending == null ? -1 : s.points.findIndex((p) => p.x === s.pending)
-              const pendingY = pendingAt >= 0 ? s.points[pendingAt]?.y : null
 
               return (
                 <g key={s.id} opacity={picked && picked !== s.id ? 0.16 : 1}>
@@ -338,17 +361,17 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
                     />
                   ))}
                   {/* A point with no neighbour still has to be seen. */}
-                  {runs.filter((r) => r.length === 1).map((r, i) => (
-                    <circle key={`d${i}`} cx={r[0]![0]} cy={r[0]![1]} r="2.5" fill={s.colour} />
+                  {runs.filter((r) => dots || r.length === 1).flat().map(([x, y]) => (
+                    <circle key={`d${x}`} cx={x} cy={y} r={dots ? 4 : 2.5} fill={s.colour} stroke="var(--panel)" strokeWidth={dots ? 1.5 : 0} />
                   ))}
-                  {pendingY != null && (
+                  {s.points.map((p, i) => (p.y == null || !unfinished(s, p.x) ? null : (
                     <circle
-                      cx={xAt(pendingAt)} cy={yAt(pendingY)} r="4"
+                      key={`u${p.x}`} className="unfinished" cx={xAt(i)} cy={yAt(p.y)} r="4"
                       fill="var(--panel)" stroke={s.colour} strokeWidth="2"
                     >
-                      <title>So far today</title>
+                      <title>{s.pending === p.x ? 'So far today' : 'Part of a week'}</title>
                     </circle>
-                  )}
+                  )))}
                   {r_last(runs) && markLast && (
                     <>
                       <circle cx={r_last(runs)![0]} cy={r_last(runs)![1]} r="6" fill="var(--panel)" />

@@ -1,7 +1,9 @@
 import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { hm } from '../lib/date'
+import { trailingMean } from '../lib/insights/trend'
 import type { ImmersionParts, ImmersionSplit } from '../lib/sadhana/immersion'
 import type { CategoryKey } from '../lib/types'
+import { useSize } from './charts'
 
 const pct = (v: number) => `${v.toFixed(1)}%`
 
@@ -248,13 +250,26 @@ export interface ImmersionDay {
   restPct: number
 }
 
+/** Past this many days the lines are averages: day to day they only jump about. */
+const DRAWN_AS_THEY_ARE = 14
+const WEEK = 7
+
 /**
- * Each day of a window as one column, sādhana at the foot and the rest above
- * it, both as shares of that day. A day with nothing recorded is an empty
- * slot. Pointing at a column, or moving along with the arrow keys once the
+ * Total immersion and the sādhana in it over a window, each as a line and each
+ * day as a faint dot on it. Over a month the lines are the average of the last
+ * seven days, a day not filled in counting as nothing; over a week they join
+ * the days themselves. Today stands apart, hollow, still being written.
+ * Pointing at a day, tapping it, or moving along with the arrow keys once the
  * chart has focus, says that day's figures.
  */
-export function ImmersionDays({ days, label }: { days: ImmersionDay[]; label: string }) {
+export function ImmersionDays({ days, earlier, today, label }: {
+  days: ImmersionDay[]
+  /** The days before the window, so its first averages are whole. */
+  earlier: Array<Omit<ImmersionDay, 'label' | 'date'>>
+  today: string
+  label: string
+}) {
+  const [ref, { w, h }] = useSize<HTMLDivElement>()
   const [at, setAt] = useState<number | null>(null)
   const peak = Math.max(0, ...days.map((d) => d.sadhanaPct + d.restPct))
   // A scale to the window's own highest day, never under half a day, rounded
@@ -262,6 +277,20 @@ export function ImmersionDays({ days, label }: { days: ImmersionDay[]; label: st
   const top = Math.max(50, Math.ceil(peak / 10) * 10)
   const guides = [top / 2, top]
   const shown = at == null ? null : days[at]
+  const smooth = days.length > DRAWN_AS_THEY_ARE
+
+  const lines = [
+    { key: 'total', name: 'Total', colour: 'var(--imm-rest)', of: (d: Omit<ImmersionDay, 'label' | 'date'>) => d.sadhanaPct + d.restPct },
+    { key: 'sad', name: 'Sādhana', colour: 'var(--s)', of: (d: Omit<ImmersionDay, 'label' | 'date'>) => d.sadhanaPct },
+  ].map((l) => {
+    const known = [...earlier, ...days].map((d) => (d.logged ? l.of(d) : null))
+    const drawn = (smooth ? trailingMean(known, WEEK) : known).slice(earlier.length)
+    return { ...l, points: drawn.map((v, i) => (days[i]!.date === today ? null : v)) }
+  })
+  const x = (i: number) => ((i + 0.5) / days.length) * w
+  const y = (v: number) => h - (v / top) * h
+  const path = (points: Array<number | null>) =>
+    points.map((v, i) => (v == null ? '' : `${points[i - 1] == null ? 'M' : 'L'} ${x(i)} ${y(v)}`)).join(' ')
 
   const pick = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -296,28 +325,47 @@ export function ImmersionDays({ days, label }: { days: ImmersionDay[]; label: st
           ))}
         </div>
         <div
-          className="immCols"
+          className="immLines"
           role="img"
           aria-label={label}
           tabIndex={0}
-          style={{ ['--n' as string]: days.length }}
+          ref={ref}
           onPointerMove={pick}
           onPointerDown={pick}
-          onPointerLeave={() => setAt(null)}
+          // A finger rests on nothing: what it tapped stays read until it taps elsewhere.
+          onPointerLeave={(e) => { if (e.pointerType !== 'touch') setAt(null) }}
           onKeyDown={key}
           onBlur={() => setAt(null)}
         >
           {guides.map((g) => (
             <em key={g} className="guide" style={{ bottom: `${(g / top) * 100}%` }} aria-hidden="true" />
           ))}
-          {days.map((d, i) => (
-            <span key={d.date} className={i === at ? 'col on' : d.logged ? 'col' : 'col none'}>
-              {d.restPct > 0 && <i className="rest" style={{ height: `${(d.restPct / top) * 100}%` }} />}
-              {d.sadhanaPct > 0 && <i className="sad" style={{ height: `${(d.sadhanaPct / top) * 100}%` }} />}
-            </span>
-          ))}
+          {w > 0 && (
+            <svg width={w} height={h} aria-hidden="true">
+              {shown && at != null && <line x1={x(at)} x2={x(at)} y1={0} y2={h} stroke="var(--mute)" strokeWidth="1" />}
+              {days.map((d, i) => (
+                <g key={d.date} className={`day${d.logged ? '' : ' none'}${d.date === today ? ' now' : ''}${i === at ? ' on' : ''}`}>
+                  {d.logged && lines.map((l) => (
+                    <circle key={l.key} cx={x(i)} cy={y(l.of(d))} r={i === at ? 4.5 : d.date === today ? 3.5 : 2.5} style={{ ['--c' as string]: l.colour }} />
+                  ))}
+                </g>
+              ))}
+              {lines.map((l) => <path key={l.key} className={l.key} d={path(l.points)} stroke={l.colour} />)}
+              {/* Named where they end: the total over its line, sādhana under its own, so the two never meet. */}
+              {lines.map((l) => {
+                const i = l.points.reduce<number>((last, v, j) => (v == null ? last : j), -1)
+                if (i < 0) return null
+                // Clear of the stretch of line the word stands beside, not only its last point.
+                const beside = l.points.slice(Math.max(0, i - Math.ceil((54 / Math.max(1, w)) * days.length)), i + 1).filter((v): v is number => v != null).map(y)
+                const ty = l.key === 'total' ? Math.max(12, Math.min(...beside) - 9) : Math.max(...beside) + 19
+                return ty > h - 2 ? null : <text key={l.key} x={x(i)} y={ty} textAnchor={i < days.length / 2 ? 'start' : 'end'}>{l.name}</text>
+              })}
+            </svg>
+          )}
         </div>
       </div>
+      <div className="immEnds" aria-hidden="true"><span>{days[0]?.label}</span><span>{days[days.length - 1]?.label}</span></div>
+      <p className="immSaid">{smooth ? 'The lines are the average of the last 7 days; each dot is a day.' : 'Each dot is a day.'}</p>
     </div>
   )
 }

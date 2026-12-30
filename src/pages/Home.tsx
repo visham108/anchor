@@ -75,6 +75,7 @@ export function Home() {
   const figures = useMemo(() => kpis(series.now, series.before, dayFor, config, today), [series, dayFor, config, today])
   const bloop = figures.bloops.now
   const immWin = useMemo(() => immersionWindow(series.now, series.before), [series])
+  const immBefore = useMemo(() => immersionWindow(series.before, []).days, [series])
   const todayRow = series.now.find((r) => r.isToday) ?? null
   const todayParts = useMemo(() => immersionParts(day, config, minutesReader(activities, day), activities), [day, config, activities])
   const over = useMemo(() => overview(activities, stored, dayFor, config, win, today), [activities, stored, dayFor, config, win, today])
@@ -183,6 +184,8 @@ export function Home() {
         row={todayRow}
         parts={todayParts}
         win={immWin}
+        earlier={immBefore}
+        today={today}
         n={n}
         stretch={stretch}
         waking={config.immersionBasis === 'waking'}
@@ -556,13 +559,15 @@ function pointsChange(now: number, before: number | null, stretch: string): { te
 
 /**
  * Immersion, first among the figures: today as one bar across the day, then
- * the chosen stretch — the average day in its two parts, and each day as a
- * column, sādhana at the foot and the rest above.
+ * the chosen stretch — the average day in its two parts, and how the total
+ * and the sādhana in it have moved.
  */
-function HomeImmersion({ row, parts, win, n, stretch, waking, control }: {
+function HomeImmersion({ row, parts, win, earlier, today, n, stretch, waking, control }: {
   row: SadhanaRow | null
   parts: ImmersionParts
   win: ImmersionWindow
+  earlier: ImmersionWindow['days']
+  today: string
   n: number
   stretch: string
   waking: boolean
@@ -600,13 +605,13 @@ function HomeImmersion({ row, parts, win, n, stretch, waking, control }: {
             {change && <small className={`chg ${change.cls}`}>{change.text}</small>}
           </p>
           <dl>
-            <div><dt>Total</dt><dd>{a ? `${a.total.toFixed(1)}%` : '—'}</dd></div>
+            <div className="total"><dt><span className="dot" aria-hidden="true" />Total</dt><dd>{a ? `${a.total.toFixed(1)}%` : '—'}</dd></div>
             <div className="sad"><dt><span className="dot" aria-hidden="true" />Sādhana</dt><dd>{a ? `${a.sadhana.toFixed(1)}%` : '—'}</dd></div>
-            <div className="rest"><dt><span className="dot" aria-hidden="true" />The rest</dt><dd>{a ? `${a.rest.toFixed(1)}%` : '—'}</dd></div>
+            <div className="rest"><dt>The rest</dt><dd>{a ? `${a.rest.toFixed(1)}%` : '—'}</dd></div>
             <div><dt>Given a day</dt><dd>{a ? hm(a.minutes) : '—'}</dd></div>
           </dl>
         </div>
-        <ImmersionDays days={days} label={said} />
+        <ImmersionDays days={days} earlier={earlier} today={today} label={said} />
       </ImmersionBar>
     </section>
   )

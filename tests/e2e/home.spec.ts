@@ -169,19 +169,21 @@ test('immersion leads Home: today in one figure, then the window, a column a day
   await expect(avg.locator('div', { hasText: 'Total' }).locator('dd')).toHaveText('3.8%')
   await expect(avg.locator('.sad dd')).toHaveText('2.4%')
   await expect(avg.locator('.rest dd')).toHaveText('1.4%')
-  // A column for each of the seven days and today.
-  await expect(band.locator('.immCols .col')).toHaveCount(8)
-  await expect(band.locator('.immCols .col.none')).toHaveCount(5)
+  // A place for each of the seven days and today, and a dot only where something was recorded.
+  await expect(band.locator('.immLines .day')).toHaveCount(8)
+  await expect(band.locator('.immLines .day.none')).toHaveCount(5)
+  await expect(band.locator('.immSaid')).toHaveText('Each dot is a day.')
 
   // Arrow keys walk the days and say each one.
-  await band.locator('.immCols').focus()
+  await band.locator('.immLines').focus()
   await page.keyboard.press('End')
   await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
   await expect(band.locator('.immTip')).toHaveText('8 Dec total 18.3%: sādhana 8.3%, the rest 10.0%')
 
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '30 days' }).click()
-  await expect(band.locator('.immCols .col')).toHaveCount(31)
+  await expect(band.locator('.immLines .day')).toHaveCount(31)
+  await expect(band.locator('.immSaid')).toHaveText('The lines are the average of the last 7 days; each dot is a day.')
 })
 
 test('Home and Insights give the same figures for the same days', async ({ page }) => {

@@ -3,8 +3,9 @@ import { BarRows, Columns, DataTable, Figure, TimeLine } from '../../components/
 import { formatDay } from '../../lib/date'
 import { longestWritingRun, searchEntries, tagCounts, writingStreak } from '../../lib/journal'
 import { byWeek, journalSummary, tagsByMonth } from '../../lib/insights/journalStats'
-import type { Range } from '../../lib/insights/range'
+import { partWeek, type Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
+import { oneDecimal } from './parts'
 import { WritingMap } from './WritingMap'
 
 const TAG_COLOURS = ['var(--s)', 'var(--m)', 'var(--f)', 'var(--b)', 'var(--p)']
@@ -32,6 +33,10 @@ export function JournalLens({ range }: { range: Range }) {
       </>
     )
   }
+
+  // Three whole weeks make a line; fewer say more as columns.
+  const parts = new Set(weeks.filter((w) => partWeek(w.key, range, today)).map((w) => w.key))
+  const asLine = weeks.length - parts.size >= 3
 
   // The weeks and the tags stand side by side; the months, when there are enough, take a row.
   const byMonth = months.length > 2 && top.length > 0
@@ -71,7 +76,7 @@ export function JournalLens({ range }: { range: Range }) {
 
       <Figure
         title="Notes written, by week"
-        note="Weeks start on Monday. An empty week is kept, so a gap looks like a gap."
+        note={`Weeks start on Monday. An empty week counts as none.${asLine && parts.size ? ' A week cut off by the range, or not over yet, is hollow and left out of the average.' : ''}`}
         table={
           <DataTable
             columns={[{ key: 'w', label: 'Week of', lead: true }, { key: 'e', label: 'Notes' }, { key: 'd', label: 'Words' }]}
@@ -79,7 +84,16 @@ export function JournalLens({ range }: { range: Range }) {
           />
         }
       >
-        <Columns
+        {asLine ? (
+          <TimeLine
+            integer
+            dots
+            marks="notes"
+            format={oneDecimal}
+            tipLabel={(x) => `Week of ${formatDay(x, { year: undefined })}`}
+            series={[{ id: 'notes', name: 'Notes', colour: 'var(--s)', partial: parts, points: weeks.map((w) => ({ x: w.key, y: w.entries })) }]}
+          />
+        ) : <Columns
           format={(v) => String(Math.round(v))}
           colour="var(--s)"
           integer
@@ -89,7 +103,7 @@ export function JournalLens({ range }: { range: Range }) {
             value: w.entries,
             title: `Week of ${formatDay(w.key)}: ${w.entries} ${w.entries === 1 ? 'note' : 'notes'}, ${w.words} words`,
           }))}
-        />
+        />}
       </Figure>
 
       <Figure

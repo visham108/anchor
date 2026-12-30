@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { blankDay, mins } from '../../src/lib/day'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, type Day } from '../../src/lib/types'
-import { resolveRange } from '../../src/lib/insights/range'
+import { partWeek, resolveRange } from '../../src/lib/insights/range'
 import {
   bloopRuns, contributions, COMPONENTS, periodFigures, sadhanaBuckets, sadhanaSeries, scoreByWeekday,
 } from '../../src/lib/insights/sadhana'
-import { bucketize, bucketKey, defaultGrain, extremes } from '../../src/lib/insights/trend'
+import { bucketize, bucketKey, defaultGrain, extremes, trailingMean } from '../../src/lib/insights/trend'
 import { routineMinutes, sadhanaMinutes, immersionInputs, sadhanaShare } from '../../src/lib/sadhana/immersion'
 
 const TODAY = '2026-12-10'
@@ -212,5 +212,23 @@ describe('each practice', () => {
 
     const [week] = sadhanaBuckets(rows, 'week').filter((b) => b.loggedDays > 0)
     expect(week!.practice.arati).toBeGreaterThan(0)
+  })
+})
+
+describe('lines over days and weeks', () => {
+  it('averages each day with the ones before it, a day not filled in as nothing', () => {
+    expect(trailingMean([10, 20, null, 30], 2)).toEqual([10, 15, 10, 15])
+  })
+  it('does not count the days before the record began', () => {
+    expect(trailingMean([null, null, 12, 6], 7)).toEqual([null, null, 12, 9])
+    expect(trailingMean([null, null], 7)).toEqual([null, null])
+  })
+  it('knows a week the range cuts, or that is not over', () => {
+    const range = { from: '2026-12-02', to: '2026-12-31' }
+    expect(partWeek('2026-11-30', range, '2026-12-31')).toBe(true) // begins before the range
+    expect(partWeek('2026-12-07', range, '2026-12-31')).toBe(false)
+    expect(partWeek('2026-12-28', range, '2026-12-31')).toBe(true) // still going
+    expect(partWeek('2026-12-07', { from: '2026-12-02', to: '2026-12-13' }, '2026-12-31')).toBe(false) // ends with the range
+    expect(partWeek('2026-12-07', { from: '2026-12-02', to: '2026-12-13' }, '2026-12-13')).toBe(true) // its Sunday is today
   })
 })
