@@ -95,7 +95,11 @@ export function Store({ children, backend }: { children: ReactNode; backend?: Ba
         if (!live) return
         const { snap, added } = withNewDefaults(loadedSnap)
         if (added.length || snap.config !== loadedSnap.config || snap.activities !== loadedSnap.activities) {
-          void be.saveActivities(snap.activities).then(() => be.saveConfig(snap.config)).catch(() => undefined)
+          // Boxes first, then the settings that say they have been given. A setting
+          // changed in between was saved with that in it, and must not be put back.
+          void be.saveActivities(snap.activities)
+            .then(() => (edited.current.has('config') ? undefined : be.saveConfig(snap.config)))
+            .catch(() => undefined)
           setAddedBoxes(added)
         }
         setConfigState(snap.config)

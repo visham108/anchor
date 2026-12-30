@@ -386,6 +386,28 @@ test('light or dark is one tap from any page, and is remembered', async ({ page 
   await expect(page.locator('meta[name="theme-color"][media*="dark"]')).toHaveAttribute('content', '#0a0f1e')
 })
 
+test('a setting changed the moment Anchor first opens is kept', async ({ page }) => {
+  // The first save of the boxes is held open, so the change lands before the settings that follow it.
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+      if (key !== 'activities') return put.call(this, value, key)
+      const until = performance.now() + 1500
+      const hold = () => { if (performance.now() < until) this.get('config').onsuccess = hold }
+      const first = put.call(this, value, key)
+      hold()
+      return first
+    }
+  })
+  await page.goto('/#/journal')
+  await page.getByRole('button', { name: /^Switch to the (light|dark) theme$/ }).locator('visible=true').click()
+  const chosen = await page.locator('html').getAttribute('data-theme')
+  expect(chosen).toMatch(/light|dark/)
+  await page.waitForTimeout(2500)
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', chosen!)
+})
+
 test('a box name is never cut short, whatever room the list has', async ({ page }) => {
   await page.goto('/#/settings')
   await expect(page.locator('.boxes .on').first()).toBeVisible()
