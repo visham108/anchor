@@ -141,8 +141,10 @@ export function Journal() {
           <Search size={18} aria-hidden="true" />
           <input
             type="search"
+            enterKeyHint="search"
+            autoCapitalize="none"
             aria-label="Search the journal"
-            placeholder="Search everything you have written"
+            placeholder="Search your notes"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

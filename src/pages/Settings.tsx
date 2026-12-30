@@ -233,11 +233,10 @@ function Boxes({ activities, config, onChange }: {
               type="button"
               className="boxSum"
               aria-expanded={opened === a.id}
-              aria-label={`Change ${a.name}`}
               onClick={() => setOpened((now) => (now === a.id ? null : a.id))}
             >
               <span>
-                <b>{a.name}</b>
+                <b><span className="sr">Change </span>{a.name}</b>{' '}
                 <small>{boxSays(a, config)}</small>
               </span>
               <ChevronDown size={18} aria-hidden="true" />
@@ -627,7 +626,7 @@ function Bring({ snapshot, applySnapshot, setActivities, setConfig }: {
         }}
       >
         <Upload size={18} aria-hidden="true" />
-        <span>Drop a file here, or</span>
+        <span className="dropSay">Drop a file here, or</span>
         <button type="button" onClick={() => input.current?.click()}>Choose a file</button>
         <input
           ref={input}

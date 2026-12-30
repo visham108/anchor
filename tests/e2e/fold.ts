@@ -31,7 +31,7 @@ export async function unlock(page: Page) {
  * its fields. Where the fields are all in view there is nothing to open.
  */
 export async function openBox(page: Page, name: string) {
-  const line = page.getByRole('button', { name: `Change ${name}`, exact: true })
+  const line = page.getByRole('button', { name: new RegExp(`^Change ${name}`) })
   await expect(page.locator('.boxes .on').first()).toBeVisible()
   if ((await line.isVisible()) && (await line.getAttribute('aria-expanded')) === 'false') await line.click()
 }

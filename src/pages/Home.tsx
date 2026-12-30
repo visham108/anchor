@@ -661,7 +661,7 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
             </li>
           ))}
         </ul>
-        <p className="cap">The arrow is against {stretch}.{o.shared >= 1 && ` ${hm(o.shared)} a day was done in two boxes at once: each box keeps it, and the total counts it once.`}</p>
+        <p className="cap">Set against {stretch}.{o.shared >= 1 && ` ${hm(o.shared)} a day was done in two boxes at once: each box keeps it, and the total counts it once.`}</p>
       </div>
     </section>
   )

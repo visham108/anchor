@@ -405,7 +405,7 @@ test('on a phone each box is one line that opens to its fields, one at a time', 
   test.skip(info.project.name !== 'phone', 'a wide list shows every field already')
   await page.goto('/#/settings')
   const hearing = page.getByRole('button', { name: 'Change Hearing' })
-  await expect(hearing).toHaveText('Hearing30m, 1h 00m on a non-work day')
+  await expect(hearing).toHaveText('Change Hearing 30m, 1h 00m on a non-work day')
   await expect(page.getByLabel('Hearing name')).toBeHidden()
   // The switch needs no opening.
   await expect(page.getByLabel('Hearing is tracked')).toBeVisible()
@@ -414,7 +414,7 @@ test('on a phone each box is one line that opens to its fields, one at a time', 
   await expect(page.getByLabel('Hearing name')).toBeVisible()
   await page.getByLabel('Hearing work-day minimum in minutes').fill('40')
   await page.getByLabel('Hearing work-day minimum in minutes').blur()
-  await expect(hearing).toHaveText('Hearing40m, 1h 00m on a non-work day')
+  await expect(hearing).toHaveText('Change Hearing 40m, 1h 00m on a non-work day')
 
   await page.getByRole('button', { name: 'Change Gym' }).click()
   await expect(page.getByLabel('Gym name')).toBeVisible()
