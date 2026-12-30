@@ -287,17 +287,8 @@ export function MorningProgramLamps({
           </span>
         </div>
       </div>
-      {blooped && (
-        <label className="bloopNote">
-          <span className="hint">A note, if it helps</span>
-          <input
-            className="inp"
-            value={bloopNote}
-            onChange={(e) => onBloop(true, e.target.value)}
-            placeholder="What led to it"
-          />
-        </label>
-      )}
+      {/* A note kept before, or written by a connected app, is still shown; there is no field for one. */}
+      {blooped && bloopNote && <p className="bloopNote">{bloopNote}</p>}
     </div>
   )
 }

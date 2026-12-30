@@ -149,6 +149,12 @@ test('the journal runs either way, and a stretch of it is one tap away', async (
   await expect(page.locator('.jday .when').first()).toContainText('2 Nov')
   await expect(order.getByRole('button', { name: 'Oldest first' })).toHaveAttribute('aria-pressed', 'true')
 
+  // The dates are folded, and say what they are set to.
+  const dates = page.locator('.dateFold > summary')
+  await expect(dates).toHaveText('Dates: Any time')
+  await expect(pick('Any time')).toBeHidden()
+  await dates.click()
+
   // Each stretch says how many notes it holds.
   await expect(pick('Any time')).toHaveText(/Any time\s*3/)
   await expect(pick('Past 7 days')).toHaveText(/0$/)
@@ -159,7 +165,13 @@ test('the journal runs either way, and a stretch of it is one tap away', async (
   await expect(pick('Past 30 days')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.jcard')).toHaveCount(2)
   await expect(page.getByLabel('From date')).toHaveValue('2026-11-13')
-  await expect(page.locator('.dates')).toContainText('2 of 3 shown')
+  await expect(page.getByText('2 of 3 shown')).toBeVisible()
+  // Folded again, a filter left on is still in sight.
+  await dates.click()
+  await expect(page.getByLabel('From date')).toBeHidden()
+  await expect(dates).toHaveText('Dates: Past 30 days')
+  await expect(page.getByText('2 of 3 shown')).toBeVisible()
+  await dates.click()
 
   // Typing a date of one's own unlights the pick.
   await page.getByLabel('From date').fill('2026-11-25')

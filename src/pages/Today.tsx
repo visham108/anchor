@@ -11,7 +11,7 @@ import { Thread } from '../components/Thread'
 import { Fold } from '../components/Fold'
 import { addDays, formatDay, fromKey, hm, isDayKey, timeOfDay } from '../lib/date'
 import {
-  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isLocked, isOffDay, logged, met, mins, minutesReader, openMinutes, roundsForMinutes,
+  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isLocked, isOffDay, logged, mins, minutesReader, openMinutes, roundsForMinutes,
   target, toward, withJapaMinutes, withMinutes, withParallel, withProgram,
 } from '../lib/day'
 import { immersionBase, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
@@ -205,16 +205,6 @@ export function Today() {
     return tallies.map((t) => ({ ...t, items: boxes.filter((a) => a.category === t.key) }))
   }, [boxes, day, config])
 
-  /* Not every unmet box, which at the start of a day is every box there is —
-     the five asking for the most. The whole list is a scroll away. */
-  const asking = useMemo(
-    () => asked
-      .filter((a) => !met(a, day, config))
-      .sort((a, b) => (target(b, day, config) - mins(b, day)) - (target(a, day, config) - mins(a, day)))
-      .slice(0, 5),
-    [asked, day, config],
-  )
-
   /* What today can make up of the last seven days. It is worked out from the
      days that are over, so it stays put while today is filled in. */
   const extras = useMemo(
@@ -316,26 +306,12 @@ export function Today() {
           <div className="state">
             <p className="statement">
               <b>{hm(engaged)}</b>
-              <span>{isToday ? 'given today' : 'given that day'}, the time beyond the minimums included</span>
+              <span>
+                {isToday ? 'given today' : 'given that day'}
+                {beyond > 0 && <>, <em>{hm(beyond)}</em> of it beyond the minimums</>}
+              </span>
               {shared > 0 && <span className="shared">{hm(shared)} done in parallel, counted once</span>}
             </p>
-
-            <Given toward={towardMin} beyond={beyond} open={open} />
-
-            <dl className="stats">
-              <div>
-                <dt>Toward minimums</dt>
-                <dd>{hm(towardMin)}</dd>
-              </div>
-              <div className={beyond > 0 ? 'gold' : undefined}>
-                <dt>Beyond minimums</dt>
-                <dd>{hm(beyond)}</dd>
-              </div>
-              <div className={open === 0 && asked.length ? 'done' : undefined}>
-                <dt>{isToday ? 'Still open' : 'Left open'}</dt>
-                <dd>{asked.length ? (open > 0 ? hm(open) : 'None') : '—'}</dd>
-              </div>
-            </dl>
 
             {(!asked.length || open === 0) && (
               <p className="verdict">
@@ -367,62 +343,19 @@ export function Today() {
               </Toggle>
             </fieldset>
 
-            {asking.length > 0 && (
-              <div className="asking">
-                <h2>Asking for you</h2>
-                <div className="chips">
-                  {asking.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      className="chip"
-                      style={{ ['--c' as string]: `var(--${a.category})` }}
-                      onClick={() => focusBox(a.id)}
-                    >
-                      {a.name}
-                      <b>{hm(target(a, day, config) - mins(a, day))}</b>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {extras.length > 0 && (
-              <div className="asking makeUp">
-                <h2>To make up, from the last 7 days</h2>
-                <div className="chips">
-                  {extras.map((i) => {
-                    const left = extraLeft(i)
-                    return (
-                      <button
-                        key={i.activity.id}
-                        type="button"
-                        className={left ? 'chip' : 'chip made'}
-                        style={{ ['--c' as string]: `var(--${i.activity.category})` }}
-                        title={`${hm(i.minimum + i.extra)} in all today, with its minimum`}
-                        onClick={() => focusBox(i.activity.id)}
-                      >
-                        {i.activity.name}
-                        <b>{left ? `+${extraWord(i.activity.id, left, config.minutesPerRound)}` : 'Made up'}</b>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </SkyBand>
 
-      <section className="immBand" aria-labelledby="imm-h">
-        <div className="secHead">
-          <h2 id="imm-h">
-            Immersion
-            <Info label="immersion">
-              Every minute given, and its share of {config.immersionBasis === 'waking' ? 'the hours awake' : 'the whole day'}. Sādhana is japa, from its rounds, and every spiritual box; the rest is every other box, by category. The morning program counts towards the score instead.
-            </Info>
-          </h2>
-        </div>
+      <Fold
+        id="immersion"
+        heading="h2"
+        className="immBand"
+        title="Immersion"
+        summary={engaged > 0 ? `${hm(imm.totalMinutes)} given, ${imm.totalPct.toFixed(1)}% of ${config.immersionBasis === 'waking' ? 'the hours awake' : 'the day'}` : `Nothing given ${isToday ? 'yet' : 'this day'}`}
+        open={isOpen('immersion')}
+        onToggle={() => toggle('immersion')}
+      >
         <ImmersionBar
           split={imm}
           parts={immParts}
@@ -430,7 +363,10 @@ export function Today() {
           basis={config.immersionBasis === 'waking' ? 'waking' : 'day'}
           empty={`Nothing given ${isToday ? 'yet' : 'this day'}`}
         />
-      </section>
+        <p className="cap immNote">
+          Sādhana is japa, from its rounds, and every spiritual box; the rest is every other box, by category. The morning program counts towards the score instead.
+        </p>
+      </Fold>
 
       <section className="sadhana" aria-labelledby="sadhana-h">
         <div className="secHead">
@@ -555,32 +491,6 @@ function GroupRing({ got, want }: { got: number; want: number }) {
       {k > 0 && <circle cx="20" cy="20" r={r} className="gFill" strokeDasharray={`${(k * c).toFixed(2)} ${c.toFixed(2)}`} />}
       {want > 0 && got >= want && <path d="M14.5 20.5l3.6 3.4 7.4-7.6" className="gTick" />}
     </svg>
-  )
-}
-
-/**
- * Time given, drawn as what it is made of: the minutes that went toward a
- * minimum, then the minutes beyond them in gold. What is still open follows
- * as an empty stretch, so the bar reads as the day asked and the day given.
- */
-function Given({ toward: t, beyond, open }: { toward: number; beyond: number; open: number }) {
-  const whole = t + beyond + open
-  const pct = (n: number) => `${whole ? (n / whole) * 100 : 0}%`
-  const label = `${hm(t + beyond)} given: ${hm(t)} toward the minimums and ${hm(beyond)} beyond them`
-    + (open > 0 ? `, with ${hm(open)} still open.` : '.')
-  return (
-    <div className="given" role="img" aria-label={label}>
-      <span className="gBar" aria-hidden="true">
-        {t > 0 && <i className="gT" style={{ width: pct(t) }} />}
-        {beyond > 0 && <i className="gB" style={{ width: pct(beyond) }} />}
-        {open > 0 && <i className="gO" style={{ width: pct(open) }} />}
-      </span>
-      <span className="gKey" aria-hidden="true">
-        <span><i className="gT" />Toward</span>
-        <span><i className="gB" />Beyond</span>
-        {open > 0 && <span><i className="gO" />Open</span>}
-      </span>
-    </div>
   )
 }
 

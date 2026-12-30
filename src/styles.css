@@ -685,10 +685,6 @@ section.band { padding-bottom: 110px }
 /* Today opens on the sky: the date, the mālā and the day's figures on it. */
 .todaySky { padding: clamp(24px, 4vw, 52px) }
 .todaySky .masthead { margin-bottom: clamp(18px, 2.6vw, 30px) }
-.todaySky .stats { border: 0; background: color-mix(in srgb, var(--s1) 55%, transparent); border-radius: var(--r-in); padding: 2px 6px; backdrop-filter: blur(6px) }
-.todaySky .stats > div { padding: 12px 14px }
-.todaySky .stats > div:first-child { padding-left: 14px }
-.todaySky .chip { background: color-mix(in srgb, var(--s1) 70%, transparent); border-color: transparent }
 .todaySky .toggle { background: color-mix(in srgb, var(--s1) 55%, transparent) }
 .todaySky .toggle[aria-pressed=true] { background: color-mix(in srgb, var(--gold) 16%, var(--s1)) }
 .hero {
@@ -739,6 +735,7 @@ section.band { padding-bottom: 110px }
   font-size: clamp(60px, 7.6vw, 100px); font-variant-numeric: lining-nums;
 }
 .statement span { font-size: 17px; color: var(--mute) }
+.statement em { font-style: normal; font-weight: 600; color: var(--gold) }
 .statement.done b { color: var(--gold) }
 
 .stats {
@@ -754,46 +751,11 @@ section.band { padding-bottom: 110px }
 .stats .gold dd { color: var(--gold) }
 .stats .done dd { color: var(--gold) }
 
-/* Time given, as toward + beyond, with what is open after it. */
-.given { display: grid; gap: 10px }
-.gBar {
-  display: flex; gap: 2px; height: 12px; border-radius: 999px; overflow: hidden;
-  background: transparent;
-}
-.gBar i { display: block; height: 100%; min-width: 4px }
-.gBar i:first-child { border-radius: 999px 0 0 999px }
-.gBar i:last-child { border-radius: 0 999px 999px 0 }
-.gBar i:only-child { border-radius: 999px }
-.gT { background: var(--ink) }
-.gB { background: var(--gold) }
-.gO {
-  background: repeating-linear-gradient(135deg, var(--track) 0 5px, transparent 5px 9px);
-  box-shadow: inset 0 0 0 1px var(--line2);
-}
-.gKey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 12.5px; color: var(--mute) }
-.gKey > span { display: inline-flex; align-items: center; gap: 6px }
-.gKey > span > i { display: inline-block; width: 10px; height: 10px; border-radius: 3px }
 .verdict { margin: -8px 0 0; font-size: 14px; color: var(--mute) }
 
 .modes { display: flex; flex-wrap: wrap; gap: 8px }
 
-.asking h2 { font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--mute); letter-spacing: 0; margin: 0 0 10px }
-.chips { display: flex; flex-wrap: wrap; gap: 8px }
-.chip {
-  min-height: 38px; padding: 0 6px 0 12px; gap: 10px;
-  background: var(--panel); border-color: var(--line); box-shadow: var(--shadow);
-  font-size: 14px;
-}
-.chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c) }
-.chip b {
-  font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums;
-  padding: 4px 9px; border-radius: 999px; background: var(--track);
-}
 
-/* What today can make up of the last week, under what the day itself asks. */
-.makeUp { margin-top: 18px }
-.makeUp .chip b { color: var(--gold) }
-.makeUp .chip.made { color: var(--mute) }
 .eTxt { display: grid; gap: 1px; min-width: 0 }
 .eStat:has(.eMake) { align-items: flex-start }
 .eStat.gold:has(.eMake) { color: var(--ink) }
@@ -804,13 +766,17 @@ section.band { padding-bottom: 110px }
 
 /* ─────────────────── immersion: the day as one bar ─────────────────── */
 
-.immBand .secHead { margin-bottom: 14px }
 .imm {
   position: relative; overflow: hidden;
   background: var(--panel); border-radius: var(--r-hero); box-shadow: var(--lift);
   padding: clamp(22px, 3vw, 36px);
 }
 /* A saffron dawn at the top edge: this card is the one to look at. */
+.immNote { margin: 18px 0 0; max-width: 62ch }
+/* Folded into a card of its own, it needs no second card around it. */
+.fold.immBand { margin-bottom: clamp(28px, 4vw, 48px) }
+.immBand .imm { background: none; border-radius: 0; box-shadow: none; padding: 0; overflow: visible }
+.immBand .imm::before { content: none }
 .imm::before {
   content: ''; position: absolute; inset: 0 0 auto; height: 4px;
   background: linear-gradient(90deg, var(--s), color-mix(in srgb, var(--s) 40%, var(--imm-rest)) 55%, var(--imm-rest));
@@ -820,7 +786,6 @@ section.band { padding-bottom: 110px }
   gap: 6px 18px; margin-bottom: clamp(16px, 2.4vw, 24px);
 }
 .immHead > .immBig, .immHead > .immCap { grid-column: 1 }
-.immHead > :not(.immBig, .immCap) { grid-column: 2; grid-row: 1 / 3 }
 .immBig { margin: 0; display: flex; align-items: baseline; gap: 12px }
 .immBig b {
   font-family: var(--serif); font-weight: 500; line-height: .9; letter-spacing: -.01em;
@@ -1030,13 +995,13 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
   button.bloopSwitch[aria-checked=false]:hover:not([disabled]) { color: var(--ink); border-color: var(--line2) }
   button.bloopSwitch[aria-checked=true]:hover:not([disabled]) { border-color: var(--danger) }
 }
-.bloopNote { display: grid; gap: 6px }
 @media (forced-colors: active) {
   .bloopSwitch .track { border: 1px solid ButtonText }
   .bloopSwitch .knob { background: ButtonText; forced-color-adjust: none }
   .bloopSwitch[aria-checked=true] .knob { background: Highlight }
 }
 
+.bloopNote { margin: 0; font-size: var(--t-2) }
 .scoreFold .foldBody { display: grid; gap: 22px }
 .score { display: grid; gap: 16px }
 .scoreTop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px }
@@ -1067,7 +1032,7 @@ button.bloopSwitch[aria-checked=true], button.bloopSwitch[aria-checked=true]:hov
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center; gap: 4px 14px; min-height: 68px;
 }
-.chead h3 { font-size: 26px }
+.chead .foldH { font-size: 26px }
 .cToggle {
   min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
   font: inherit; color: inherit; letter-spacing: inherit;
@@ -1258,15 +1223,15 @@ input.eIn:hover { background: var(--track) }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px }
 .picks { display: flex; flex-wrap: wrap; gap: 6px }
 .dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--mute); font-size: var(--t-2) }
+.finder .shown { color: var(--ink); font-size: var(--t-2); font-weight: 500 }
+.dateFold.reveal.numbers { margin-top: 0; padding-top: 0 }
+.dateFold .revealSum b { color: var(--ink); font-weight: 600 }
+.dateFold .dates { margin-top: 12px }
 .dates label { display: inline-flex; align-items: center; gap: 8px }
 .dates .between { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px }
-.dates > span:last-child:not(.between) { margin-left: auto; color: var(--ink); font-weight: 500 }
 .finder > * + * { padding-top: 16px; border-top: 1px solid var(--line) }
 .finder > .search + * { border-top: 0; padding-top: 0 }
 
-.heatCard { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: clamp(22px, 4vw, 56px) }
-.heatCard h2 { font-size: 30px; margin-bottom: 6px }
-.heatCard .cap { margin-bottom: 18px }
 .heatWrap { --cell: 14px; display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; padding: 0 22px 4px 0 }
 .heatDays { display: grid; grid-template-rows: repeat(8, var(--cell)); gap: 3px; font-size: 12px; color: var(--mute); text-align: right }
 .heatDays span { line-height: var(--cell) }
@@ -1277,11 +1242,6 @@ input.eIn:hover { background: var(--track) }
 .heat i[data-n="1"] { background: color-mix(in srgb, var(--gold) 38%, var(--track)) }
 .heat i[data-n="2"] { background: color-mix(in srgb, var(--gold) 68%, var(--track)) }
 .heat i[data-n="3"] { background: var(--gold) }
-.heatFacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 26px; margin: 0; align-content: center }
-.heatFacts div { display: grid; gap: 2px }
-.heatFacts dt { color: var(--mute); font-size: 12.5px; font-weight: 500 }
-.heatFacts dd { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 1.1; font-variant-numeric: lining-nums }
-.heatFacts dd small { display: block; font-family: var(--sans); font-size: 12px; color: var(--mute) }
 
 .timeline { display: grid; gap: 34px }
 .jday { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); gap: 30px; align-items: start }
@@ -1495,7 +1455,6 @@ button.fchip[aria-busy=true] { opacity: .7 }
 /* Where the day goes: one surface, the day cut by kind, then box by box. */
 .homeImm { margin-bottom: clamp(44px, 6vw, 80px) }
 .homeBar .cap { font-size: var(--t-2) }
-.immHead .btn.small { min-height: 36px; padding: 0 16px; font-size: var(--t-2) }
 .immAvg { margin-top: clamp(20px, 3vw, 30px); padding-top: clamp(18px, 2.6vw, 26px); border-top: 1px solid var(--line) }
 .immAvgHead { margin: 0 0 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; color: var(--ink); font-size: var(--t-3); font-weight: 500 }
 .immAvg dl { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px }
@@ -1509,8 +1468,6 @@ button.fchip[aria-busy=true] { opacity: .7 }
 @media (max-width: 600px) {
   .immAvg dl { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px }
   .immParts { grid-template-columns: minmax(0, 1fr) }
-  .immHead { grid-template-columns: minmax(0, 1fr) }
-  .immHead > :not(.immBig, .immCap) { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 6px }
 }
 .overview { margin-bottom: clamp(44px, 6vw, 80px) }
 .overview .homeBar { align-items: baseline }
@@ -1541,24 +1498,9 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .chg svg { width: 9px; height: 9px; fill: currentColor }
 .chg.up svg { fill: var(--gold) }
 .chg.down svg { fill: var(--danger) }
-.overPair {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); align-items: start;
-  padding-top: 26px; border-top: 1px solid var(--line);
-}
-.overPair.one { grid-template-columns: minmax(0, 1fr) }
-.boxList h3 { font-size: clamp(21px, 1.9vw, 24px); font-weight: 500; margin-bottom: 18px }
-.boxList ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px }
-.boxList li { display: grid; gap: 7px }
-.bl1 { display: flex; align-items: baseline; gap: 10px }
-.bl1 .bn { flex: 1; min-width: 0; font-size: var(--t-3); font-weight: 500 }
-.bl1 b { font-size: var(--t-3); font-weight: 600; font-variant-numeric: tabular-nums }
-.bl1 .chg { min-width: 58px; justify-content: flex-end }
 .bar { position: relative; display: block; height: 10px; border-radius: 999px; background: var(--track) }
 .bar i { display: block; height: 100%; border-radius: inherit; min-width: 2px }
 .bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); opacity: .55 }
-.bl2 { font-size: var(--t-1); color: var(--mute) }
-.boxNote { font-size: var(--t-1) }
-.boxList .more { margin: 12px 0 0 -12px; font-size: var(--t-2) }
 
 .spark { display: block; width: 100%; height: 34px; margin-top: 8px; overflow: visible }
 .spark path { fill: none; stroke: var(--gold); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round }
@@ -1621,29 +1563,6 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .weekKey .bl { background: var(--danger) }
 .weekKey .ek { background: var(--s) }
 
-.homePair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(44px, 6vw, 80px) 20px }
-.homePair .card2 { display: flex; flex-direction: column; gap: 18px; align-items: flex-start; padding: clamp(24px, 2.8vw, 34px) }
-.homePair > section { display: flex; flex-direction: column }
-.homePair > section > .card2 { flex: 1 }
-.sealsNear ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; width: 100% }
-.sealsNear li { display: flex; gap: 14px; align-items: center }
-.sealsNear .disc {
-  flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--gold2) 30%, transparent), var(--goldwash) 70%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 22%, transparent); font-size: 21px;
-}
-.sealsNear .sn { display: grid; gap: 3px; flex: 1; min-width: 0 }
-.sealsNear .sn b { font-weight: 600; font-size: var(--t-3) }
-.sealsNear .sn small { font-size: var(--t-2); color: var(--mute) }
-.sbar { display: block; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; margin-top: 6px }
-.sbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold), var(--gold2)) }
-/* The latest note, on a leaf of paper. */
-.lastNote { background: var(--paper) }
-.noteLine { display: grid; gap: 8px; text-decoration: none; width: 100% }
-.noteLine small { font-size: var(--t-2); color: var(--mute) }
-.noteLine span { font-family: var(--serif); font-size: clamp(24px, 2.4vw, 30px); line-height: 1.2; overflow-wrap: anywhere }
-.noteLine:hover span { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 1px }
-.lastNote .btn { margin-top: auto }
 
 /* Before anything is kept: an invitation on the sky, not empty charts. */
 .welcome .skyText { display: grid; gap: 14px; justify-items: start }
@@ -1703,14 +1622,12 @@ button.fchip[aria-busy=true] { opacity: .7 }
   .overStats dt { font-size: 12px; white-space: nowrap }
   .overStats dd { font-size: 20px }
   .splitKey { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .overPair { grid-template-columns: minmax(0, 1fr) }
   .week { gap: 0; padding: 6px; border-radius: var(--r-hero) }
   .wd { padding: 10px 0 8px; border-radius: var(--r-in); gap: 6px }
   .wd .wr { width: min(10.5vw, 44px) }
   .wd b { font-size: 16px }
   .wd .dn { font-size: 11.5px }
   .wd .wm span { display: none }
-  .homePair { grid-template-columns: minmax(0, 1fr) }
 }
 
 /* ────────────────────────────── insights ───────────────────────────── */
@@ -2056,8 +1973,6 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .connect .markSvg { color: var(--gold) }
 .connect h1 { font-size: var(--t-6); line-height: 1.2; overflow-wrap: anywhere }
 .connect p { margin: 0; line-height: 1.6; overflow-wrap: anywhere }
-.keyline { display: none; font-size: 13px }
-.keyline b { color: var(--ink); font-weight: 600 }
 
 .boxWrap { container: boxes / inline-size }
 .boxes { list-style: none; margin: 0; padding: 0; display: grid }
@@ -2070,6 +1985,7 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .boxes li.boxHead > span:nth-child(3) { padding-left: 9px }
 .boxes li.boxHead > span:nth-child(4) { padding-left: 13px }
 .boxes li.boxHead .mins span { flex: 1; text-align: right; white-space: nowrap }
+.boxes .boxSum, .boxes .ml { display: none }
 .boxes li:last-child { border-bottom: 0 }
 .boxes .dot { margin: 0 }
 /* Name over description, as on Today: text that turns into a field when touched. */
@@ -2086,15 +2002,36 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .boxes .ord { display: flex; gap: 4px }
 .boxes .ord button { width: 34px; min-height: 34px; padding: 0 }
 /* By the room the list has, not the window: beside the contents a wide window
-   can still leave a narrow list. First the category and minimums step down to
-   a line of their own, so a name is never cut short. */
+   can still leave a narrow list. There a box is one line, its name and what it
+   asks, and opens to its fields when tapped. */
 @container boxes (max-width: 800px) {
-  .keyline { display: block }
   .boxes li.boxHead { display: none }
   .boxes li {
-    grid-template-columns: 38px 8px minmax(0, 1fr) 154px; padding: 14px 0;
-    grid-template-areas: "on dot nd ord" ". . sel mins";
+    grid-template-columns: 38px 8px minmax(0, 1fr); padding: 4px 0;
+    grid-template-areas: "on dot sum";
   }
+  .boxes li:not(.open) > :is(.nd, select, .mins, .ord) { display: none }
+  .boxes .boxSum {
+    grid-area: sum; display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 4px 0 4px 6px;
+    border: 0; border-radius: var(--r-in); background: transparent; text-align: left; font-weight: 400;
+  }
+  .boxes .boxSum > span { display: grid; gap: 1px; min-width: 0 }
+  .boxes .boxSum b { font-weight: 600 }
+  .boxes .boxSum small { color: var(--mute); font-size: 13px }
+  .boxes .boxSum svg { flex: none; color: var(--mute); transition: transform .3s var(--ease) }
+  .boxes li.open .boxSum svg { transform: rotate(180deg) }
+  .boxes li.open {
+    padding-bottom: 16px; row-gap: 10px;
+    grid-template-columns: 38px 8px minmax(0, 1fr) 226px;
+    grid-template-areas: "on dot sum sum" "nd nd nd sel" "mins mins mins ord";
+  }
+  .boxes li.open .nd { gap: 6px }
+  .boxes li.open .nd input { min-height: 40px; background: var(--panel2); border-color: var(--line) }
+  .boxes .ml { display: block; grid-row: 1; font-size: 12.5px; color: var(--mute) }
+  .boxes li.open .mins:not(.fromRounds) { display: grid; grid-template-columns: repeat(2, minmax(0, 120px)); gap: 4px 10px }
+  .boxes li.open .mins input { grid-row: 2; width: 100% }
+  .boxes li.open .ord { align-self: end }
+  .boxes li.open .ord button { width: 44px; min-height: 44px }
   .boxes .on { grid-area: on }
   .boxes .dot { grid-area: dot }
   .boxes .nd { grid-area: nd }
@@ -2102,19 +2039,14 @@ button.fchip[aria-busy=true] { opacity: .7 }
   .boxes select { grid-area: sel }
   .boxes .mins { grid-area: mins }
 }
-/* On a phone the name takes the whole width, the category a line of its own,
-   and the minimums share the last with the order buttons. */
+/* On a phone the category takes a line of its own, and the minimums share the
+   last with the order buttons. */
 @container boxes (max-width: 460px) {
-  .boxes li {
+  .boxes li.open {
     grid-template-columns: 38px 8px minmax(0, 1fr) auto;
-    grid-template-areas: "on dot nd nd" "sel sel sel sel" "mins mins mins ord";
+    grid-template-areas: "on dot sum sum" "nd nd nd nd" "sel sel sel sel" "mins mins mins ord";
   }
-  .boxes .mins { width: 154px }
   .boxes .mins.fromRounds { justify-content: flex-start; padding-left: 2px }
-}
-/* The smallest phones: the name has the line to itself. */
-@container boxes (max-width: 340px) {
-  .boxes li { grid-template-areas: "nd nd nd nd" "on dot sel sel" "mins mins mins ord" }
 }
 label.on { display: inline-flex; align-items: center; gap: 8px; font-size: 14px }
 
@@ -2216,7 +2148,6 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .hero { grid-template-columns: minmax(0, 1fr); justify-items: center }
   .mala { width: min(100%, 380px) }
   .state { width: 100%; max-width: 560px }
-  .heatCard { grid-template-columns: minmax(0, 1fr) }
   .jday { grid-template-columns: minmax(0, 1fr); gap: 12px }
   .jday > .when { position: static; text-align: left; display: flex; align-items: baseline; gap: 12px; font-size: 28px }
   .jday > .when span { margin-top: 0 }
@@ -2307,7 +2238,7 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .eStat { justify-self: end; text-align: right }
   .eVal { justify-self: end }
   .eActs .mini { min-height: 30px; padding: 0 11px }
-  .chead h3 { font-size: 23px }
+  .chead .foldH { font-size: 23px }
   input.eIn { font-size: 34px }
   .eVal { grid-template-columns: auto 4.4em auto; column-gap: 2px }
   .eStep { width: 38px; height: 38px }

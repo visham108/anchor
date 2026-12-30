@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import { unfold } from './fold'
+import { openBox, unfold } from './fold'
 
 /**
  * The import tests run synthetic files, shaped like the Sādhana tracker's and
@@ -27,8 +27,10 @@ test('a box can be renamed, recategorised, reordered and turned off', async ({ p
 
   // The minimum first: every label on the row follows the name, so renaming
   // the box renames the way you reach its fields.
+  await openBox(page, 'Hearing')
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
   await page.getByLabel('Hearing name').fill('Śravaṇam')
+  await openBox(page, 'Gym')
   await page.getByLabel('Gym category').selectOption('f')
   await expect(page.getByText('A work day asks for 11h 20m across 14 boxes.')).toBeVisible()
 
@@ -44,6 +46,7 @@ test('a box can be renamed, recategorised, reordered and turned off', async ({ p
 
 test('moving a box down moves it down on Today too', async ({ page }) => {
   await open(page)
+  await openBox(page, 'Japa')
   await page.getByLabel('Move Japa down').click()
 
   const names = page.locator('.boxes .nm')
@@ -199,6 +202,7 @@ test('what is deleted can be put back', async ({ page }) => {
 test('settings survive a reload', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'Temple' }).click()
+  await openBox(page, 'Hearing')
   await page.getByLabel('Hearing name').fill('Śravaṇam')
   // A typed name is held back for a moment so storage is not hit on every
   // keystroke; this waits that moment out rather than racing it.
@@ -221,6 +225,7 @@ test('an account is offered, never imposed', async ({ page }) => {
   await expect(page.getByText('Saved on this device')).toBeVisible()
 
   // And nothing about the offer stops the app working.
+  await openBox(page, 'Hearing')
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
   await page.getByLabel('Hearing work-day minimum in minutes').blur()
   await expect(page.getByText('A work day asks for 11h 20m across 14 boxes.')).toBeVisible()
@@ -252,6 +257,7 @@ test('a number field can be cleared and retyped without the old digits creeping 
 test('the japa box has no minimum of its own to contradict the rounds', async ({ page }) => {
   await open(page)
   await expect(page.getByLabel('Japa work-day minimum in minutes')).toHaveCount(0)
+  await openBox(page, 'Japa')
   // Names are typed into fields, so the row is found by its own controls.
   const row = page.locator('.boxes li').filter({ has: page.getByLabel('Japa name') })
   await expect(row).toContainText('From your rounds')
@@ -382,12 +388,35 @@ test('light or dark is one tap from any page, and is remembered', async ({ page 
 
 test('a box name is never cut short, whatever room the list has', async ({ page }) => {
   await page.goto('/#/settings')
-  await expect(page.locator('.boxes .nm').first()).toBeVisible()
+  await expect(page.locator('.boxes .on').first()).toBeVisible()
   // Beside the contents, under them, and the phone: each step of the layout, and both sides of it.
   for (const width of [1440, 1280, 1100, 1041, 1040, 900, 820, 768, 720, 719, 390, 360]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect.poll(() => page.locator('.boxes .nm').evaluateAll((all) =>
-      all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => (e as HTMLInputElement).value)), { message: `names cut at ${width}` }).toEqual([])
+    // The longest name, opened wherever a box is one line; the line itself wraps rather than cut.
+    await openBox(page, 'Podcasts, webinars and tech news')
+    await expect(page.getByLabel('Podcasts, webinars and tech news name')).toBeVisible()
+    await expect.poll(() => page.locator('.boxes .nm, .boxes .boxSum b').evaluateAll((all) =>
+      all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => (e as HTMLInputElement).value || e.textContent)), { message: `names cut at ${width}` }).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scroll at ${width}`).toBe(true)
   }
+})
+
+test('on a phone each box is one line that opens to its fields, one at a time', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'a wide list shows every field already')
+  await page.goto('/#/settings')
+  const hearing = page.getByRole('button', { name: 'Change Hearing' })
+  await expect(hearing).toHaveText('Hearing30m, 1h 00m on a non-work day')
+  await expect(page.getByLabel('Hearing name')).toBeHidden()
+  // The switch needs no opening.
+  await expect(page.getByLabel('Hearing is tracked')).toBeVisible()
+
+  await hearing.click()
+  await expect(page.getByLabel('Hearing name')).toBeVisible()
+  await page.getByLabel('Hearing work-day minimum in minutes').fill('40')
+  await page.getByLabel('Hearing work-day minimum in minutes').blur()
+  await expect(hearing).toHaveText('Hearing40m, 1h 00m on a non-work day')
+
+  await page.getByRole('button', { name: 'Change Gym' }).click()
+  await expect(page.getByLabel('Gym name')).toBeVisible()
+  await expect(page.getByLabel('Hearing name')).toBeHidden()
 })

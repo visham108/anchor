@@ -1,4 +1,4 @@
-import { DataTable, Figure } from '../../components/charts'
+import { Figure } from '../../components/charts'
 import { formatDay, hm } from '../../lib/date'
 import type { Activity } from '../../lib/types'
 import type { Habit } from '../../lib/insights/routine'
@@ -51,8 +51,8 @@ export function BoxBar({ a, v, top, share }: { a: Pick<Activity, 'name' | 'categ
 }
 
 /**
- * Habits: each box done at all, its rate, its usual amount and its runs, the
- * longest-untouched first. Shared by the Sādhana view, for the spiritual
+ * Habits: what has gone quiet, said in a line; each box's rate, usual amount
+ * and runs fold under it, the longest-untouched first. Shared by the Sādhana view, for the spiritual
  * boxes, and the Day view, for the rest.
  */
 export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit[]; from: string; rangeLabel: string; what: string }) {
@@ -68,23 +68,16 @@ export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit
       wide
       title={slipping.length ? `${slipping[0]!.activity.name} has not been touched in ${slipping[0]!.daysSince} days` : used.length ? `Every ${what} in use was touched in the last two days` : `No ${what} was used in ${rangeLabel}`}
       note="A habit here is a box done at all, not done to its minimum. A rest day does not break a run; a day without it when it was asked for does. Rates count from the day each box began."
-      table={
-        <DataTable
-          columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'w', label: 'A week' }, { key: 'u', label: 'Usually' }, { key: 'r', label: 'Running' }, { key: 'l', label: 'Longest' }, { key: 'd', label: 'Last done' }]}
-          rows={order.map((h) => ({
-            b: h.activity.name,
-            w: h.perWeek == null ? '—' : `${h.perWeek.toFixed(1)} days`,
-            u: h.usual == null ? '—' : hm(h.usual),
-            r: daysWord(h.current),
-            l: daysWord(h.longest),
-            d: h.daysSince == null ? '—' : ago(h.daysSince),
-          }))}
-        />
-      }
+      tableLabel="Show each habit"
+      table={used.length > 0 && (
+        <div className="habits">
+          {order.map((h) => <HabitRow key={h.activity.id} h={h} from={from} />)}
+        </div>
+      )}
     >
-      <div className="habits">
-        {order.map((h) => <HabitRow key={h.activity.id} h={h} from={from} />)}
-      </div>
+      {slipping.length > 1 && (
+        <p className="cap later">Quiet for three days or more: {slipping.slice(1).map((h) => `${h.activity.name}, ${h.daysSince} days`).join('; ')}.</p>
+      )}
       {unused.length > 0 && (
         <p className="cap later">Not used in {rangeLabel}: {unused.map((h) => h.activity.name).join(', ')}.</p>
       )}

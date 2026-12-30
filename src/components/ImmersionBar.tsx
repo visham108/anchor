@@ -42,7 +42,7 @@ type Pick = { kind: 'part'; id: string } | { kind: 'cat'; key: CategoryKey } | n
  * (a button, so the keyboard reaches it), holds it and fades the rest, and a
  * line under the bar says its time and shares. The same click lets it go.
  */
-export function ImmersionBar({ split, parts, base, basis, given = 'given', empty, action, children }: {
+export function ImmersionBar({ split, parts, base, basis, given = 'given', empty, brief = false, children }: {
   split: ImmersionSplit
   parts: ImmersionParts
   /** The minutes immersion is a share of. */
@@ -52,8 +52,8 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
   given?: string
   /** What to say when nothing is given. */
   empty: string
-  /** Set beside the figure, such as a link. */
-  action?: ReactNode
+  /** Only the figure and its shares, for a page that is not where the parts are looked at. */
+  brief?: boolean
   /** More, under the breakdown, inside the same card. */
   children?: ReactNode
 }) {
@@ -108,9 +108,8 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
             )
             : empty}
         </p>
-        {action}
       </div>
-      <div className={live ? 'immBar held' : 'immBar'} role="img" aria-label={label}>
+      {!brief && <div className={live ? 'immBar held' : 'immBar'} role="img" aria-label={label}>
         {split.sadhanaMinutes > 0 && (
           <span className="half sad" style={{ flexGrow: split.sadhanaMinutes }}>
             {parts.sadhana.map((p, i) => (
@@ -141,15 +140,15 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
             ))}
           </span>
         )}
-      </div>
-      {total > 0 && (
+      </div>}
+      {!brief && total > 0 && (
         <p className="immPick" aria-live="polite">
           {held
             ? <><b>{held.name}</b> {hm(held.minutes)}, {share(held.minutes)}% of the time given, {pct((held.minutes / base) * 100)} {of}</>
             : <span className="hint">Pick a part to see its share</span>}
         </p>
       )}
-      {total > 0 && (
+      {!brief && total > 0 && (
         <div className="immParts">
           <div className="immGroup sad">
             <p className="gh"><span className="k">Sādhana</span><b>{hm(split.sadhanaMinutes)}</b><small>{share(split.sadhanaMinutes)}%</small></p>
@@ -219,7 +218,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
           </div>
         </div>
       )}
-      {total > 0 && parts.overlap > 0 && (
+      {!brief && total > 0 && parts.overlap > 0 && (
         <p className="immShared">
           <span className="sw" aria-hidden="true" />
           <span>

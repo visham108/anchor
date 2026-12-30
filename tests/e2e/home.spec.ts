@@ -94,15 +94,15 @@ test('Home and Today are both in the menu, and each lights on its own page', asy
   await expect(nav.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current', 'page')
 })
 
-test('where the day goes: sādhana practice by practice, from the record', async ({ page }) => {
+test('where the day goes: the average day by category, from the record', async ({ page }) => {
   await logDay(page, '2026-12-08', 16, '04:30')
   await logDay(page, '2026-12-09', 16, '04:10')
   await page.goto('/#/')
   const section = page.getByRole('region', { name: 'Where the day goes' })
   await expect(section).toContainText('An average day over the last 30 days. 2 are filled in, and the others count as zero.')
-  const japa = section.locator('.boxList li').filter({ hasText: 'Japa' })
-  await expect(japa.locator('.bl1 b')).toHaveText('2h 00m')
-  await expect(japa).toContainText('met 2 of 2 days')
+  await expect(section.getByRole('img', { name: /^An average day: Spiritual/ })).toBeVisible()
+  // Box by box is Insights' to say.
+  await expect(section).not.toContainText('Japa')
 })
 
 test('on a phone the figures are whole cards, one at a time, with dots to move between them', async ({ page }, info) => {
@@ -137,7 +137,7 @@ test('the bloop card counts the days since the last one, and says when it was', 
   await expect(card).toContainText('1 in the last 30 days')
 })
 
-test('immersion leads Home: today as a bar across the day, then the window, a column a day', async ({ page }) => {
+test('immersion leads Home: today in one figure, then the window, a column a day', async ({ page }) => {
   // 16 rounds are 120 minutes of sādhana; Professional study is the rest.
   await logDay(page, '2026-12-08', 16, '04:30')
   await page.getByLabel('Professional study minutes').fill('144')
@@ -160,12 +160,8 @@ test('immersion leads Home: today as a bar across the day, then the window, a co
   await expect(band.locator('.immBig')).toHaveText('2h 12m given today')
   await expect(band.locator('.immCap b.tot')).toHaveText('9.2%')
   await expect(band.locator('.immCap b.sad')).toHaveText('4.2%')
-  await expect(band.locator('.immGroup.sad .gh b')).toHaveText('1h 00m')
-  await expect(band.locator('.immGroup.sad .r .n')).toHaveText('Japa')
-  await expect(band.locator('.immGroup.rest .gh b')).toHaveText('1h 12m')
-  await expect(band.locator('.immGroup.rest .r .n')).toHaveText('Professional and growth')
-  await expect(band.locator('.immBar')).toHaveAttribute('aria-label',
-    '2h 12m given today, 9.2% of the day. Sādhana 1h 00m: Japa 1h 00m. The rest 1h 12m: Professional and growth 1h 12m.')
+  // What it is made of is on Today.
+  await expect(band.locator('.immBar, .immParts')).toHaveCount(0)
 
   // The 7 days before today: (120+144) and 120 minutes, the other five empty.
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()

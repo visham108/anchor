@@ -110,10 +110,12 @@ export function DataTable({ columns, rows, caption, label }: {
  * A card with a title that states the finding, and a switch to the numbers
  * behind it. Every chart in Anchor is reachable as a table.
  */
-export function Figure({ title, note, table, wide, flex, children, aside }: {
+export function Figure({ title, note, table, tableLabel = 'Show the numbers', wide, flex, children, aside }: {
   title: string
   note?: ReactNode
   table?: ReactNode
+  /** What the fold under the picture is called. */
+  tableLabel?: string
   wide?: boolean
   flex?: boolean
   children: ReactNode
@@ -146,7 +148,7 @@ export function Figure({ title, note, table, wide, flex, children, aside }: {
       <div className="fbody">
         <div className="fmain">{children}</div>
         {table && (
-          <Reveal className="numbers" summary="Show the numbers">
+          <Reveal className="numbers" summary={tableLabel}>
             <TableName.Provider value={`The numbers: ${title}`}>{table}</TableName.Provider>
           </Reveal>
         )}

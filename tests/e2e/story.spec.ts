@@ -20,7 +20,7 @@ test('Story time sits in Family with 15 minutes, and counts in the day', async (
   await expect(box(page)).toContainText('5m to go')
   await page.getByLabel('Story time minutes').fill('15')
   await expect(box(page)).toContainText('Minimum met')
-  const family = page.locator('.fold').filter({ hasText: 'Story time' })
+  const family = page.locator('.cgroup').filter({ hasText: 'Story time' })
   await expect(family).toContainText('Family')
   await expect(family).toContainText('Teaching children')
 })
@@ -38,7 +38,7 @@ test('its time reaches Home, the Day lens and Catch up', async ({ page }) => {
   await story(page, '2026-12-28', 25)
   await page.goto('/#/')
   await expect(page.getByRole('heading', { name: 'Where the day goes' })).toBeVisible()
-  await expect(page.locator('main')).toContainText('Story time')
+  await expect(page.getByRole('region', { name: 'Where the day goes' })).toContainText('Family1m')
 
   await page.goto('/#/insights?lens=day&over=7')
   await expect(page.locator('.ins')).toContainText('Story time')

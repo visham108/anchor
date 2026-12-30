@@ -25,3 +25,13 @@ export async function unlock(page: Page) {
     await expect(lock).toHaveAttribute('aria-pressed', 'false')
   }
 }
+
+/**
+ * Settings lists each box as one line where the room is narrow; a tap opens
+ * its fields. Where the fields are all in view there is nothing to open.
+ */
+export async function openBox(page: Page, name: string) {
+  const line = page.getByRole('button', { name: `Change ${name}`, exact: true })
+  await expect(page.locator('.boxes .on').first()).toBeVisible()
+  if ((await line.isVisible()) && (await line.getAttribute('aria-expanded')) === 'false') await line.click()
+}

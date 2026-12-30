@@ -63,7 +63,6 @@ test('every row of cards on Insights and Home is full, and its cards are one siz
     await page.goto('/#/')
     await expect(page.locator('.kpis')).toBeVisible()
     await expect.poll(() => uneven(page, '.kpis')).toEqual([])
-    await expect.poll(() => uneven(page, '.homePair')).toEqual([])
   }
 })
 
@@ -93,13 +92,12 @@ test('two plots side by side start on one line, though one caption runs longer',
   await page.getByRole('button', { name: 'Save note' }).click()
   await page.goto('/#/insights?lens=journal&over=30')
   const card = (name: string) => page.locator('.card2', { has: page.getByRole('heading', { name }) })
-  const [notes, words] = [card('Notes written, by week'), card('Words written, by week')]
+  const [notes, tags] = [card('Notes written, by week'), card('#start is what you write about most')]
   await expect(notes.locator('.fig2')).toBeVisible()
-  // The words' caption made to run on, as a longer one would.
-  await words.locator('.cap').evaluate((e) => { e.textContent = 'A caption that says a good deal more than the one beside it. '.repeat(3) })
-  const heights = await Promise.all([notes, words].map((c) => c.locator('.cap').evaluate((e) => e.getBoundingClientRect().height)))
+  // The tags' caption made to run on, as a longer one would.
+  await tags.locator('.cap').evaluate((e) => { e.textContent = 'A caption that says a good deal more than the one beside it. '.repeat(3) })
+  const heights = await Promise.all([notes, tags].map((c) => c.locator('.cap').evaluate((e) => e.getBoundingClientRect().height)))
   expect(heights[1]!).toBeGreaterThan(heights[0]! + 8)
-  const [a, b] = [(await notes.locator('.fig2').boundingBox())!, (await words.locator('.fig2').boundingBox())!]
+  const [a, b] = [(await notes.locator('.fmain').boundingBox())!, (await tags.locator('.fmain').boundingBox())!]
   expect(Math.abs(a.y - b.y)).toBeLessThan(1.5)
-  expect(Math.abs(a.height - b.height)).toBeLessThan(1.5)
 })

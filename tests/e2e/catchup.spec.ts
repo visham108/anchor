@@ -49,35 +49,27 @@ test('the time in a box is one figure, long days and short together', async ({ p
   await expect(row).toContainText('5 of 6 days missed')
 })
 
-test('the Day lens says what each box fell short', async ({ page }) => {
+test('only Catch up sets each box against its minimum', async ({ page }) => {
   await log(page, '2026-12-09', { Hearing: 20 })
   await page.goto('/#/insights?lens=day&over=7')
-  const card = page.locator('.card2').filter({ has: page.getByRole('heading', { name: 'Each box against its minimum' }) })
-  await card.getByText('Show the numbers').click()
-  await expect(card.getByRole('row', { name: /^Hearing/ })).toContainText('10m')
-  await expect(card.getByRole('columnheader', { name: 'Short in all' })).toBeVisible()
+  await expect(page.locator('.ins .card2').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Each box against its minimum' })).toHaveCount(0)
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Catch up' }).click()
+  await expect(page.locator('.cuRow').filter({ hasText: 'Hearing' })).toBeVisible()
 })
 
-test('Today says what it can make up, and counts it down', async ({ page }) => {
+test('a box on Today says what it can make up, and counts it down', async ({ page }) => {
   await log(page, '2026-12-04', { Reading: 30 })
   await page.goto('/#/today')
-  const make = page.locator('.makeUp')
-  await expect(make).toContainText('To make up, from the last 7 days')
-  await expect(make.getByRole('button', { name: 'Reading +30m' })).toBeVisible()
-
-  // The chip opens the folded group and lands in the box.
-  await make.getByRole('button', { name: /^Reading/ }).click()
+  await unfold(page)
   const field = page.getByLabel('Reading minutes')
-  await expect(field).toBeFocused()
   const entry = page.locator('.entry').filter({ hasText: 'Reading' })
   await expect(entry).toContainText('30m to go')
   await expect(entry).toContainText('then 30m to make up')
   await field.fill('40')
   await expect(entry).toContainText('10m of 30m made up')
-  await expect(make.getByRole('button', { name: 'Reading +20m' })).toBeVisible()
   await field.fill('60')
   await expect(entry).toContainText('30m made up')
-  await expect(make.getByRole('button', { name: 'Reading Made up' })).toBeVisible()
 })
 
 test('what Today asks for does not hang on the range last looked at, and only today asks', async ({ page }) => {
@@ -85,12 +77,13 @@ test('what Today asks for does not hang on the range last looked at, and only to
   await open(page, 30)
   await expect(page.locator('.cuRow').first()).toBeVisible()
   await page.goto('/#/today')
-  await expect(page.locator('.makeUp')).toContainText('from the last 7 days')
-  await expect(page.locator('.makeUp')).toContainText('+30m')
-  await expect(page.locator('.makeUp a')).toHaveCount(0)
+  await unfold(page)
+  const entry = page.locator('.entry').filter({ hasText: 'Reading' })
+  await expect(entry).toContainText('then 30m to make up')
   await page.goto('/#/day/2026-12-09')
-  await expect(page.locator('.fold').first()).toBeVisible()
-  await expect(page.locator('.makeUp')).toHaveCount(0)
+  await unfold(page)
+  await expect(entry).toContainText('30m')
+  await expect(entry).not.toContainText('to make up')
 })
 
 test('where the bloops stand leads the list: the run of them, then the days since', async ({ page }) => {

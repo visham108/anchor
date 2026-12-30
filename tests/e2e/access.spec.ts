@@ -68,6 +68,8 @@ test('pinning keeps the button name and does not mark the note edited', async ({
 test('the writing heat map labels Monday, Wednesday and Friday', async ({ page }) => {
   await page.goto('/#/journal')
   await write(page, 'Something to map.')
+  await page.goto('/#/insights?lens=journal')
+  await expect(page.locator('.heatDays')).toBeVisible()
   const labels = await page.locator('.heatDays span').allTextContents()
   // A blank over the month row, then Mon to Sun with every other one named.
   expect(labels).toEqual(['', 'Mon', '', 'Wed', '', 'Fri', '', 'Sun'])

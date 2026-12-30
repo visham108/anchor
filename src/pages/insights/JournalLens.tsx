@@ -5,6 +5,7 @@ import { longestWritingRun, searchEntries, tagCounts, writingStreak } from '../.
 import { byWeek, journalSummary, tagsByMonth } from '../../lib/insights/journalStats'
 import type { Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
+import { WritingMap } from './WritingMap'
 
 const TAG_COLOURS = ['var(--s)', 'var(--m)', 'var(--f)', 'var(--b)', 'var(--p)']
 
@@ -24,10 +25,15 @@ export function JournalLens({ range }: { range: Range }) {
   const longest = useMemo(() => longestWritingRun(journal), [journal])
 
   if (!inRange.length) {
-    return <p className="empty wide">Nothing was written in {range.label}. Try a wider range.</p>
+    return (
+      <>
+        <p className="empty wide">Nothing was written in {range.label}. Try a wider range.</p>
+        {journal.length > 0 && <WritingMap />}
+      </>
+    )
   }
 
-  // The tags and their months stand side by side; without the months, the tags take the row.
+  // The weeks and the tags stand side by side; the months, when there are enough, take a row.
   const byMonth = months.length > 2 && top.length > 0
 
   return (
@@ -61,6 +67,8 @@ export function JournalLens({ range }: { range: Range }) {
         </div>
       </Figure>
 
+      <WritingMap />
+
       <Figure
         title="Notes written, by week"
         note="Weeks start on Monday. An empty week is kept, so a gap looks like a gap."
@@ -85,31 +93,6 @@ export function JournalLens({ range }: { range: Range }) {
       </Figure>
 
       <Figure
-        title="Words written, by week"
-        note="The same weeks, measured by length."
-        table={
-          <DataTable
-            columns={[{ key: 'w', label: 'Week of', lead: true }, { key: 'd', label: 'Words' }]}
-            rows={weeks.map((w) => ({ w: formatDay(w.key), d: w.words }))}
-          />
-        }
-      >
-        <TimeLine
-          format={(v) => String(Math.round(v))}
-          markLast
-          integer
-          series={[{
-            id: 'words',
-            name: 'Words',
-            colour: 'var(--s)',
-            area: true,
-            points: weeks.map((w) => ({ x: w.key, y: w.words })),
-          }]}
-        />
-      </Figure>
-
-      <Figure
-        wide={!byMonth}
         title={tags[0] ? `#${tags[0].tag} is what you write about most` : 'Tags'}
         note="Every tag used in the range, commonest first."
         table={
@@ -134,6 +117,7 @@ export function JournalLens({ range }: { range: Range }) {
 
       {byMonth && (
         <Figure
+          wide
           title="What held your attention, month by month"
           note="The five commonest tags, counted in each month of the range."
           table={

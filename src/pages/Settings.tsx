@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Download, Upload } from 'lucide-react'
+import { ChevronDown, Download, Upload } from 'lucide-react'
 import { Seg } from '../components/ui'
 import { Block, Field, sectionId } from '../components/settingsParts'
 import { ConnectedApps } from '../components/ConnectedApps'
@@ -168,12 +168,20 @@ function Contents() {
 
 /* ─────────────────────────────── boxes ─────────────────────────────── */
 
+/** A box's minimums in a few words, for its folded line. */
+function boxSays(a: Activity, config: Config): string {
+  if (!a.enabled) return 'Not tracked'
+  if (a.id === JAPA_ID) return `${hm(Math.round(config.japaRoundsTarget * config.minutesPerRound))}, from your rounds`
+  return a.minWork === a.minOff ? `${hm(a.minWork)} every day` : `${hm(a.minWork)}, ${hm(a.minOff)} on a non-work day`
+}
+
 function Boxes({ activities, config, onChange }: {
   activities: Activity[]
   config: Config
   onChange: (next: Activity[]) => void
 }) {
   const toast = useToast()
+  const [opened, setOpened] = useState<string | null>(null)
 
   function edit(id: string, change: (a: Activity) => Activity) {
     onChange(activities.map((a) => (a.id === id ? change(a) : a)))
@@ -200,9 +208,6 @@ function Boxes({ activities, config, onChange }: {
       note="A minimum is a floor, not a target. Turn one off and it stops being asked for; the mālā and every count follow."
     >
       <div className="boxWrap">
-      <p className="cap keyline">
-        Each box carries two minimums: the <b>work day</b> one, then the <b>non-work day</b> one.
-      </p>
       <ul className="boxes">
         <li className="boxHead" aria-hidden="true">
           <span />
@@ -213,7 +218,7 @@ function Boxes({ activities, config, onChange }: {
           <span />
         </li>
         {[...activities].sort((a, b) => a.position - b.position).map((a, i, all) => (
-          <li key={a.id}>
+          <li key={a.id} className={opened === a.id ? 'open' : undefined}>
             <label className="on">
               <input
                 type="checkbox"
@@ -223,6 +228,20 @@ function Boxes({ activities, config, onChange }: {
               />
             </label>
             <span className="dot" style={{ background: `var(--${a.category})` }} />
+            {/* Where the list is narrow, a box is this one line until it is opened. */}
+            <button
+              type="button"
+              className="boxSum"
+              aria-expanded={opened === a.id}
+              aria-label={`Change ${a.name}`}
+              onClick={() => setOpened((now) => (now === a.id ? null : a.id))}
+            >
+              <span>
+                <b>{a.name}</b>
+                <small>{boxSays(a, config)}</small>
+              </span>
+              <ChevronDown size={18} aria-hidden="true" />
+            </button>
             <span className="nd">
               <input
                 className="nm"
@@ -252,12 +271,14 @@ function Boxes({ activities, config, onChange }: {
               <span className="mins fromRounds cap">From your rounds</span>
             ) : (
               <span className="mins">
+                <span className="ml" aria-hidden="true">Work day</span>
                 <NumberInput
                   min={0} max={900} step={5}
                   label={`${a.name} work-day minimum in minutes`}
                   value={a.minWork}
                   onCommit={(minWork) => edit(a.id, (x) => ({ ...x, minWork }))}
                 />
+                <span className="ml" aria-hidden="true">Non-work day</span>
                 <NumberInput
                   min={0} max={900} step={5}
                   label={`${a.name} non-work-day minimum in minutes`}

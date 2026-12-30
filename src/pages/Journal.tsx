@@ -3,10 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CloudSun, MapPin, Pencil, Pin, PinOff, Search, Trash2, X } from 'lucide-react'
 import { NoteAttachments } from '../components/Photos'
 import { AttachButton, AttachmentList, useAttachments, useDropFiles } from '../components/Attach'
-import { addDays, formatDay, formatDayLong, timeOfDay, todayKey, weekStart, WEEKDAY_NAMES } from '../lib/date'
+import { formatDay, formatDayLong, timeOfDay, todayKey } from '../lib/date'
 import {
-  extractTags, groupByDay, highlight, longestWritingRun, monthDay, newEntry, quickRanges, readingBody,
-  searchEntries, tagCounts, tagsAtoZ, tagsMatching, wordCount, writingHeat, writingStreak,
+  extractTags, groupByDay, highlight, monthDay, newEntry, quickRanges, readingBody,
+  searchEntries, tagCounts, tagsAtoZ, tagsMatching, wordCount, writingStreak,
 } from '../lib/journal'
 import { DictateButton, DictationHint, useDictation } from '../components/Dictate'
 import { useStore } from '../state/store'
@@ -15,11 +15,10 @@ import { useToast } from '../state/toasts'
 import type { JournalEntry } from '../lib/types'
 import { plural } from '../lib/plural'
 import { usePageTitle } from '../lib/title'
-import { DateField, Seg } from '../components/ui'
+import { DateField, Reveal, Seg } from '../components/ui'
 import type { NoteOrder } from '../lib/journal'
 import { dropDraft, isSaveKey, saveHint, useDraft } from '../lib/drafts'
 
-const HEAT_WEEKS = 26
 /** How many tags the row under the search shows before "Show all". */
 const TAGS_FOLDED = 20
 const ORDER_KEY = 'anchor.journal.order'
@@ -34,11 +33,6 @@ function rememberedOrder(): NoteOrder {
   } catch {
     return 'newest'
   }
-}
-
-/** A map that scrolls opens on its latest weeks. */
-const toEnd = (el: HTMLDivElement | null) => {
-  if (el) el.scrollLeft = el.scrollWidth
 }
 
 /** Marks the matched words without ever building HTML from user text. */
@@ -101,6 +95,9 @@ export function Journal() {
   const picked = onThisDay
     ? 'thisday'
     : ranges.find((r) => r.id !== 'thisday' && r.from === from && r.to === to)?.id ?? null
+  // What the folded dates are set to, so a filter left on is never out of sight.
+  const stretch = ranges.find((r) => r.id === picked)?.label
+    ?? (from && to ? `${formatDay(from)} to ${formatDay(to)}` : from ? `from ${formatDay(from)}` : `up to ${formatDay(to)}`)
   const allTags = useMemo(() => tagCounts(journal), [journal])
   const [allShown, setAllShown] = useState(false)
   const tagRow = useMemo(() => {
@@ -116,16 +113,6 @@ export function Journal() {
   }, [allTags, query, tags, allShown])
   const streak = useMemo(() => writingStreak(journal, today), [journal, today])
   const words = useMemo(() => journal.reduce((s, e) => s + wordCount(e.body), 0), [journal])
-
-  const heatFrom = weekStart(addDays(today, -7 * (HEAT_WEEKS - 1)))
-  const heat = useMemo(() => writingHeat(journal, heatFrom, today), [journal, heatFrom, today])
-  const weeks = useMemo(() => {
-    const out: Array<Array<{ date: string; count: number }>> = []
-    for (let i = 0; i < heat.length; i += 7) out.push(heat.slice(i, i + 7))
-    return out
-  }, [heat])
-  const longest = useMemo(() => longestWritingRun(journal), [journal])
-  const written = heat.filter((d) => d.count > 0).length
 
   const narrowed = Boolean(query || tags.length || from || to || onThisDay)
 
@@ -147,67 +134,6 @@ export function Journal() {
           <Composer onSaved={(e) => toast.show('Note saved', () => removeEntry(e.id))} />
         </div>
 
-        {journal.length > 0 && (
-          <section className="card2 heatCard">
-            <div>
-              <h2 id="heat-h">Half a year of writing</h2>
-              <p className="cap">{written} of {heat.length} days have something on them.</p>
-              <div className="heatWrap" ref={toEnd} tabIndex={0} role="region" aria-labelledby="heat-h">
-                <div className="heatDays" aria-hidden="true">
-                  <span />
-                  {/* The columns run Monday to Sunday; label Mon, Wed, Fri. */}
-                  {[1, 2, 3, 4, 5, 6, 0].map((d, i) => (
-                    <span key={d}>{i % 2 === 0 ? WEEKDAY_NAMES[d] : ''}</span>
-                  ))}
-                </div>
-                <div className="heatCols">
-                  <div className="heatMonths" aria-hidden="true">
-                    {weeks.map((w, i) => {
-                      const month = w[0].date.slice(0, 7)
-                      const turns = i === 0 || weeks[i - 1][0].date.slice(0, 7) !== month
-                      // The first month is named only if the next is not close enough to crowd it.
-                      const crowded = i === 0 && weeks.slice(1, 3).some((x) => x[0].date.slice(0, 7) !== month)
-                      return <span key={w[0].date}>{turns && !crowded ? formatDay(w[0].date, { day: undefined, year: undefined }) : ''}</span>
-                    })}
-                  </div>
-                  <div className="heat" role="img" aria-label={`Notes a day since ${formatDay(heatFrom)}.`}>
-                    {heat.map((d) => (
-                      <i
-                        key={d.date}
-                        data-n={d.count === 0 ? undefined : Math.min(3, d.count)}
-                        title={`${formatDay(d.date)}: ${d.count === 0 ? 'nothing written' : plural(d.count, 'note')}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <dl className="heatFacts">
-              <div>
-                <dt>Writing now</dt>
-                <dd>{streak} {streak === 1 ? 'day' : 'days'} running</dd>
-              </div>
-              <div>
-                <dt>Longest run</dt>
-                <dd>
-                  {longest ? `${longest.days} ${longest.days === 1 ? 'day' : 'days'}` : '—'}
-                  {longest && longest.days > 1 && (
-                    <small>{formatDay(longest.from, { year: undefined })} – {formatDay(longest.to, { year: undefined })}</small>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Words a note</dt>
-                <dd>{journal.length ? Math.round(words / journal.length) : 0}</dd>
-              </div>
-              <div>
-                <dt>Most used tag</dt>
-                <dd>{allTags[0] ? `#${allTags[0].tag}` : '—'}{allTags[0] && <small>{plural(allTags[0].count, 'note')}</small>}</dd>
-              </div>
-            </dl>
-          </section>
-        )}
       </div>
 
       <div className="finder">
@@ -275,6 +201,10 @@ export function Journal() {
 
         <div className="when">
           <Seg label="Order of notes" value={order} options={ORDERS} onChange={setOrder} />
+          {narrowed && <span className="shown" role="status">{found.length} of {journal.length} shown</span>}
+        </div>
+
+        <Reveal className="numbers dateFold" summary={<>Dates: <b>{stretch}</b></>}>
           <div className="picks" role="group" aria-label="Which stretch of the journal">
             {ranges.map((r) => (
               <button
@@ -293,40 +223,34 @@ export function Journal() {
               </button>
             ))}
           </div>
-        </div>
-
-        <div className="dates">
-          <span className="between">
-            From
-            <DateField
-              label="From date"
-              empty="the start"
-              max={to || today}
-              value={from}
-              onChange={(v) => {
-                setOnThisDay(false)
-                setFrom(v)
-              }}
-            />
-            to
-            <DateField
-              label="To date"
-              empty="today"
-              min={from || undefined}
-              max={today}
-              value={to}
-              onChange={(v) => {
-                setOnThisDay(false)
-                setTo(v)
-              }}
-            />
-          </span>
-          {narrowed && (
-            <span>
-              {found.length} of {journal.length} shown
+          <div className="dates">
+            <span className="between">
+              From
+              <DateField
+                label="From date"
+                empty="the start"
+                max={to || today}
+                value={from}
+                onChange={(v) => {
+                  setOnThisDay(false)
+                  setFrom(v)
+                }}
+              />
+              to
+              <DateField
+                label="To date"
+                empty="today"
+                min={from || undefined}
+                max={today}
+                value={to}
+                onChange={(v) => {
+                  setOnThisDay(false)
+                  setTo(v)
+                }}
+              />
             </span>
-          )}
-        </div>
+          </div>
+        </Reveal>
       </div>
 
       {journal.length === 0 ? null : days.length === 0 ? (

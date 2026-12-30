@@ -7,7 +7,6 @@ import { sadhanaShare } from './sadhana/immersion'
 import { median, sadhanaSummary, type SadhanaRow } from './insights/sadhana'
 import { firstHeld } from './insights/catchup'
 import { dayRows, habits, type DayRow } from './insights/routine'
-import { evaluateBadges, type BadgeDay, type BadgeStatus } from './sadhana/badges'
 import { rangeDays, type Range } from './insights/range'
 import type { VaisnavaCalendar } from './calendar'
 
@@ -302,21 +301,6 @@ export function todayState(activities: Activity[], day: Day, config: Config): To
   }
 }
 
-/* ─────────────────────────────── seals ─────────────────────────────── */
-
-/**
- * The seals nearest to being won: a run under way, closest to its length
- * first. When nothing is under way, the live ones, so a kept seal is seen.
- */
-export function sealsInReach(history: BadgeDay[], config: Config, today: string, limit = 3): BadgeStatus[] {
-  const all = evaluateBadges(history, config, today)
-  const going = all
-    .filter((s) => s.currentRun > 0 && s.currentRun < s.def.days && daysBetween(history[history.length - 1]?.date ?? today, today) <= 2)
-    .sort((x, y) => y.currentRun / y.def.days - x.currentRun / x.def.days)
-  if (going.length) return going.slice(0, limit)
-  return all.filter((s) => s.active).slice(0, limit)
-}
-
 /* ───────────────────────── where the day goes ──────────────────────── */
 
 export interface BoxFigure {
@@ -352,8 +336,6 @@ export interface Overview {
   categories: CategoryFigure[]
   sadhana: BoxFigure[]
   routine: BoxFigure[]
-  /** A box shown began part-way through, so its row can read higher than its category. */
-  begunLater: boolean
   /** Hours slept, as minutes: the middle night. */
   sleep: number | null
   sleepBefore: number | null
@@ -454,7 +436,6 @@ export function overview(
     categories,
     sadhana: shown.filter((b) => b.activity.category === 's'),
     routine: shown.filter((b) => b.activity.category !== 's'),
-    begunLater: shown.some((b) => b.since != null && b.since > now[0]!.date),
     sleep: sleeps(now),
     sleepBefore: sleeps(before),
     metShare: asked ? (kept / asked) * 100 : null,

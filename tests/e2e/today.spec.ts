@@ -20,23 +20,17 @@ async function open(page: Page, hash = '', { folded = false } = {}) {
   else await unlock(page)
 }
 
-test('logging minutes moves the mālā, the totals and the chips', async ({ page }) => {
+test('logging minutes moves the mālā and the totals', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
 
-  const chips = page.getByRole('button', { name: /^Professional study/ })
-  await expect(chips).toBeVisible()
-
   await page.getByLabel('Professional study minutes').fill('120')
-
-  // The chip clears once the minimum is met.
-  await expect(chips).toHaveCount(0)
   await expect(page.getByRole('listitem').filter({ hasText: 'Professional study' })).toContainText('Minimum met')
 
   // The ring leads with the time completed and says what was left, and a
-  // screen reader hears the same: both match the figures beside it.
-  const stillOpen = await page.locator('.stats div', { hasText: /Still open|Left open/ }).locator('dd').innerText()
-  const done = await page.locator('.stats div', { hasText: 'Toward minimums' }).locator('dd').innerText()
-  expect(done).toBe('2h 00m')
+  // screen reader hears the same.
+  const done = '2h 00m'
+  const stillOpen = (await page.locator('.malaMid .ln').innerText()).replace(' left open', '')
+  expect(stillOpen).toMatch(/^\d+h \d\dm$/)
   const ring = page.getByRole('img', { name: /^Day ring/ })
   await expect(ring).toHaveAccessibleName(new RegExp(`^Day ring: ${done} completed, \\d+% of the \\d+h \\d+m minimum, ${stillOpen} left open`))
   await expect(page.locator('.malaMid b')).toHaveText(done)
@@ -328,17 +322,20 @@ test('japa time in the box sets the rounds, a round at a time', async ({ page })
   await expect(row).toContainText('16 rounds chanted')
 })
 
-test('time given leads the day, as toward the minimums and beyond them', async ({ page }) => {
+test('time given leads the day, with what of it went beyond the minimums', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
   await page.getByLabel('Reading minutes').fill('45')
 
   // Reading asks 30, so 45 given is 30 toward and 15 beyond.
   await expect(page.locator('.statement b')).toHaveText('45m')
-  await expect(page.locator('.statement')).toContainText('given that day, the time beyond the minimums included')
-  const stats = page.locator('.hero .stats')
-  await expect(stats.locator('div', { hasText: 'Toward minimums' }).locator('dd')).toHaveText('30m')
-  await expect(stats.locator('div', { hasText: 'Beyond minimums' }).locator('dd')).toHaveText('15m')
-  await expect(page.getByRole('img', { name: /45m given: 30m toward the minimums and 15m beyond them/ })).toBeVisible()
+  await expect(page.locator('.statement')).toContainText('given that day, 15m of it beyond the minimums')
+  // The ring says the rest: what went toward them, and what was left.
+  await expect(page.locator('.malaMid b')).toHaveText('30m')
+
+  // Nothing beyond, nothing said of it.
+  await page.getByLabel('Reading minutes').fill('30')
+  await expect(page.locator('.statement b')).toHaveText('30m')
+  await expect(page.locator('.statement')).not.toContainText('beyond')
 })
 
 test('before noon, the bedtime on today is last night’s, and is filed on the day that ended', async ({ page }) => {
@@ -472,7 +469,7 @@ test('immersion past 100% keeps its figure and says why', async ({ page }) => {
   await expect(band.locator('.immOver')).toHaveCount(0)
 })
 
-test('Bloop is a switch: red when on, a note to go with it, and never in the score', async ({ page }) => {
+test('Bloop is a switch: red when on, with nothing to fill in, and never in the score', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
   const bloop = page.getByRole('switch', { name: 'Bloop' })
   const score = page.locator('.score .scoreTop .n')
@@ -481,8 +478,6 @@ test('Bloop is a switch: red when on, a note to go with it, and never in the sco
   const before = await score.innerText()
 
   await expect(bloop).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByPlaceholder('What led to it')).toHaveCount(0)
-
   await bloop.click()
   await expect(bloop).toHaveAttribute('aria-checked', 'true')
   // On is the danger red, on the track and on the word, whatever the theme.
@@ -500,23 +495,42 @@ test('Bloop is a switch: red when on, a note to go with it, and never in the sco
   await expect.poll(colours).toEqual({ track: true, word: true })
   await expect(score).toHaveText(before)
 
-  await page.getByPlaceholder('What led to it').fill('Late night')
+  await expect(page.locator('.bloopNote')).toHaveCount(0)
   await page.waitForTimeout(900) // the store writes a moment after the keystroke
   await page.reload()
   await unfold(page)
   await expect(page.getByRole('switch', { name: 'Bloop' })).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByPlaceholder('What led to it')).toHaveValue('Late night')
 
   await page.getByRole('switch', { name: 'Bloop' }).click()
   await expect(page.getByRole('switch', { name: 'Bloop' })).toHaveAttribute('aria-checked', 'false')
-  await expect(page.getByPlaceholder('What led to it')).toHaveCount(0)
+})
+
+test('a bloop note kept from before is still shown', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByRole('switch', { name: 'Bloop' }).click()
+  await page.waitForTimeout(900) // the store writes a moment after the tap
+  await page.evaluate((date) => new Promise<void>((done, fail) => {
+    const req = indexedDB.open('anchor')
+    req.onerror = () => fail(req.error)
+    req.onsuccess = () => {
+      const tx = req.result.transaction('days', 'readwrite')
+      const days = tx.objectStore('days')
+      const got = days.get(date)
+      got.onsuccess = () => days.put({ ...got.result, bloopNote: 'Late night' }, date)
+      tx.oncomplete = () => { req.result.close(); done() }
+      tx.onerror = () => fail(tx.error)
+    }
+  }), REGULAR)
+  await page.reload()
+  await unfold(page)
+  await expect(page.locator('.bloopNote')).toHaveText('Late night')
 })
 
 test('every card on the day starts folded, each saying where it stands', async ({ page }) => {
   await open(page, `day/${REGULAR}`, { folded: true })
   const toggles = page.locator('.fold .cToggle')
-  // Four sādhana cards, a group per category, and the notes.
-  await expect(toggles).toHaveCount(4 + (await page.locator('.cgroup').count()) + 1)
+  // Immersion, four sādhana cards, a group per category, and the notes.
+  await expect(toggles).toHaveCount(1 + 4 + (await page.locator('.cgroup').count()) + 1)
   for (const t of await toggles.all()) await expect(t).toHaveAttribute('aria-expanded', 'false')
 
   await expect(page.getByLabel('Woke at')).toBeHidden()
@@ -524,16 +538,27 @@ test('every card on the day starts folded, each saying where it stands', async (
   await expect(page.getByLabel('Reading minutes')).toBeHidden()
   await expect(page.getByLabel('Today’s note')).toBeHidden()
   await expect(page.locator('.score')).toBeHidden()
-  // Immersion is not a card: it stays open above them all.
-  await expect(page.locator('.immBand .immBar')).toBeVisible()
-  await expect(page.locator('.immBand .immBig')).toContainText('0m given')
-  await expect(page.locator('.immBand .immCap')).toHaveText('Nothing given this day')
+  await expect(page.locator('.immBand .immBar')).toBeHidden()
+  await expect(page.locator('.immBand .chead .lab')).toHaveText('Nothing given this day')
   for (const body of await page.locator('.foldBody').all()) await expect(body).toBeHidden()
 
   await expect(page.locator('#sad-wake')).toContainText('Not recorded yet')
   await expect(page.locator('#sad-japa')).toContainText('Not recorded yet')
   await expect(page.locator('#sad-program')).toContainText('0 of 100 points')
   await expect(page.locator('#notes-fold')).toContainText('Whatever is worth keeping')
+})
+
+test('immersion is one line until it is opened', async ({ page }) => {
+  await open(page, `day/${REGULAR}`)
+  await page.getByLabel('Japa rounds').fill('16')
+  const band = page.locator('.immBand')
+  await expect(band.locator('.chead .lab')).toHaveText('2h 00m given, 8.3% of the day')
+  await expect(band.locator('.immBar')).toBeVisible()
+  const toggle = band.getByRole('button', { name: 'Immersion', exact: true })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(band.locator('.immBar')).toBeHidden()
+  await expect(band.locator('.chead .lab')).toHaveText('2h 00m given, 8.3% of the day')
 })
 
 test('a card opens when tapped, closes when tapped again, and its summary follows', async ({ page }) => {
@@ -565,9 +590,15 @@ test('another day opens folded again', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Morning program' })).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('a chip asking for a box opens its group and puts the cursor in it', async ({ page }) => {
+test('tapping a box on the ring opens its group and puts the cursor in it', async ({ page }) => {
   await open(page, `day/${REGULAR}`, { folded: true })
-  await page.locator('.asking .chip').first().click()
+  // The middle of the first section's own arc, where a finger would land.
+  const at = await page.locator('.mala .sec .hit').first().evaluate((e) => {
+    const arc = e as SVGPathElement
+    const p = arc.getPointAtLength(arc.getTotalLength() / 2).matrixTransform(arc.getScreenCTM()!)
+    return { x: p.x, y: p.y }
+  })
+  await page.mouse.click(at.x, at.y)
   const field = page.locator('input.eIn:focus')
   await expect(field).toHaveCount(1)
   await expect(field).toBeVisible()
@@ -604,16 +635,15 @@ test('a folded group counts all the time given, beyond its minimum too', async (
 
 test('on a gym rest day the gym still takes time, and says so', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
-  const stats = page.locator('.stats')
-  const beyond = stats.locator('div', { hasText: 'Beyond minimums' }).locator('dd')
-  await expect(beyond).toHaveText('0m')
+  const given = page.locator('.statement')
+  await expect(given).not.toContainText('beyond')
 
   await page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Gym rest' }).click()
   const row = page.getByRole('listitem').filter({ hasText: 'Gym' })
   await expect(row).toContainText('Resting today')
   await row.getByLabel('Gym minutes').fill('65')
   await expect(row).toContainText('Resting today, 1h 05m given')
-  await expect(beyond).toHaveText('1h 05m')
+  await expect(given).toContainText('1h 05m of it beyond the minimums')
 
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await expect(page.locator('#cat-b .chead .lab')).toHaveText('1h 05m given, resting today')

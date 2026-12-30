@@ -76,12 +76,13 @@ test('a note can be pinned, and deleting one can be undone', async ({ page }) =>
   await expect(page.locator('.jcard')).toContainText('Worth keeping.')
 })
 
-test('the heatmap and its facts appear once there is something to show', async ({ page }) => {
-  await expect(page.getByRole('heading', { name: 'Half a year of writing' })).toHaveCount(0)
+test('half a year of writing is in Insights, once there is something to show', async ({ page }) => {
   await write(page, 'The first line.')
-  await expect(page.getByRole('heading', { name: 'Half a year of writing' })).toBeVisible()
-  await expect(page.getByText('Writing now')).toBeVisible()
-  await expect(page.locator('.heatFacts')).toContainText('1 day running')
+  await expect(page.getByRole('heading', { name: 'Half a year of writing' })).toHaveCount(0)
+  await page.goto('/#/insights?lens=journal&over=7')
+  const card = page.locator('.card2', { has: page.getByRole('heading', { name: 'Half a year of writing' }) })
+  await expect(card).toContainText(/^Half a year of writing1 of \d+ days/)
+  await expect(card.locator('.heat i[data-n]')).toHaveCount(1)
 })
 
 test('the command palette goes to a date typed in words', async ({ page }) => {

@@ -374,7 +374,12 @@ test('the Day lens sets the sādhana against the rest of the day, box by box', a
 
   // Only the routine's habits are here; the sādhana's are in the Sādhana lens.
   await expect(page.getByRole('heading', { name: 'Professional work has not been touched in 28 days' })).toBeVisible()
-  await expect(page.locator('.habits')).not.toContainText('Reading')
+  // Row by row they are folded away until asked for.
+  const habits = page.locator('.habits')
+  await expect(habits).toBeHidden()
+  await page.locator('.card2', { has: habits }).getByText('Show each habit').click()
+  await expect(habits).toContainText('Professional work')
+  await expect(habits).not.toContainText('Reading')
 
   await page.getByRole('group', { name: 'Draw the charts by' }).getByRole('button', { name: 'Weekly' }).click()
   await expect(page.getByRole('heading', { name: 'Sādhana and the rest, weekly' })).toBeVisible()

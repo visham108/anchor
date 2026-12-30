@@ -4,7 +4,7 @@ import { Columns, DataTable, Figure, TimeLine } from '../../components/charts'
 import { Donut, Gauge, NightBars, Tiles, type Night, type Slice } from '../../components/figures'
 import { Reveal, Seg } from '../../components/ui'
 import { formatDay, fromMinutes, hm, WEEKDAY_NAMES } from '../../lib/date'
-import { badgeHistory, evaluateBadges } from '../../lib/sadhana/badges'
+import { badgeHistory, evaluateBadges, type BadgeStatus } from '../../lib/sadhana/badges'
 import { barometerTier, type ScoreComponent } from '../../lib/sadhana/scoring'
 import { spiritualBoxes } from '../../lib/sadhana/immersion'
 import type { Activity } from '../../lib/types'
@@ -500,24 +500,14 @@ export function SadhanaLens({ range }: { range: Range }) {
           />
         }
       >
-        <div className="seals">
-          {badges.map((b) => (
-            <div className={b.active ? 'seal on' : 'seal'} key={b.def.id}>
-              <span className="disc" aria-hidden="true">{b.def.emoji}</span>
-              <span>
-                <b>{b.def.name}</b>
-                <span>
-                  {b.active
-                    ? `Live, ${b.currentRun} ${b.currentRun === 1 ? 'day' : 'days'} running`
-                    : b.timesWon > 0
-                      ? `${b.def.description}. Best run ${b.bestRun}.`
-                      : `${b.currentRun} of the ${b.def.days} days needed`}
-                </span>
-              </span>
-              {b.timesWon > 0 && <span className="won">×{b.timesWon}</span>}
-            </div>
-          ))}
-        </div>
+        {badges.some((b) => b.active) && (
+          <div className="seals">{badges.filter((b) => b.active).map((b) => <Seal key={b.def.id} b={b} />)}</div>
+        )}
+        {badges.some((b) => !b.active) && (
+          <Reveal className="numbers" summary={`${plural(badges.filter((b) => !b.active).length, 'seal')} not live now`}>
+            <div className="seals">{badges.filter((b) => !b.active).map((b) => <Seal key={b.def.id} b={b} />)}</div>
+          </Reveal>
+        )}
       </Figure>
       <Reveal className="wide tray" summary="Every day, one row each">
         <div className="ins inner">
@@ -538,6 +528,26 @@ export function SadhanaLens({ range }: { range: Range }) {
 function bloopSaid(now: BloopStatus | null): string {
   if (!now?.last) return 'no bloop on record'
   return now.blooping ? `${plural(now.days, 'bloop')} in a row` : `${plural(now.days, 'day')} since the last bloop`
+}
+
+/** One seal: live with its run, or how far there is to go. */
+function Seal({ b }: { b: BadgeStatus }) {
+  return (
+    <div className={b.active ? 'seal on' : 'seal'}>
+      <span className="disc" aria-hidden="true">{b.def.emoji}</span>
+      <span>
+        <b>{b.def.name}</b>
+        <span>
+          {b.active
+            ? `Live, ${plural(b.currentRun, 'day')} running`
+            : b.timesWon > 0
+              ? `${b.def.description}. Best run ${b.bestRun}.`
+              : `${b.currentRun} of the ${b.def.days} days needed`}
+        </span>
+      </span>
+      {b.timesWon > 0 && <span className="won">×{b.timesWon}</span>}
+    </div>
+  )
 }
 
 /** "No seal is live, 5 have been won in all"; "1 seal is live, …". */

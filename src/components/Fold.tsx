@@ -7,7 +7,7 @@ import { ChevronDown } from 'lucide-react'
  * a folded page still reads as the day it records.
  */
 export function Fold({
-  id, title, summary, open, onToggle, lead, className, style, cat, children,
+  id, title, summary, open, onToggle, lead, className, style, cat, heading: Heading = 'h3', children,
 }: {
   id: string
   title: ReactNode
@@ -20,6 +20,8 @@ export function Fold({
   style?: CSSProperties
   /** A time-box group's category, for the page to find the group by. */
   cat?: string
+  /** A card that is a section of its own, not one card of a section, takes h2. */
+  heading?: 'h2' | 'h3'
   children: ReactNode
 }) {
   const cls = ['fold', className, open ? '' : 'shut'].filter(Boolean).join(' ')
@@ -27,7 +29,7 @@ export function Fold({
     <section id={id} data-cat={cat} className={cls} style={style} aria-labelledby={`${id}-h`}>
       <header className={lead ? 'chead' : 'chead bare'}>
         {lead}
-        <h3 id={`${id}-h`}>
+        <Heading id={`${id}-h`} className="foldH">
           <button
             type="button"
             className="cToggle"
@@ -37,7 +39,7 @@ export function Fold({
           >
             {title}
           </button>
-        </h3>
+        </Heading>
         {summary != null && <span className="lab">{summary}</span>}
         <ChevronDown className="cChev" size={20} aria-hidden="true" />
       </header>

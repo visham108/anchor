@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { signedIn } from './account'
+import { openBox } from './fold'
 
 /** Letting an AI app in, choosing what it may do, and shutting it out again. */
 const APP = { name: 'Some AI', client: 'c-1', redirect: 'https://ai.example/callback' }
@@ -178,6 +179,7 @@ test('settings, boxes and a deleted note reach an open Anchor, and an edit here 
   await look(page)
   await expect(target).toHaveValue('20')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await openBox(page, 'Strength')
   await expect(page.getByLabel('Strength name')).toBeVisible()
 
   // One setting changed here goes up with the others as they now are.

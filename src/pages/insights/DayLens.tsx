@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
-import { BarRows, DataTable, Figure, SplitBar, TimeLine } from '../../components/charts'
+import { DataTable, Figure, SplitBar, TimeLine } from '../../components/charts'
 import { Donut, Tiles } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, hm } from '../../lib/date'
 import { CATEGORIES, type Activity, type CategoryKey } from '../../lib/types'
-import { boxLedgers } from '../../lib/insights/catchup'
-import { boxStats, engagedPerDay, trackedCount } from '../../lib/insights/boxes'
+import { engagedPerDay, trackedCount } from '../../lib/insights/boxes'
 import { dayRows, habits, settledRows, typicalDay, whatChanged, windowBefore } from '../../lib/insights/routine'
 import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, type Grain } from '../../lib/insights/trend'
 import { rangeDays, settledDays, type Range } from '../../lib/insights/range'
@@ -20,11 +19,11 @@ const SADHANA = 'Sādhana'
 /**
  * The whole day, kept to what matters: how it is split between sādhana and the
  * rest, where the 24 hours go, how the two sides move over time, what each
- * side is made of, each box against its minimum, and which routine habits
- * have gone quiet. The sādhana's own detail lives in the Sādhana lens.
+ * side is made of, and which routine habits have gone quiet. How each box
+ * stands against its minimum is Catch up's. The sādhana's own detail lives in the Sādhana lens.
  */
 export function DayLens({ range }: { range: Range }) {
-  const { activities, config, dayFor, days: stored, today } = useStore()
+  const { activities, config, dayFor, today } = useStore()
   const live = useMemo(() => activities.filter((a) => a.enabled), [activities])
 
   const dates = useMemo(() => rangeDays(range), [range])
@@ -33,13 +32,7 @@ export function DayLens({ range }: { range: Range }) {
     () => (range.preset === 'all' ? [] : dayRows(activities, dayFor, config, windowBefore(dates, today), today)),
     [activities, dayFor, config, dates, today, range.preset],
   )
-  const stats = useMemo(() => boxStats(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
   const totals = useMemo(() => engagedPerDay(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
-
-  const ledger = useMemo(
-    () => new Map(boxLedgers(activities, stored, dayFor, config, range, today).map((l) => [l.activity.id, l])),
-    [activities, stored, dayFor, config, range, today],
-  )
 
   const typical = useMemo(() => typicalDay(rows), [rows])
   const change = useMemo(() => whatChanged(activities, rows, before), [activities, rows, before])
@@ -265,33 +258,6 @@ export function DayLens({ range }: { range: Range }) {
             ) : <p className="cap">Nothing outside sādhana was recorded in {range.label}.</p>}
           </div>
         </div>
-      </Figure>
-
-      <Figure
-        wide
-        title="Each box against its minimum"
-        note="The bar is the average day from the day the box began; the hairline is the minimum it was asked for, averaged over the days it was asked."
-        table={
-          <DataTable
-            columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'a', label: 'A day' }, { key: 't', label: 'Minimum' }, { key: 's', label: 'Short in all' }]}
-            rows={stats.map((b) => {
-              const l = ledger.get(b.activity.id)
-              return { b: b.activity.name, a: hm(aDay(b.activity.id)), t: hm(b.askedMinimum), s: l ? hm(l.short) : '—' }
-            })}
-          />
-        }
-      >
-        <BarRows
-          format={hm}
-          rows={stats.map((b) => ({
-            key: b.activity.id,
-            label: b.activity.name,
-            value: aDay(b.activity.id),
-            target: b.askedMinimum,
-            colour: `var(--${b.activity.category})`,
-            note: `${hm(aDay(b.activity.id))} of ${hm(b.askedMinimum)}`,
-          }))}
-        />
       </Figure>
 
       <HabitsFigure habits={kept.filter((h) => h.activity.category !== 's')} from={range.from} rangeLabel={range.label} what="box in the rest" />

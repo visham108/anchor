@@ -6,9 +6,8 @@ import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/type
 import { boxLedgers } from '../../src/lib/insights/catchup'
 import { resolveRange } from '../../src/lib/insights/range'
 import { sadhanaSeries } from '../../src/lib/insights/sadhana'
-import { badgeHistory } from '../../src/lib/sadhana/badges'
 import {
-  bloopFreeRun, bloopStatus, japaRun, lastBloopSaid, lastBloop, kpis, overview, sealsInReach, standouts, todayState, weekStrip, windows,
+  bloopFreeRun, bloopStatus, japaRun, lastBloopSaid, lastBloop, kpis, overview, standouts, todayState, weekStrip, windows,
 } from '../../src/lib/home'
 
 const TODAY = '2026-12-10'
@@ -185,18 +184,6 @@ describe('today', () => {
   })
 })
 
-describe('seals within reach', () => {
-  it('puts the run nearest its length first', () => {
-    const stored: Record<string, Day> = {}
-    for (let i = 1; i <= 5; i++) stored[back(i)] = { ...blankDay(back(i)), wakeAt: '04:00', japaRounds: 16 }
-    const near = sealsInReach(badgeHistory(stored, live, C, TODAY), C, TODAY)
-    expect(near.length).toBeGreaterThan(0)
-    const ratio = near.map((s) => s.currentRun / s.def.days)
-    expect([...ratio].sort((a, b) => b - a)).toEqual(ratio)
-    expect(near.every((s) => s.currentRun < s.def.days)).toBe(true)
-  })
-})
-
 describe('where the day goes', () => {
   // Seven past days, six of them filled in: japa on six, reading on four, the
   // gym begun two days ago; a week before with one day at half rounds.
@@ -226,10 +213,9 @@ describe('where the day goes', () => {
     expect(o.perDay).toBeCloseTo(spiritual.reduce((s, r) => s + r.totalMinutes, 0) / spiritual.length)
   })
 
-  it('averages a box from the day it began, and says so', () => {
+  it('averages a box from the day it began', () => {
     expect(o.routine[0]).toMatchObject({ perDay: 60, before: null, askedDays: 2, metDays: 2 })
     expect(o.routine[0]!.activity.id).toBe('gym')
-    expect(o.begunLater).toBe(true)
     // Its category is a day in seven, so the parts still add up to the whole.
     expect(o.categories.find((c) => c.key === 'b')!.perDay).toBeCloseTo(120 / 7)
     expect(o.categories.reduce((s, c) => s + c.perDay, 0)).toBeCloseTo(o.perDay + o.shared)

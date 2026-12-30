@@ -8,9 +8,8 @@ import { immersionParts, immersionSplit, type ImmersionParts } from '../lib/sadh
 import { formatDay, fromKey, hm } from '../lib/date'
 import { minutesReader, orderActivities } from '../lib/day'
 import { sadhanaSeries, type SadhanaRow } from '../lib/insights/sadhana'
-import { badgeHistory } from '../lib/sadhana/badges'
 import {
-  clockOf, immersionWindow, kpis, lastBloopSaid, overview, sealsInReach, standouts, todayState, weekStrip, windows, type HomeWindow, type BoxFigure, type ImmersionWindow, type Kpi, type Overview, type Standout,
+  clockOf, immersionWindow, kpis, lastBloopSaid, overview, standouts, todayState, weekStrip, windows, type HomeWindow, type ImmersionWindow, type Kpi, type Overview, type Standout,
 } from '../lib/home'
 import { plural } from '../lib/plural'
 import { unmarkedDays } from '../lib/entered'
@@ -48,8 +47,8 @@ function partOfDay(hour: number): string {
 
 /**
  * Home: today's ring and the way into it, the few figures that matter over a
- * chosen stretch set against the stretch before, what stands out, the week,
- * the seals within reach and the latest note. Every part is a way in.
+ * chosen stretch set against the stretch before, what stands out and the
+ * week. Every part is a way in.
  */
 export function Home() {
   usePageTitle('Home')
@@ -82,13 +81,11 @@ export function Home() {
   const stand = useMemo(() => standouts(activities, dayFor, config, over, calendar, win.now, today), [activities, dayFor, config, over, calendar, win, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
   const unmarked = useMemo(() => unmarkedDays(stored, today), [stored, today])
-  const seals = useMemo(() => sealsInReach(badgeHistory(stored, activities, config, today), config, today), [stored, activities, config, today])
   const firstGym = useMemo(() => firstGymDay(stored), [stored])
   const gym = useMemo(
     () => (firstGym ? gymStats(activities, dayFor, rangeDays(win.now), today, firstGym) : null),
     [activities, dayFor, win, today, firstGym],
   )
-  const latest = useMemo(() => [...journal].sort((x, y) => y.at.localeCompare(x.at))[0] ?? null, [journal])
 
   const anything = Object.keys(stored).length > 0 || journal.length > 0
   const when = fromKey(today)
@@ -299,53 +296,6 @@ export function Home() {
         )}
       </section>
 
-      <div className="homePair">
-        <section aria-labelledby="seals-h">
-          <div className="homeBar">
-            <h2 id="seals-h">Seals within reach</h2>
-            <Link className="more" to="/insights?lens=sadhana">All seals</Link>
-          </div>
-          <div className="card2 sealsNear">
-          {seals.length ? (
-            <ul>
-              {seals.map((s) => {
-                const kept = s.currentRun >= s.def.days
-                return (
-                  <li key={s.def.id}>
-                    <span className="disc" aria-hidden="true">{s.def.emoji}</span>
-                    <span className="sn">
-                      <b>{s.def.name}</b>
-                      <small>{kept ? `Kept, ${plural(s.currentRun, 'day')} running` : `${s.currentRun} of ${s.def.days} days: ${s.def.description.toLowerCase()}`}</small>
-                      <span className="sbar" aria-hidden="true"><i style={{ width: `${Math.min(100, (s.currentRun / s.def.days) * 100)}%` }} /></span>
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="cap">No run under way. A seal begins with the first day that qualifies.</p>
-          )}
-          </div>
-        </section>
-
-        <section aria-labelledby="note-h">
-          <div className="homeBar">
-            <h2 id="note-h">The journal</h2>
-            <Link className="more" to="/journal">All notes</Link>
-          </div>
-          <div className="card2 lastNote">
-          {latest ? (
-            <Link className="noteLine" to={`/journal/${latest.id}`}>
-              <small>{formatDay(latest.date, { weekday: 'short', year: undefined })}</small>
-              <span>{latest.title || latest.body.split('\n')[0] || 'Untitled'}</span>
-            </Link>
-          ) : (
-            <p className="cap">Nothing written yet.</p>
-          )}
-          <Link className="btn" to="/journal">Write a note</Link>
-          </div>
-        </section>
-      </div>
     </div>
   )
 }
@@ -642,7 +592,7 @@ function HomeImmersion({ row, parts, win, n, stretch, waking, control }: {
         parts={parts}
         given="given today"
         empty="Nothing given yet today"
-        action={<Link className="btn ghost small" to="/today">Open today</Link>}
+        brief
       >
         <div className="immAvg">
           <p className="immAvgHead">
@@ -711,11 +661,7 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
             </li>
           ))}
         </ul>
-        <div className={o.sadhana.length && o.routine.length ? 'overPair' : 'overPair one'}>
-          <BoxList title="Sādhana, practice by practice" boxes={o.sadhana} stretch={stretch} />
-          <BoxList title="The rest, box by box" boxes={o.routine} stretch={stretch} />
-        </div>
-        <p className="cap boxNote">The arrow is against {stretch}, and the tick is the minimum.{o.shared >= 1 && ` ${hm(o.shared)} a day was done in two boxes at once: each box keeps it, and the total counts it once.`}{o.begunLater && ' A box begun part-way through is averaged from its first day, so it can read higher than its category.'}</p>
+        <p className="cap">The arrow is against {stretch}.{o.shared >= 1 && ` ${hm(o.shared)} a day was done in two boxes at once: each box keeps it, and the total counts it once.`}</p>
       </div>
     </section>
   )
@@ -731,46 +677,6 @@ function Change({ now, before }: { now: number; before: number | null }) {
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d={d > 0 ? 'M6 2 10 8H2z' : 'M6 10 2 4h8z'} /></svg>
       {d > 0 ? '+' : '−'}{hm(Math.abs(d))}
     </small>
-  )
-}
-
-/** How many boxes a list shows before "Show all". */
-const BOXES_SHOWN = 5
-
-function BoxList({ title, boxes }: { title: string; boxes: BoxFigure[]; stretch: string }) {
-  const [all, setAll] = useState(false)
-  if (!boxes.length) return null
-  const shown = all ? boxes : boxes.slice(0, BOXES_SHOWN)
-  const scale = Math.max(1, ...boxes.map((b) => Math.max(b.perDay, b.minimum)))
-  return (
-    <div className="boxList">
-      <h3>{title}</h3>
-      <ul>
-        {shown.map((b) => (
-          <li key={b.activity.id}>
-            <div className="bl1">
-              <span className="bn">{b.activity.name}</span>
-              <b>{hm(b.perDay)}</b>
-              <Change now={b.perDay} before={b.before} />
-            </div>
-            <span className="bar" aria-hidden="true">
-              <i style={{ width: `${(b.perDay / scale) * 100}%`, background: `var(--${b.activity.category})` }} />
-              {b.minimum > 0 && <em style={{ left: `${(b.minimum / scale) * 100}%` }} />}
-            </span>
-            <small className="bl2">
-              {b.askedDays
-                ? `Minimum ${hm(b.minimum)}, met ${b.metDays} of ${plural(b.askedDays, 'day')}`
-                : 'No minimum asked'}
-            </small>
-          </li>
-        ))}
-      </ul>
-      {boxes.length > BOXES_SHOWN && (
-        <button type="button" className="quiet more" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-          {all ? 'Show fewer' : `Show all ${boxes.length}`}
-        </button>
-      )}
-    </div>
   )
 }
 
