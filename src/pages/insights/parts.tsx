@@ -59,7 +59,7 @@ export function Chapter({ id, name, finding, children }: { id: string; name: str
     <Reveal
       className="wide tray chap"
       open={open}
-      onToggle={keep}
+      onPress={keep}
       summary={<><h2>{name}</h2>{' '}<span className="finding">{finding}</span></>}
     >
       <div className="ins inner">{children}</div>
