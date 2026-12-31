@@ -81,7 +81,8 @@ describe('gymStats', () => {
     const days = record({ '2026-12-07': 45, '2026-12-08': 45, '2026-12-09': 45, '2026-12-10': 45, '2026-12-11': 45, '2026-12-12': 45 })
     const s = stats(days, '2026-12-11', TODAY)
     expect(s.current).toBe(6)
-    expect(s.longest).toBe(2)
+    // The longest is never shorter than the run going on now.
+    expect(s.longest).toBe(6)
   })
 
   it('groups weeks from Monday and weekdays from Monday', () => {

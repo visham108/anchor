@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  blankDay, target, mins, met, prog, budget, extra, logged, toward,
+  blankDay, target, mins, met, budget, toward,
   openMinutes, isTracked, isOffDay, givenMinutes, withMinutes, withProgram, byCategory,
   withJapaRounds, withJapaMinutes, roundsForMinutes, exactMinutes,
 } from '../../src/lib/day'
@@ -85,19 +85,25 @@ describe('non-work days', () => {
 describe('progress against a minimum', () => {
   const hear = acts.find((a) => a.id === 'hear')!
 
-  it('caps progress at the minimum', () => {
+  it('meets a minimum with time over it', () => {
     const d = day({ log: { hear: 90 * 60 } })
     expect(mins(hear, d)).toBe(90)
-    expect(prog(hear, d, cfg)).toBe(1)
     expect(met(hear, d, cfg)).toBe(true)
   })
 
   it('counts time over the minimum as beyond, not toward', () => {
     const d = day({ log: { hear: 50 * 60 } })
     expect(toward(acts, d, cfg)).toBe(30)
-    expect(extra(acts, d, cfg)).toBe(20)
-    expect(logged(acts, d)).toBe(50)
     expect(openMinutes(acts, d, cfg)).toBe(650 - 30)
+  })
+
+  it('reads japa from its rounds, so a new pace in Settings never unmeets a day kept in full', () => {
+    const japa = acts.find((a) => a.id === 'japa')!
+    const kept = withJapaRounds(day(), 16, { ...cfg, minutesPerRound: 7.5 })
+    const slower = { ...cfg, minutesPerRound: 8 }
+    expect(met(japa, kept, slower)).toBe(true)
+    expect(toward(acts, kept, slower)).toBe(128)
+    expect(exactMinutes('japa', kept, slower)).toBe(128)
   })
 
   it('never counts an off box as met', () => {
@@ -215,12 +221,12 @@ describe('japa: the box and the rounds are one answer', () => {
     const d = withJapaRounds(d0, 17, cfg)
     expect(d.japaRounds).toBe(17)
     expect(d.log.japa).toBe(17 * 450)
-    expect(exactMinutes('japa', d)).toBe(127.5)
+    expect(exactMinutes('japa', d, cfg)).toBe(127.5)
   })
 
   it('minutes in the box become the nearest whole round', () => {
     expect(withJapaMinutes(d0, 100, cfg).japaRounds).toBe(13)
-    expect(exactMinutes('japa', withJapaMinutes(d0, 100, cfg))).toBe(97.5)
+    expect(exactMinutes('japa', withJapaMinutes(d0, 100, cfg), cfg)).toBe(97.5)
     expect(withJapaMinutes(d0, 120, cfg).japaRounds).toBe(16)
     expect(withJapaMinutes(d0, 3, cfg).japaRounds).toBe(0)
     expect(roundsForMinutes(187.5, cfg)).toBe(25)

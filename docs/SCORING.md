@@ -165,15 +165,26 @@ An average can treat a day that was not filled in as zero or leave it out. Each
 screen says which it does.
 
 - **Home** counts it as zero, for every figure under *At a glance*, *Immersion*
-  and *Where the day goes*. A single box is averaged, and its minimum asked
-  for, from the first day it ever held time.
+  and *Where the day goes*. A box named as new is averaged, and any box's
+  minimum asked for, from the first day it ever held time.
 - **Sādhana** counts it as zero, as the old app did, and wake, sleep and japa rounds are reported as
   medians over logged days only — sleep times before noon shifted a day forward
   first, so 00:30 reads as a late night.
-- **Day** follows the Timebox spec: only the days filled in, today excluded.
+- **Day** counts it as zero too, so its time given, sādhana and shares are
+  Home's. Only the *typical day* is the middle of the days filled in.
 - **Catch up** asks every past day for its minimum, from the first day a box
   held time, filled in or not. Days missed in a row are counted back as far as
   they go, even past the start of the range; a day with any time is not missed.
+
+Runs — japa, bloops, and each habit's — are followed back through the whole
+record, whatever range is on screen.
+
+A night is a bedtime and the next waking, 2 to 14 hours apart; anything else is
+taken for a slip in the entry and left out everywhere. Home shows the middle
+night, and Insights the average one.
+
+Time done in two boxes at once counts in full in each, and once in the time
+given. Sādhana is never more than the time given.
 
 A minimum is met by the whole minute on both sides, everywhere: 25 rounds are
 187.5 minutes, read as 188, which is what Ekādaśī asks.

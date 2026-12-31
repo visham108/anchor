@@ -7,7 +7,7 @@ import {
   scoreWake, scoreSleep, scoreMinutes, scoreSeva,
   scoreMorningProgram, scoreInputs,
 } from '../../src/lib/sadhana/scoring'
-import { immersionPct } from '../../src/lib/sadhana/immersion'
+import { sadhanaMinutes } from '../../src/lib/sadhana/immersion'
 import { DEFAULT_CONFIG } from '../../src/lib/types'
 
 /**
@@ -107,12 +107,12 @@ describe('sādhana export replay', () => {
       const r = rows[i]
       // The old export has no ārati or śloka column, so on these days the
       // only spiritual minutes are the three it did record.
-      const pct = immersionPct({
+      const pct = (sadhanaMinutes({
         japaRounds: day.japaRounds,
         spiritualMinutes:
           Number(r.hearing_minutes) + Number(r.reading_minutes) + Number(r.seva_minutes),
         minutesPerRound: DEFAULT_CONFIG.minutesPerRound,
-      })
+      }) / 1440) * 100
       // The old app added 45 minutes each for Maṅgala Ārati and Guru Pūjā.
       // Anchor leaves the morning program to the score, so that allowance is
       // the whole difference: put it back and the old figure returns.

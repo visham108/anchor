@@ -233,7 +233,7 @@ function gutter(labels: string[]): number {
  * A line over dates. Gaps in the data stay gaps — a missing day is not joined
  * across, because a joined line would claim something that was never recorded.
  */
-export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes, xLabel, tipLabel, marks, dots }: {
+export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes, xLabel, tipLabel, marks, average, dots }: {
   series: Series[]
   format: (v: number) => string
   max?: number
@@ -252,6 +252,11 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   tipLabel?: (x: string) => string
   /** The id of a series whose highest and lowest points, and mean, are marked. */
   marks?: string
+  /**
+   * The marked series' average, worked out over the days themselves. Without
+   * it the points are averaged, which weighs a two-day week like a whole one.
+   */
+  average?: number | null
   /** Draws every point, for a line of few of them. */
   dots?: boolean
 }) {
@@ -288,7 +293,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   const ex = marked
     ? {
         ...extremes(marked.points.map((p) => (drawn(marked, p) ? p.y : null))),
-        mean: extremes(marked.points.map((p) => (unfinished(marked, p.x) ? null : p.y))).mean,
+        mean: average !== undefined ? average : extremes(marked.points.map((p) => (unfinished(marked, p.x) ? null : p.y))).mean,
       }
     : null
 
@@ -620,12 +625,21 @@ export interface Part {
  * One whole, split into its parts. The share is printed inside a block only
  * when it fits; the legend and the table carry the rest.
  */
-export function SplitBar({ parts, format }: { parts: Part[]; format: (v: number) => string }) {
+export function SplitBar({ parts, of, format }: {
+  parts: Part[]
+  /**
+   * What the shares are of, when that is not the parts added up: time held by
+   * two parts at once is counted once in it, so the shares pass 100 together.
+   */
+  of?: number
+  format: (v: number) => string
+}) {
   const [focus, setFocus] = useState<string | null>(null)
   const total = parts.reduce((s, p) => s + p.value, 0)
   const live = parts.filter((p) => p.value > 0)
-  // Shares that add up to 100, keyed by part.
-  const pc = new Map(parts.map((p, i) => [p.key, shares(parts.map((x) => x.value))[i] ?? 0]))
+  // The first part's share is its plain rounding, as it is said elsewhere; the rest bring it to 100.
+  const whole = shares(parts.map((x) => x.value), 0)
+  const pc = new Map(parts.map((p, i) => [p.key, of ? Math.round((p.value / of) * 100) : whole[i] ?? 0]))
 
   if (!total) return <p className="empty">Nothing logged in this range.</p>
 

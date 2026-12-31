@@ -1,5 +1,6 @@
 import { CATEGORIES, type Activity, type CategoryKey, type Config, type Day } from '../types'
 import { toMinutes } from '../date'
+import { minutesReader, toward } from '../day'
 
 /** Japa is counted from its rounds, so its box must not be counted again. */
 const JAPA_ID = 'japa'
@@ -64,12 +65,6 @@ export function immersionBase(day: Day, config: Config): number {
   return config.immersionBasis === 'waking' ? (wakingMinutes(day) ?? MINUTES_IN_DAY) : MINUTES_IN_DAY
 }
 
-/** Percentage of the base given to sādhana. */
-export function immersionPct(input: ImmersionInputs, denominator: number = MINUTES_IN_DAY): number {
-  if (denominator <= 0) return 0
-  return (sadhanaMinutes(input) / denominator) * 100
-}
-
 /** A day's inputs, read the one way both Today and Insights read them. */
 export function immersionInputs(
   day: Day,
@@ -79,9 +74,17 @@ export function immersionInputs(
 ): ImmersionInputs {
   return {
     japaRounds: day.japaRounds,
-    spiritualMinutes: spiritualMinutes(activities, minutesOf),
+    // Japa kept in minutes, with no rounds entered, is japa all the same.
+    spiritualMinutes: spiritualMinutes(activities, minutesOf)
+      + (day.japaRounds == null ? japaGiven(day, config, minutesOf, activities) : 0),
     minutesPerRound: config.minutesPerRound,
   }
+}
+
+/** Japa's minutes on a day: from its rounds when they are known, else from its box. */
+export function japaGiven(day: Day, config: Config, minutesOf: (id: string) => number, activities: Activity[]): number {
+  if (day.japaRounds != null) return day.japaRounds * config.minutesPerRound
+  return activities.some((a) => a.enabled && a.id === JAPA_ID) ? minutesOf(JAPA_ID) : 0
 }
 
 /**
@@ -99,11 +102,7 @@ export function boxMinutes(
   const out = activities
     .filter((a) => a.enabled && a.id !== JAPA_ID)
     .map((a) => ({ id: a.id, minutes: minutesOf(a.id) }))
-  const japaOn = activities.some((a) => a.enabled && a.id === JAPA_ID)
-  const japa = day.japaRounds != null
-    ? day.japaRounds * config.minutesPerRound
-    : japaOn ? minutesOf(JAPA_ID) : 0
-  out.push({ id: JAPA_ID, minutes: japa })
+  out.push({ id: JAPA_ID, minutes: japaGiven(day, config, minutesOf, activities) })
   return out.filter((b) => b.minutes > 0)
 }
 
@@ -140,9 +139,7 @@ export function overlapMinutes(
  * The time given: every counted box (see boxMinutes), with time spent in two
  * boxes at once counted once (see overlapMinutes).
  *
- * Sādhana minutes are a part of this, never more than it: the boxes they come
- * from are counted here too, and a sādhana box done alongside another still
- * holds all its own minutes for sādhana.
+ * Sādhana is a part of this, never more than it (see sadhanaOfDay).
  */
 export function routineMinutes(
   day: Day,
@@ -152,6 +149,35 @@ export function routineMinutes(
 ): number {
   const sum = boxMinutes(day, config, minutesOf, activities).reduce((t, b) => t + b.minutes, 0)
   return sum - overlapMinutes(day, config, minutesOf, activities)
+}
+
+/**
+ * The day's sādhana, as every page counts it: japa and every other spiritual
+ * box in full, also when done alongside the gym or work. Two spiritual boxes
+ * done at once are still one stretch of time, so it is never more than the
+ * time given.
+ */
+export function sadhanaOfDay(
+  day: Day,
+  config: Config,
+  minutesOf: (id: string) => number,
+  activities: Activity[],
+): number {
+  return Math.min(
+    sadhanaMinutes(immersionInputs(day, config, minutesOf, activities)),
+    routineMinutes(day, config, minutesOf, activities),
+  )
+}
+
+/**
+ * The time given on a day, and how much of it went beyond the minimums, for
+ * the line and the rings alike. What is beyond is all that did not go toward
+ * a minimum, boxes resting that day included. Shared time comes out of it,
+ * since each box still meets its minimum with all of its own minutes.
+ */
+export function dayGiven(activities: Activity[], day: Day, config: Config): { given: number; beyond: number } {
+  const given = routineMinutes(day, config, minutesReader(activities, day), activities)
+  return { given, beyond: Math.max(0, given - toward(activities, day, config)) }
 }
 
 /** What share of the time given was sādhana, 0–1, or null when nothing was given. */
@@ -240,18 +266,13 @@ export function immersionParts(
     ({ id, name, minutes, parallel: parallelPart(day, id, minutes) })
   const japaBox = ordered.find((a) => a.id === JAPA_ID)
   const sadhana: ImmersionPart[] = []
-  if (day.japaRounds != null) {
-    sadhana.push(part(JAPA_ID, japaBox?.name ?? 'Japa', day.japaRounds * config.minutesPerRound))
-  }
+  sadhana.push(part(JAPA_ID, japaBox?.name ?? 'Japa', japaGiven(day, config, minutesOf, activities)))
   for (const a of spiritualBoxes(ordered)) sadhana.push(part(a.id, a.name, minutesOf(a.id)))
 
-  // Everything else that routineMinutes counts. A japa box kept in minutes
-  // with no rounds set is counted there but not in sādhana, so it sits here.
+  // Everything else that routineMinutes counts.
   const others = ordered.filter((a) => a.enabled && a.category !== 's')
-  const strayJapa = day.japaRounds == null && japaBox?.enabled ? minutesOf(JAPA_ID) : 0
   const groups = new Map<CategoryKey, ImmersionPart[]>()
   const add = (key: CategoryKey, part: ImmersionPart) => groups.set(key, [...(groups.get(key) ?? []), part])
-  if (strayJapa > 0 && japaBox) add(japaBox.category, part(JAPA_ID, japaBox.name, strayJapa))
   for (const a of others) {
     if (a.id === JAPA_ID) continue
     add(a.category, part(a.id, a.name, minutesOf(a.id)))

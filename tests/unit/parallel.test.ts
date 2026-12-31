@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blankDay, minutesReader, withMinutes, withParallel } from '../../src/lib/day'
 import { safeParallel } from '../../src/lib/limits'
-import { engagedPerDay } from '../../src/lib/insights/boxes'
-import { resolveRange } from '../../src/lib/insights/range'
 import { dayRows } from '../../src/lib/insights/routine'
 import {
   immersionParts, immersionSplit, overlapMinutes, parallelPart, routineMinutes, sadhanaMinutes, spiritualMinutes,
@@ -100,10 +98,5 @@ describe('time done in parallel', () => {
     const [row] = dayRows(boxes, lookup, config, ['2026-12-10'], '2026-12-21')
     expect(row).toMatchObject({ minutes: 180, spiritual: 170, rest: 10, shared: 50 })
     expect(row!.byBox).toMatchObject({ hear: 50, gym: 60, japa: 120 })
-
-    const totals = engagedPerDay(boxes, lookup, config, resolveRange('7', '2026-12-13'), '2026-12-13')
-    const tenth = totals.find((t) => t.date === '2026-12-10')!
-    // Japa here is its box's minutes (none logged), so the day is hearing and gym, shared once.
-    expect(tenth.minutes).toBe(60)
   })
 })

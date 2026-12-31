@@ -1,7 +1,7 @@
 import type { Activity, Config, Day } from '../types'
-import { toMinutes, fromMinutes } from '../date'
+import { addDays, toMinutes, fromMinutes } from '../date'
 import { isTracked, japaRoundTarget, minutesReader } from '../day'
-import { immersionBase, immersionInputs, immersionPct, routineMinutes, sadhanaMinutes, spiritualBoxes } from '../sadhana/immersion'
+import { immersionBase, japaGiven, routineMinutes, sadhanaOfDay, spiritualBoxes } from '../sadhana/immersion'
 import { scoreDay, type DayScore, type ScoreComponent } from '../sadhana/scoring'
 import type { Range } from './range'
 import { rangeDays } from './range'
@@ -23,13 +23,13 @@ export interface SadhanaRow {
   totalMinutes: number
   /** What both immersions are a share of, in minutes. */
   base: number
-  /** Japa's minutes, from its rounds. */
-  japaMinutes: number
   rounds: number | null
   roundTarget: number
   wakeMinutes: number | null
   /** Minutes past midnight, shifted past 24h for a night that ran over. */
   sleepMinutes: number | null
+  /** The bedtime of the night before, on the same clock: the night this waking ended. */
+  bedBefore: number | null
   hearing: number
   reading: number
   seva: number
@@ -53,6 +53,31 @@ export function nightMinutes(sleepAt: string | null): number | null {
   return m < 12 * 60 ? m + 24 * 60 : m
 }
 
+/** Nights shorter or longer than these are a slip of the pen, not a night. */
+const NIGHT_MIN = 2 * 60
+const NIGHT_MAX = 14 * 60
+
+/**
+ * Minutes asleep, from a bedtime (see nightMinutes) to the next morning's
+ * waking. Null when either is missing, or when the two cannot be one night.
+ * Every page reads a night through this, so they count the same nights.
+ */
+export function nightLength(bed: number | null, wake: number | null): number | null {
+  if (bed == null || wake == null) return null
+  const m = wake + 24 * 60 - bed
+  return m >= NIGHT_MIN && m <= NIGHT_MAX ? m : null
+}
+
+/**
+ * Minutes given as a share of the time they could have been given in, over
+ * several days: the sums divided, not the days' percentages averaged, so a
+ * short waking day weighs no more than its hours.
+ */
+export function shareOfBase(rows: SadhanaRow[], pick: (r: SadhanaRow) => number): number {
+  const base = rows.reduce((s, r) => s + r.base, 0)
+  return base > 0 ? (rows.reduce((s, r) => s + (r.logged ? pick(r) : 0), 0) / base) * 100 : 0
+}
+
 export function sadhanaSeries(
   activities: Activity[],
   dayFor: (date: string) => Day,
@@ -67,27 +92,26 @@ export function sadhanaSeries(
   return rangeDays(range).map((date) => {
     const day = dayFor(date)
     const get = minutesOf(day)
-    const given = immersionInputs(day, config, get, live)
+    const sadhana = sadhanaOfDay(day, config, get, live)
     const base = immersionBase(day, config)
     const total = routineMinutes(day, config, get, live)
-    const japaMinutes = (day.japaRounds ?? 0) * config.minutesPerRound
-    const practice: Record<string, number> = { japa: japaMinutes }
+    const practice: Record<string, number> = { japa: japaGiven(day, config, get, live) }
     for (const a of others) practice[a.id] = get(a.id)
     return {
       date,
       isToday: date === today,
       logged: isTracked(day),
       score: scoreDay(day, config, get),
-      immersion: immersionPct(given, base),
-      immersionMinutes: sadhanaMinutes(given),
+      immersion: base > 0 ? (sadhana / base) * 100 : 0,
+      immersionMinutes: sadhana,
       totalImmersion: base > 0 ? (total / base) * 100 : 0,
       totalMinutes: total,
       base,
-      japaMinutes,
       rounds: day.japaRounds,
       roundTarget: japaRoundTarget(day, config),
       wakeMinutes: toMinutes(day.wakeAt),
       sleepMinutes: nightMinutes(day.sleepAt),
+      bedBefore: nightMinutes(dayFor(addDays(date, -1)).sleepAt),
       hearing: get('hear'),
       reading: get('read'),
       seva: get('seva'),
@@ -154,7 +178,7 @@ export function sadhanaSummary(rows: SadhanaRow[]): SadhanaSummary {
     meanReading: meanOf((r) => r.reading),
     meanSeva: meanOf((r) => r.seva),
     meanProgram: component.morningProgram,
-    meanImmersion: meanOf((r) => (r.logged ? r.immersion : 0)),
+    meanImmersion: shareOfBase(past, (r) => r.immersionMinutes),
     medianWake: wake == null ? null : fromMinutes(wake),
     medianSleep: sleep == null ? null : fromMinutes(sleep),
     medianRounds: median(logged.map((r) => r.rounds).filter((v): v is number => v != null)),
@@ -225,8 +249,8 @@ export function sadhanaBuckets(rows: SadhanaRow[], grain: Grain): SadhanaBucket[
       loggedDays: rs.filter((r) => r.logged).length,
       hasToday: rs.some((r) => r.isToday),
       score: meanOf((r) => (r.logged ? r.score.overall ?? 0 : 0)),
-      immersion: meanOf((r) => (r.logged ? r.immersion : 0)),
-      totalImmersion: meanOf((r) => (r.logged ? r.totalImmersion : 0)),
+      immersion: shareOfBase(rs, (r) => r.immersionMinutes),
+      totalImmersion: shareOfBase(rs, (r) => r.totalMinutes),
       rounds: withRounds.length ? withRounds.reduce((s, r) => s + (r.rounds ?? 0), 0) / withRounds.length : null,
       roundTarget: meanOf((r) => r.roundTarget),
       bloops: rs.filter((r) => r.logged && r.blooped).length,

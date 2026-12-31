@@ -67,10 +67,6 @@ export function Chapter({ id, name, finding, children }: { id: string; name: str
   )
 }
 
-export function daysWord(n: number): string {
-  return `${n} ${n === 1 ? 'day' : 'days'}`
-}
-
 export function ago(n: number): string {
   return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`
 }
@@ -80,7 +76,7 @@ export const pc = (v: number | null) => (v == null ? '—' : `${Math.round(v)}%`
 /** One box: its name, a bar on a scale shared with its neighbours, its day and its share. */
 export function BoxBar({ a, v, top, share }: { a: Pick<Activity, 'name' | 'category'>; v: number; top: number; share: number }) {
   return (
-    <div className="bx" title={`${a.name}: ${hm(v)} a recorded day`}>
+    <div className="bx" title={`${a.name}: ${hm(v)} a day`}>
       <span className="nm">{a.name}</span>
       <span className="bt"><i style={{ width: `${(v / top) * 100}%`, background: `var(--${a.category})` }} /></span>
       <span className="v">{hm(v)}</span>
@@ -92,7 +88,7 @@ export function BoxBar({ a, v, top, share }: { a: Pick<Activity, 'name' | 'categ
 /** The spiritual boxes, or the rest, gone quiet for three days or more, longest first. */
 function quiet(habits: Habit[]): Habit[] {
   return habits
-    .filter((h) => h.since && h.daysSince != null && h.daysSince >= 3)
+    .filter((h) => h.daysSince != null && h.daysSince >= 3)
     .sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0))
 }
 
@@ -109,7 +105,8 @@ export function habitsTitle(habits: Habit[], rangeLabel: string, what: string): 
  */
 export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit[]; from: string; rangeLabel: string; what: string }) {
   const used = habits.filter((h) => h.since)
-  const unused = habits.filter((h) => !h.since)
+  // One used before the range is named above, with how long ago; these were never used at all.
+  const unused = habits.filter((h) => !h.since && h.lastDone == null)
   const slipping = quiet(habits)
   const order = used.slice().sort((a, b) => (b.daysSince ?? 0) - (a.daysSince ?? 0) || (b.perWeek ?? 0) - (a.perWeek ?? 0))
   if (!habits.length) return null
@@ -117,7 +114,7 @@ export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit
     <Figure
       wide
       title={habitsTitle(habits, rangeLabel, what)}
-      note="A habit here is a box done at all, not done to its minimum. A rest day does not break a run; a day without it when it was asked for does. Rates count from the day each box began."
+      note="A habit here is a box done at all, not done to its minimum. A rest day does not break a run; a day without it when it was asked for does. Rates count from the day each box began in the range; runs are read over the whole record."
       tableLabel="Show each habit"
       table={used.length > 0 && (
         <div className="habits">
@@ -129,7 +126,7 @@ export function HabitsFigure({ habits, from, rangeLabel, what }: { habits: Habit
         <p className="cap later">Quiet for three days or more: {slipping.slice(1).map((h) => `${h.activity.name}, ${h.daysSince} days`).join('; ')}.</p>
       )}
       {unused.length > 0 && (
-        <p className="cap later">Not used in {rangeLabel}: {unused.map((h) => h.activity.name).join(', ')}.</p>
+        <p className="cap later">Not used yet: {unused.map((h) => h.activity.name).join(', ')}.</p>
       )}
     </Figure>
   )

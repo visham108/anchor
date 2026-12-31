@@ -3,7 +3,7 @@ import { blankDay } from '../../src/lib/day'
 import { keysBetween } from '../../src/lib/date'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
 import {
-  dayRows, habits, typicalDay, whatChanged, windowBefore,
+  dayRows, habits, recordRows, typicalDay, whatChanged, windowBefore,
 } from '../../src/lib/insights/routine'
 
 const TODAY = '2026-12-10'
@@ -46,7 +46,7 @@ describe('what changed', () => {
     expect(windowBefore(keysBetween('2026-12-01', '2026-12-05'), TODAY)).toHaveLength(5)
   })
 
-  it('sets a recorded day now against one before, box by box, and names a new box', () => {
+  it('sets an average day now against one before, box by box, and names a new box', () => {
     const entries: Record<string, Partial<Day>> = {
       '2026-11-28': { log: log({ read: 60 }) },
       '2026-11-29': { log: log({ read: 60, hear: 30 }) },
@@ -55,12 +55,13 @@ describe('what changed', () => {
     const now = dayRows(live, lookup(entries), DEFAULT_CONFIG, dates, TODAY)
     const before = dayRows(live, lookup(entries), DEFAULT_CONFIG, windowBefore(dates, TODAY), TODAY)
     const c = whatChanged(live, now, before)!
-    expect(c.now).toBe(150)
-    expect(c.before).toBe(75)
-    expect(c.boxes[0]).toMatchObject({ now: 120, before: 0, delta: 120, isNew: true })
+    // Six past days on each side, one not filled in counting as nothing.
+    expect(c.now).toBe(150 / 6)
+    expect(c.before).toBe(150 / 6)
+    expect(c.boxes[0]).toMatchObject({ now: 20, before: 0, delta: 20, isNew: true })
     expect(c.boxes[0]!.activity.id).toBe('study')
     const read = c.boxes.find((b) => b.activity.id === 'read')!
-    expect(read.delta).toBe(-30)
+    expect(read.delta).toBe(30 / 6 - 120 / 6)
     expect(c.boxes.at(-1)!.activity.id).toBe('read')
   })
 
@@ -84,7 +85,8 @@ describe('habits', () => {
       '2026-12-08': { log: log({ gym: 30 }) },
       '2026-12-09': { log: log({ read: 30 }) },
     }
-    const h = habits(live, dayRows(live, lookup(entries), DEFAULT_CONFIG, dates, TODAY), TODAY).find((x) => x.activity.id === 'gym')!
+    const rows = dayRows(live, lookup(entries), DEFAULT_CONFIG, dates, TODAY)
+    const h = habits(live, rows, TODAY, rows).find((x) => x.activity.id === 'gym')!
     expect(h.since).toBe('2026-12-03')
     expect(h.doneDays).toBe(5)
     expect(h.longest).toBe(3)
@@ -102,12 +104,27 @@ describe('habits', () => {
       '2026-12-08': { gymOff: true, log: log({ read: 20 }) },
       '2026-12-09': { log: log({ gym: 30 }) },
     }
-    const h = habits(live, dayRows(live, lookup(entries), DEFAULT_CONFIG, dates, TODAY), TODAY).find((x) => x.activity.id === 'gym')!
+    const rows = dayRows(live, lookup(entries), DEFAULT_CONFIG, dates, TODAY)
+    const h = habits(live, rows, TODAY, rows).find((x) => x.activity.id === 'gym')!
     expect(h.current).toBe(2)
   })
 
+  it('reads the runs and the last time over the whole record, whatever the range', () => {
+    const entries: Record<string, Partial<Day>> = { '2026-10-01': { log: log({ teach: 20 }) } }
+    for (const d of keysBetween('2026-11-01', '2026-12-09')) entries[d] = { log: log({ read: 30 }) }
+    const stored = Object.fromEntries(Object.entries(entries).map(([d, e]) => [d, { ...blankDay(d), ...e }]))
+    const rows = dayRows(live, lookup(entries), DEFAULT_CONFIG, keysBetween('2026-12-03', TODAY), TODAY)
+    const all = habits(live, rows, TODAY, recordRows(live, stored, lookup(entries), DEFAULT_CONFIG, TODAY))
+    const read = all.find((x) => x.activity.id === 'read')!
+    expect(read).toMatchObject({ doneDays: 7, current: 39, longest: 39, daysSince: 1 })
+    // Not used in the range at all, and still known to have been left 70 days ago.
+    expect(all.find((x) => x.activity.id === 'teach')).toMatchObject({ since: null, daysSince: 70 })
+    expect(recordRows(live, {}, lookup({}), DEFAULT_CONFIG, TODAY)).toEqual([])
+  })
+
   it('has nothing to say of a box never used in range', () => {
-    const h = habits(live, dayRows(live, lookup({}), DEFAULT_CONFIG, dates, TODAY), TODAY).find((x) => x.activity.id === 'teach')!
+    const rows = dayRows(live, lookup({}), DEFAULT_CONFIG, dates, TODAY)
+    const h = habits(live, rows, TODAY, rows).find((x) => x.activity.id === 'teach')!
     expect(h).toMatchObject({ since: null, doneDays: 0, perWeek: null, lastDone: null, daysSince: null })
   })
 })

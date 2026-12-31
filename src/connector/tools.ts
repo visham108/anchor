@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { CATEGORIES } from '../lib/types'
 import { addDays, formatDay, hm, isDayKey, isTime } from '../lib/date'
 import {
-  BOX_MAX_MINUTES, JAPA_ID, givenMinutes, isLocked, isOffDay, isTracked, japaRoundTarget, logged, minutesReader, target,
+  BOX_MAX_MINUTES, JAPA_ID, givenMinutes, isLocked, isOffDay, isTracked, japaRoundTarget, minutesReader, target,
   withJapaMinutes, withJapaRounds, withMinutes, withParallel, withProgram,
 } from '../lib/day'
 import { bloopStatus, clockOf, kpis, lastBloopSaid, overview } from '../lib/home'
@@ -10,7 +10,7 @@ import { sadhanaSeries } from '../lib/insights/sadhana'
 import { boxLedgers, extraWord, todaysExtras } from '../lib/insights/catchup'
 import { resolveRange, type Range } from '../lib/insights/range'
 import { scoreDay } from '../lib/sadhana/scoring'
-import { immersionParts } from '../lib/sadhana/immersion'
+import { dayGiven, immersionParts } from '../lib/sadhana/immersion'
 import { extractTags, normalTag } from '../lib/journal'
 import { LIMITS, isUuid, safeTags } from '../lib/limits'
 import { unmarkedDays } from '../lib/entered'
@@ -52,7 +52,7 @@ export function describeDay(r: RecordView, date: string, access: Access) {
     ekadasi: day.type === 'ek',
     work_day: !isOffDay(day, r.config),
     sadhana_score_out_of_100: score == null ? null : Math.round(score),
-    time_given: hm(Math.max(0, logged(live, day) - parts.overlap)),
+    time_given: hm(dayGiven(live, day, r.config).given),
     minimums_met: `${boxes.filter((b) => b.met).length} of ${boxes.filter((b) => b.met != null).length}`,
     japa_rounds: day.japaRounds,
     japa_rounds_target: japaRoundTarget(day, r.config),

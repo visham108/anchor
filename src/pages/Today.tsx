@@ -11,10 +11,10 @@ import { Thread } from '../components/Thread'
 import { Fold } from '../components/Fold'
 import { addDays, formatDay, fromKey, hm, isDayKey, timeOfDay } from '../lib/date'
 import {
-  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, isLocked, isOffDay, logged, mins, minutesReader, openMinutes, roundsForMinutes,
-  target, toward, withJapaMinutes, withMinutes, withParallel, withProgram,
+  BOX_MAX_MINUTES, JAPA_ID, exactMinutes, givenMinutes, isLocked, isOffDay, minutesReader, openMinutes, roundsForMinutes,
+  target, withJapaMinutes, withMinutes, withParallel, withProgram,
 } from '../lib/day'
-import { immersionBase, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes, spiritualMinutes } from '../lib/sadhana/immersion'
+import { dayGiven, immersionBase, immersionParts, immersionSplit, sadhanaOfDay } from '../lib/sadhana/immersion'
 import { ImmersionBar } from '../components/ImmersionBar'
 import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
@@ -111,25 +111,14 @@ export function Today() {
   )
 
   const score = useMemo(() => scoreDay(day, config, minutesOf), [day, config, minutesOf])
-  const spiritual = spiritualMinutes(boxes, minutesOf)
-  const routineTotal = routineMinutes(day, config, minutesOf, boxes)
+  // What was given, and the part of it beyond the minimums: the ring reads the same two.
+  const { given: engaged, beyond } = dayGiven(boxes, day, config)
   const immBase = immersionBase(day, config)
-  const imm = immersionSplit(
-    sadhanaMinutes({ japaRounds: day.japaRounds, spiritualMinutes: spiritual, minutesPerRound: config.minutesPerRound }),
-    routineTotal,
-    immBase,
-  )
+  const imm = immersionSplit(sadhanaOfDay(day, config, minutesOf, boxes), engaged, immBase)
   const immParts = immersionParts(day, config, minutesOf, boxes)
   const open = openMinutes(boxes, day, config)
   // Time spent in two boxes at once is counted once in what was given.
   const shared = immParts.overlap
-  const engaged = Math.max(0, logged(boxes, day) - shared)
-  // What was given splits exactly in two: the part that went toward a
-  // minimum, and the rest, which is beyond — boxes resting today included.
-  // Shared time comes out of what is beyond: each box still meets its
-  // minimum with all of its own minutes.
-  const towardMin = Math.min(engaged, toward(boxes, day, config))
-  const beyond = Math.max(0, engaged - towardMin)
   const asked = boxes.filter((a) => target(a, day, config) > 0)
   // The heading follows the day's own type: a calendar Ekādaśī switched to a
   // regular day has none, and one marked by hand has one, with the
@@ -513,7 +502,7 @@ function Entry({
   extra: number
 }) {
   const t = target(a, day, config)
-  const m = mins(a, day)
+  const m = givenMinutes(a, day, config)
   const over = Math.max(0, m - t)
   const resting = t === 0
   const complete = !resting && m >= t
@@ -525,7 +514,7 @@ function Entry({
   // The thread ends half as far again as the minimum; these go on past it.
   const stepBy = japa ? perRound : 5
   const stepSays = japa ? '1 round' : '5 minutes'
-  const given = japa ? exactMinutes(a.id, day) : m
+  const given = japa ? exactMinutes(a.id, day, config) : m
 
   // Time in this box spent alongside another: all of it, or so many minutes.
   const par = day.parallel?.[a.id]
@@ -571,7 +560,7 @@ function Entry({
           id={`box-${a.id}`}
           className="eIn"
           label={`${a.name} minutes`}
-          value={japa ? Number(exactMinutes(a.id, day).toFixed(2)) : m}
+          value={japa ? Number(given.toFixed(2)) : m}
           max={BOX_MAX_MINUTES}
           step={japa ? perRound : 5}
           snap={japa ? (n) => roundsForMinutes(n, config) * perRound : undefined}

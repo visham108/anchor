@@ -155,7 +155,7 @@ export function Insights() {
           </div>
         )}
         <p className="lensNote">
-          {state.lens === 'day' && 'Sādhana beside the rest: work, family, body and projects. Averages are over the days filled in; today is shown but never counted.'}
+          {state.lens === 'day' && 'Sādhana beside the rest: work, family, body and projects. Every past day counts, one not filled in as zero. Today is shown but never counted.'}
           {state.lens === 'sadhana' && 'Every past day counts, one not filled in as zero. Today is shown but never counted.'}
           {state.lens === 'catchup' && 'Where each box stands against what was asked.'}
           {state.lens === 'gym' && 'How steady the gym is: every day not marked a rest day is a planned day.'}

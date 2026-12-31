@@ -83,15 +83,9 @@ export function minutesReader(activities: Activity[], day: Day): (id: string) =>
   }
 }
 
-/** Progress toward the minimum, capped at 1. */
-export function prog(activity: Activity, day: Day, config: Config): number {
-  const t = target(activity, day, config)
-  return t ? Math.min(1, mins(activity, day) / t) : 0
-}
-
 export function met(activity: Activity, day: Day, config: Config): boolean {
   const t = target(activity, day, config)
-  return t > 0 && mins(activity, day) >= t
+  return t > 0 && givenMinutes(activity, day, config) >= t
 }
 
 /** Sum of every active minimum: the day's budget. */
@@ -99,27 +93,14 @@ export function budget(activities: Activity[], day: Day, config: Config): number
   return activities.reduce((s, a) => s + target(a, day, config), 0)
 }
 
-/** Minutes beyond the minimums, summed across boxes. */
-export function extra(activities: Activity[], day: Day, config: Config): number {
-  return activities.reduce((s, a) => {
-    const t = target(a, day, config)
-    return s + (t ? Math.max(0, mins(a, day) - t) : 0)
-  }, 0)
-}
-
-/** Total minutes engaged across enabled boxes, minimums or not. */
-export function logged(activities: Activity[], day: Day): number {
-  return activities.reduce((s, a) => s + (a.enabled ? mins(a, day) : 0), 0)
-}
-
 /** Minutes that counted toward a minimum (engaged, less the overflow). */
 export function toward(activities: Activity[], day: Day, config: Config): number {
-  return activities.reduce((s, a) => s + Math.min(mins(a, day), target(a, day, config)), 0)
+  return activities.reduce((s, a) => s + Math.min(givenMinutes(a, day, config), target(a, day, config)), 0)
 }
 
 /** Minutes still open across all minimums. */
 export function openMinutes(activities: Activity[], day: Day, config: Config): number {
-  return activities.reduce((s, a) => s + Math.max(0, target(a, day, config) - mins(a, day)), 0)
+  return activities.reduce((s, a) => s + Math.max(0, target(a, day, config) - givenMinutes(a, day, config)), 0)
 }
 
 /** A day is tracked once anything at all has been logged against it. */
@@ -203,8 +184,9 @@ export function withJapaMinutes(day: Day, minutes: number, config: Config): Day 
   return withJapaRounds(day, roundsForMinutes(minutes, config), config)
 }
 
-/** Minutes held in a box, unrounded: the japa box keeps half minutes. */
-export function exactMinutes(activityId: string, day: Day): number {
+/** Minutes held in a box, unrounded: japa from its rounds when they are known, so it keeps half minutes. */
+export function exactMinutes(activityId: string, day: Day, config: Config): number {
+  if (activityId === JAPA_ID && day.japaRounds != null) return day.japaRounds * config.minutesPerRound
   return (day.log[activityId] ?? 0) / 60
 }
 

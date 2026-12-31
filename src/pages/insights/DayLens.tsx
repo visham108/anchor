@@ -4,13 +4,14 @@ import { Donut, Tiles } from '../../components/figures'
 import { Seg } from '../../components/ui'
 import { formatDay, hm } from '../../lib/date'
 import { CATEGORIES, type Activity, type CategoryKey } from '../../lib/types'
-import { engagedPerDay, trackedCount } from '../../lib/insights/boxes'
-import { dayRows, habits, settledRows, typicalDay, whatChanged, windowBefore } from '../../lib/insights/routine'
-import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, type Grain } from '../../lib/insights/trend'
-import { rangeDays, settledDays, type Range } from '../../lib/insights/range'
+import { nightLength } from '../../lib/insights/sadhana'
+import { dayRows, habits, recordRows, settledRows, typicalDay, windowBefore, type DayRow } from '../../lib/insights/routine'
+import { bucketize, bucketLabel, bucketName, defaultGrain, GRAINS, mean, type Grain } from '../../lib/insights/trend'
+import { rangeDays, type Range } from '../../lib/insights/range'
 import { useStore } from '../../state/store'
-import { BoxBar, daysWord, HabitsFigure, NothingYet, pc, signed, THE_REST } from './parts'
+import { BoxBar, HabitsFigure, NothingYet, pc, signed, THE_REST } from './parts'
 import { shares } from '../../lib/percent'
+import { plural } from '../../lib/plural'
 
 const ORDER: CategoryKey[] = ['s', 'm', 'f', 'b', 'p']
 const REST: CategoryKey[] = ['m', 'f', 'b', 'p']
@@ -23,8 +24,7 @@ const SADHANA = 'Sādhana'
  * stands against its minimum is Catch up's. The sādhana's own detail lives in the Sādhana lens.
  */
 export function DayLens({ range }: { range: Range }) {
-  const { activities, config, dayFor, today } = useStore()
-  const live = useMemo(() => activities.filter((a) => a.enabled), [activities])
+  const { activities, config, dayFor, days: stored, today } = useStore()
 
   const dates = useMemo(() => rangeDays(range), [range])
   const rows = useMemo(() => dayRows(activities, dayFor, config, dates, today), [activities, dayFor, config, dates, today])
@@ -32,64 +32,49 @@ export function DayLens({ range }: { range: Range }) {
     () => (range.preset === 'all' ? [] : dayRows(activities, dayFor, config, windowBefore(dates, today), today)),
     [activities, dayFor, config, dates, today, range.preset],
   )
-  const totals = useMemo(() => engagedPerDay(activities, dayFor, config, range, today), [activities, dayFor, config, range, today])
 
   const typical = useMemo(() => typicalDay(rows), [rows])
-  const change = useMemo(() => whatChanged(activities, rows, before), [activities, rows, before])
-  const kept = useMemo(() => habits(activities, rows, today), [activities, rows, today])
+  const record = useMemo(() => recordRows(activities, stored, dayFor, config, today), [activities, stored, dayFor, config, today])
+  const kept = useMemo(() => habits(activities, rows, today, record), [activities, rows, today, record])
 
   const [grainChoice, setGrain] = useState<Grain | null>(null)
   const grain = grainChoice ?? defaultGrain(dates.length)
 
+  // One rule for every average here, and it is Home's: each past day in range
+  // counts, and a day not filled in counts as nothing given.
+  const past = rows.filter((r) => !r.isToday)
+  const settled = past.length
   const settledRecorded = settledRows(rows)
-  const tracked = trackedCount(totals)
-  const settled = settledDays(range, today).length
-  // Read from the days, as the Sādhana view reads it: half minutes of japa kept, shared time once.
-  const allMinutes = settledRecorded.reduce((s, r) => s + r.minutes, 0)
-
-  // A box's day is averaged from the day it began, so a box started last week
-  // is not diluted by the months before it existed. The sides and the
-  // categories are those averages added up, for the same reason.
-  const sinceOf = new Map(kept.map((h) => [h.activity.id, h.since]))
-  const aDay = (id: string) => {
-    const since = sinceOf.get(id)
-    if (!since) return 0
-    const days = settledRecorded.filter((r) => r.date >= since)
-    return days.length ? days.reduce((s, r) => s + (r.byBox[id] ?? 0), 0) / days.length : 0
-  }
-  const used = live.filter((a) => sinceOf.get(a.id))
-  const perBox = new Map(used.map((a) => [a.id, aDay(a.id)]))
-  const catDay = (k: CategoryKey) => used.filter((a) => a.category === k).reduce((s, a) => s + (perBox.get(a.id) ?? 0), 0)
-  const sDay = catDay('s')
-  const restDay = REST.reduce((s, k) => s + catDay(k), 0)
-  const dayTotal = sDay + restDay
-  const sShare = dayTotal ? (sDay / dayTotal) * 100 : null
-  // The first day anything outside sādhana was recorded: before it, the rest
-  // was not being kept, so it is left out rather than read as none.
-  const restSince = used.filter((a) => a.category !== 's').map((a) => sinceOf.get(a.id)!).sort()[0] ?? null
-  // Time done in parallel (hearing during the gym) sits in two boxes. Each box
-  // keeps it in full above; the hours of the day count it once, out of the rest.
-  const sharedRows = settledRecorded.filter((r) => !restSince || r.date >= restSince)
-  const sharedDay = sharedRows.length ? sharedRows.reduce((s, r) => s + r.shared, 0) / sharedRows.length : 0
-  const restTime = Math.max(0, restDay - sharedDay)
+  const tracked = settledRecorded.length
+  const aDay = (rs: DayRow[], pick: (r: DayRow) => number) => mean(rs.map(pick)) ?? 0
+  const used = activities.filter((a) => past.some((r) => (r.byBox[a.id] ?? 0) > 0))
+  const perBox = new Map(used.map((a) => [a.id, aDay(past, (r) => r.byBox[a.id] ?? 0)]))
+  const boxesOf = (k: CategoryKey) => used.filter((a) => a.category === k).reduce((s, a) => s + (perBox.get(a.id) ?? 0), 0)
+  // The two sides split the time given exactly, with time done in parallel
+  // counted once; the boxes and categories each keep all of theirs.
+  const given = aDay(past, (r) => r.minutes)
+  const sDay = aDay(past, (r) => r.spiritual)
+  const restDay = given - sDay
+  const sShare = given ? (sDay / given) * 100 : null
+  const catDay = (k: CategoryKey) => (k === 's' ? sDay : boxesOf(k))
+  const restBoxes = REST.reduce((s, k) => s + boxesOf(k), 0)
+  const twice = sDay + restBoxes - given
+  const parallel = twice >= 0.5
+  const catShares = parallel ? ORDER.map((k) => Math.round((catDay(k) / given) * 100)) : shares(ORDER.map(catDay), 0)
+  // The first day on record with anything outside sādhana: its line over time begins there.
+  const restSince = record.find((r) => r.rest > 0)?.date ?? null
 
   const axis = (k: string) => bucketLabel(k, grain)
   const tip = (k: string) => bucketName(k, grain)
   const grainWord = GRAINS.find((g) => g.value === grain)?.label.toLowerCase() ?? 'daily'
 
   const sides = bucketize(rows, grain).map(({ key, rows: rs }) => {
-    const rec = rs.filter((r) => r.tracked && !r.isToday)
-    const kept = restSince ? rec.filter((r) => r.date >= restSince) : []
-    const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
-    const sp = avg(rec.map((r) => r.spiritual))
-    const rest = avg(kept.map((r) => r.rest))
-    const spKept = avg(kept.map((r) => r.spiritual))
-    return {
-      key,
-      spiritual: sp,
-      rest,
-      share: rest != null && spKept != null && spKept + rest > 0 ? (spKept / (spKept + rest)) * 100 : null,
-    }
+    // A period with nothing filled in is a gap; in any other, an empty day counts as zero.
+    const all = rs.filter((r) => !r.isToday)
+    const kept = all.some((r) => r.tracked)
+    const spiritual = kept ? aDay(all, (r) => r.spiritual) : null
+    const rest = kept && restSince && all[all.length - 1]!.date >= restSince ? aDay(all, (r) => r.rest) : null
+    return { key, spiritual, rest, share: spiritual != null && rest != null && spiritual + rest > 0 ? (spiritual / (spiritual + rest)) * 100 : null }
   })
 
   if (tracked === 0) {
@@ -98,10 +83,10 @@ export function DayLens({ range }: { range: Range }) {
     )
   }
 
-  const sideChange = (spiritual: boolean) =>
-    change ? change.boxes.filter((b) => (b.activity.category === 's') === spiritual).reduce((s, b) => s + b.delta, 0) : null
-  const sChange = sideChange(true)
-  const rChange = sideChange(false)
+  const compared = before.some((r) => r.tracked)
+  const sChange = compared ? sDay - aDay(before, (r) => r.spiritual) : null
+  const restBefore = aDay(before, (r) => r.rest)
+  const rChange = compared ? restDay - restBefore : null
 
   /* ── what each side is made of ── */
   const sBoxes = used.filter((a) => a.category === 's').sort((a, b) => (perBox.get(b.id) ?? 0) - (perBox.get(a.id) ?? 0))
@@ -115,32 +100,38 @@ export function DayLens({ range }: { range: Range }) {
   const rLead = lead(rBoxes)
 
   /* ── the 24 hours: asleep from bed to waking, then the two sides, then the rest awake ── */
-  const nights = settledRecorded.filter((r) => r.wake != null && r.bedBefore != null).map((r) => r.wake! + 1440 - r.bedBefore!).filter((m) => m > 0 && m < 1440)
-  const asleep = nights.length ? nights.reduce((a, b) => a + b, 0) / nights.length : null
-  const open = asleep == null ? null : Math.max(0, 1440 - asleep - sDay - restTime)
+  const nights = past.map((r) => nightLength(r.bedBefore, r.wake)).filter((m): m is number => m != null)
+  const asleep = mean(nights)
+  const open = asleep == null ? null : Math.max(0, 1440 - asleep - given)
 
   return (
     <>
       <Figure
         wide
-        title={dayTotal ? `${pc(sShare)} of the time given went to sādhana: ${hm(sDay)} a day, and ${hm(restDay)} to the rest` : `What ${range.label} held`}
-        note={`${hm(allMinutes)} given across ${tracked} of ${settled} days. Averages here are over the days filled in, each box from the first day it held time, and the two sides are those averages added up. Home and the Sādhana view count a day not filled in as zero, so theirs read a little lower when days were missed.${sharedDay >= 1 ? ` Of it, ${hm(sharedDay)} a day was done in parallel with another box: each box keeps it here, and the hours below count it once.` : ''} Today is shown and not counted.`}
+        title={given ? `${pc(sShare)} of the time given went to sādhana: ${hm(sDay)} a day, and ${hm(restDay)} to the rest` : `What ${range.label} held`}
+        note={`${hm(given * settled)} given across ${tracked} of ${settled} days. Averages are over every past day, one not filled in counting as zero, as on Home and in the Sādhana view. Today is not counted.`}
         table={
           <DataTable
             columns={[{ key: 'c', label: 'Category', lead: true }, { key: 'd', label: 'A day' }, { key: 's', label: 'Share' }]}
-            rows={ORDER.map((k, i) => ({ c: CATEGORIES[k], d: hm(catDay(k)), s: dayTotal ? `${shares(ORDER.map(catDay))[i]}%` : '—' }))}
+            rows={[
+              ...ORDER.map((k, i) => ({ c: CATEGORIES[k], d: hm(catDay(k)), s: given ? `${catShares[i]}%` : '—' })),
+              ...(parallel ? [{ c: 'In two at once, counted once', d: `−${hm(twice)}`, s: '' }] : []),
+              { c: 'Time given', d: hm(given), s: given ? '100%' : '—' },
+            ]}
           />
         }
       >
         <SplitBar
+          of={parallel ? given : undefined}
           format={(v) => `${hm(v)} a day`}
           parts={ORDER.map((k) => ({ key: k, name: CATEGORIES[k], value: catDay(k), colour: `var(--${k})` }))}
         />
+        {parallel && <p className="cap">{hm(twice)} a day was done in two boxes at once: each category keeps it, and the time given counts it once.</p>}
         <Tiles
           items={[
             { key: 'sad', value: hm(sDay), label: `${SADHANA} a day`, note: sChange == null ? undefined : `${signed(sChange)} on the ${settled} days before`, lit: true },
-            { key: 'rest', value: hm(restDay), label: `${THE_REST} a day`, note: rChange == null ? undefined : change!.boxes.filter((b) => b.activity.category !== 's').every((b) => b.before === 0) ? 'begun in this period' : `${signed(rChange)} on the ${settled} days before` },
-            { key: 'typ', value: typical ? hm(typical.median) : '—', label: 'A typical day', note: typical && typical.days > 3 ? `half fall between ${hm(typical.low)} and ${hm(typical.high)}` : 'all boxes, the middle day' },
+            { key: 'rest', value: hm(restDay), label: `${THE_REST} a day`, note: rChange == null ? undefined : restBefore === 0 && restDay > 0 ? 'begun in this period' : `${signed(rChange)} on the ${settled} days before` },
+            { key: 'typ', value: typical ? hm(typical.median) : '—', label: 'A typical day filled in', note: typical && typical.days > 3 ? `half fall between ${hm(typical.low)} and ${hm(typical.high)}` : 'all boxes, the middle day' },
             { key: 'rec', value: `${tracked} of ${settled}`, label: 'Days filled in', note: typical?.fullest ? `the fullest ${formatDay(typical.fullest.date, { weekday: 'short', year: undefined })}, ${hm(typical.fullest.minutes)}` : undefined },
           ]}
         />
@@ -149,12 +140,12 @@ export function DayLens({ range }: { range: Range }) {
       {asleep != null && open != null && (
         <Figure
           wide
-          title={`Of the 24 hours, ${hm(asleep)} asleep, ${hm(sDay)} in sādhana, ${hm(restTime)} in the rest`}
-          note={`Asleep is bedtime to the next waking, averaged over the ${daysWord(nights.length)} that hold both. Sādhana and the rest are as above${sharedDay >= 1 ? `, with the ${hm(sharedDay)} done in parallel counted once, out of the rest` : ''}. What is left is time awake that no box holds: meals, travel, rest, the unrecorded.`}
+          title={`Of the 24 hours, ${hm(asleep)} asleep, ${hm(sDay)} in sādhana, ${hm(restDay)} in the rest`}
+          note={`Asleep is the average night, bedtime to the next waking, over the ${plural(nights.length, 'night')} that hold both; Home shows the middle night, which a few short or long ones do not move. A night under 2 hours or over 14 is taken for a slip in the entry and left out. What is left is time awake that no box holds: meals, travel, rest, the unrecorded.`}
           table={
             <DataTable
               columns={[{ key: 'k', label: 'Part of the day', lead: true }, { key: 'v', label: 'A day' }, { key: 's', label: 'Share' }]}
-              rows={[['Asleep', asleep], [SADHANA, sDay], [THE_REST, restTime], ['Awake, in no box', open]].map(([k, v], i, all) => ({
+              rows={[['Asleep', asleep], [SADHANA, sDay], [THE_REST, restDay], ['Awake, in no box', open]].map(([k, v], i, all) => ({
                 k: k as string,
                 v: hm(v as number),
                 s: `${shares(all.map((x) => x[1] as number))[i]}%`,
@@ -166,18 +157,18 @@ export function DayLens({ range }: { range: Range }) {
             <Donut
               label="The 24 hours"
               format={hm}
-              centre={<><b>{hm(sDay + restTime)}</b><span>in the boxes</span></>}
+              centre={<><b>{hm(given)}</b><span>in the boxes</span></>}
               slices={[
                 { key: 'sleep', name: 'Asleep', value: asleep, colour: 'var(--ink)' },
                 { key: 's', name: SADHANA, value: sDay, colour: 'var(--s)' },
-                { key: 'rest', name: THE_REST, value: restTime, colour: 'var(--imm-rest)' },
+                { key: 'rest', name: THE_REST, value: restDay, colour: 'var(--imm-rest)' },
                 { key: 'open', name: 'Awake, in no box', value: open, colour: 'var(--track)', hollow: true },
               ]}
             />
             <Tiles
               items={[
                 { key: 'awake', value: hm(1440 - asleep), label: 'Awake a day' },
-                { key: 'boxed', value: pc(((sDay + restTime) / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in a box', lit: true },
+                { key: 'boxed', value: pc((given / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in a box', lit: true },
                 { key: 'sad', value: pc((sDay / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in sādhana' },
                 { key: 'open', value: hm(open), label: 'Awake, in no box' },
               ]}
@@ -194,7 +185,7 @@ export function DayLens({ range }: { range: Range }) {
       <Figure
         wide
         title={grain === 'day' ? 'Sādhana and the rest, day by day' : `Sādhana and the rest, ${grainWord}`}
-        note={`Minutes on each side${grain === 'day' ? '' : ', averaged over the days filled in'}. ${restSince && restSince > dates[0]! ? `The rest begins on ${formatDay(restSince, { year: undefined })}, the first day anything outside sādhana was recorded.` : ''}`}
+        note={`Minutes on each side${grain === 'day' ? '' : ', a day on average, one not filled in counting as zero'}. ${restSince && restSince > dates[0]! ? `The rest begins on ${formatDay(restSince, { year: undefined })}, the first day anything outside sādhana was recorded.` : ''}`}
         table={
           <DataTable
             columns={[{ key: 'd', label: grain === 'day' ? 'Day' : 'Period', lead: true }, { key: 's', label: SADHANA }, { key: 'r', label: THE_REST }, { key: 'p', label: 'Sādhana share' }]}
@@ -217,7 +208,7 @@ export function DayLens({ range }: { range: Range }) {
       <Figure
         wide
         title={sidesTitle(sLead, rLead, perBox)}
-        note="Every box in use, a day on average, on one scale across both sides. The share is the box’s part of its side."
+        note={`Every box in use, a day on average over the whole range, on one scale across both sides. The share is the box’s part of its side.${parallel ? ' Time done in two boxes at once is kept by both here, so the two sides add up to more than the time given.' : ''}`}
         table={
           <DataTable
             columns={[{ key: 'b', label: 'Box', lead: true }, { key: 'side', label: 'Side' }, { key: 'c', label: 'Category' }, { key: 'd', label: 'A day' }, { key: 's', label: 'Share of its side' }]}
@@ -233,7 +224,7 @@ export function DayLens({ range }: { range: Range }) {
       >
         <div className="sides">
           <div className="side">
-            <h4><span>{SADHANA}</span><b>{hm(sDay)}</b><small>a day</small></h4>
+            <h4><span>{SADHANA}</span><b>{hm(boxesOf('s'))}</b><small>a day</small></h4>
             {sBoxes.length ? (
               <div className="byBox">
                 {sBoxes.map((a) => <BoxBar key={a.id} a={a} v={perBox.get(a.id) ?? 0} top={top} share={sIn.get(a.id) ?? 0} />)}
@@ -241,7 +232,7 @@ export function DayLens({ range }: { range: Range }) {
             ) : <p className="cap">No spiritual box was used in {range.label}.</p>}
           </div>
           <div className="side">
-            <h4><span>{THE_REST}</span><b>{hm(restDay)}</b><small>a day</small></h4>
+            <h4><span>{THE_REST}</span><b>{hm(restBoxes)}</b><small>a day{parallel ? `, ${hm(twice)} of it shared` : ''}</small></h4>
             {rBoxes.length ? (
               <div className="byBox">
                 {REST.map((k) => {

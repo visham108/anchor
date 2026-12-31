@@ -1,5 +1,6 @@
 import { useState, type PointerEvent, type ReactNode } from 'react'
 import { useReading, useSize } from './charts'
+import { shares } from '../lib/percent'
 
 /*
  * The rounder figures: a gauge, a ring, a web and the nights. They follow
@@ -44,17 +45,21 @@ function sector(cx: number, cy: number, r0: number, r1: number, a0: number, a1: 
  * A ring and its key. The key is a table in all but name — name, amount and
  * share in fixed columns — so the figures line up however long a name runs.
  */
-export function Donut({ slices, format, centre, label, size = 196, thickness = 26 }: {
+export function Donut({ slices, format, centre, label, digits = 0, size = 196, thickness = 26 }: {
   slices: Slice[]
   format: (v: number) => string
   centre: ReactNode
   /** What the whole ring is, for a screen reader. */
   label: string
+  /** Decimals on the shares. Whole numbers are made to add up to 100. */
+  digits?: number
   size?: number
   thickness?: number
 }) {
   const [focus, setFocus] = useState<string | null>(null)
   const total = slices.reduce((s, p) => s + Math.max(0, p.value), 0)
+  const whole = shares(slices.map((s) => s.value))
+  const pcOf = new Map(slices.map((s, i) => [s.key, digits ? (total ? (Math.max(0, s.value) / total) * 100 : 0).toFixed(digits) : String(whole[i] ?? 0)]))
   const c = size / 2
   const r1 = c - 2
   const r0 = r1 - thickness
@@ -67,7 +72,7 @@ export function Donut({ slices, format, centre, label, size = 196, thickness = 2
           width={size}
           height={size}
           role="img"
-          aria-label={`${label}: ${slices.map((s) => `${s.name} ${format(s.value)}, ${total ? Math.round((s.value / total) * 100) : 0} per cent`).join('; ')}`}
+          aria-label={`${label}: ${slices.map((s) => `${s.name} ${format(s.value)}, ${pcOf.get(s.key)} per cent`).join('; ')}`}
         >
           <defs>
             <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -94,7 +99,7 @@ export function Donut({ slices, format, centre, label, size = 196, thickness = 2
                 onPointerEnter={() => setFocus(s.key)}
                 onPointerLeave={() => setFocus((f) => (f === s.key ? null : f))}
               >
-                <title>{`${s.name}: ${format(s.value)}, ${Math.round((s.value / total) * 100)}%`}</title>
+                <title>{`${s.name}: ${format(s.value)}, ${pcOf.get(s.key)}%`}</title>
               </path>
             )
           })}
@@ -115,7 +120,7 @@ export function Donut({ slices, format, centre, label, size = 196, thickness = 2
               {s.name}
             </span>
             <span className="v">{format(s.value)}</span>
-            <span className="pc">{total ? `${Math.round((s.value / total) * 100)}%` : '—'}</span>
+            <span className="pc">{total ? `${pcOf.get(s.key)}%` : '—'}</span>
           </div>
         ))}
       </div>

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blankDay } from '../../src/lib/day'
-import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Activity, type Day } from '../../src/lib/types'
-import { boxStats, byWeekday, engagedPerDay } from '../../src/lib/insights/boxes'
+import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
 import { rangeDays, resolveRange, settledDays, spanLabel } from '../../src/lib/insights/range'
 import { windows } from '../../src/lib/home'
 import { dayRows } from '../../src/lib/insights/routine'
@@ -11,12 +10,6 @@ const TODAY = '2026-12-08'
 
 /** Six finished days and today. */
 const WEEK = resolveRange('custom', TODAY, { from: '2026-12-02', to: TODAY })
-
-/** Two boxes is enough to test the arithmetic, and keeps the sums readable. */
-const BOXES: Activity[] = [
-  { id: 'read', name: 'Reading', description: '', category: 's', minWork: 30, minOff: 60, position: 1, enabled: true },
-  { id: 'gym', name: 'Gym', description: '', category: 'b', minWork: 45, minOff: 45, position: 2, enabled: true },
-]
 
 function days(entries: Record<string, Partial<Day>>): (date: string) => Day {
   return (date) => ({ ...blankDay(date), ...(entries[date] ?? {}) })
@@ -64,81 +57,6 @@ describe('ranges', () => {
       expect(settledDays(resolveRange(String(n) as '7' | '30' | '90', TODAY), TODAY)).toEqual(home)
       expect(home).toHaveLength(n)
     }
-  })
-})
-
-describe('box statistics', () => {
-  const range = WEEK
-
-  it('counts a minimum as met only when it was reached', () => {
-    const lookup = days({
-      '2026-12-02': { log: { read: 30 * 60 } },
-      '2026-12-03': { log: { read: 29 * 60 } },
-      '2026-12-04': { log: { read: 60 * 60 } },
-    })
-    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
-    expect(reading.metDays).toBe(2)
-    expect(reading.askedDays).toBe(6)
-    expect(reading.totalMinutes).toBe(119)
-    expect(reading.beyondMinutes).toBe(30)
-  })
-
-  it('shows today but never counts it', () => {
-    const lookup = days({ [TODAY]: { log: { read: 60 * 60 } } })
-    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
-    expect(reading.cells).toHaveLength(7)
-    expect(reading.cells[6].isToday).toBe(true)
-    expect(reading.metDays).toBe(0)
-    expect(reading.askedDays).toBe(6)
-  })
-
-  it('does not let a rest day break a run', () => {
-    const lookup = days({
-      '2026-12-02': { log: { gym: 45 * 60 } },
-      '2026-12-03': { gymOff: true },
-      '2026-12-04': { log: { gym: 45 * 60 } },
-      '2026-12-05': { log: { gym: 45 * 60 } },
-      '2026-12-06': { log: { gym: 45 * 60 } },
-      '2026-12-07': { log: { gym: 45 * 60 } },
-    })
-    const gym = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)[1]
-    expect(gym.currentRun).toBe(5)
-    expect(gym.longestRun).toBe(5)
-    expect(gym.cells[1].state).toBe('resting')
-  })
-
-  it('tells a day with nothing recorded from a day with a zero', () => {
-    const lookup = days({ '2026-12-02': { log: { gym: 10 * 60 } } })
-    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
-    // The 2nd is tracked because the gym was logged, so reading reads as empty.
-    expect(reading.cells[0].state).toBe('empty')
-    expect(reading.cells[1].state).toBe('untracked')
-  })
-
-  it('honours the non-work minimum when a day is marked non-work', () => {
-    const lookup = days({ '2026-12-02': { off: true, log: { read: 45 * 60 } } })
-    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
-    expect(reading.cells[0].target).toBe(60)
-    expect(reading.cells[0].state).toBe('partial')
-  })
-
-  it('averages by weekday over tracked days only', () => {
-    // 2026-12-02 is a Wednesday.
-    const lookup = days({ '2026-12-02': { log: { read: 40 * 60 } } })
-    const totals = engagedPerDay(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
-    const wed = byWeekday(totals).find((w) => w.name === 'Wed')!
-    expect(wed.days).toBe(1)
-    expect(wed.average).toBe(40)
-    expect(byWeekday(totals).find((w) => w.name === 'Thu')!.days).toBe(0)
-  })
-
-  it('reads the day budget, not a fixed one, when Ekādaśī moves it', () => {
-    const lookup = days({ '2026-12-04': { type: 'ek' } })
-    const totals = engagedPerDay(DEFAULT_ACTIVITIES, lookup, DEFAULT_CONFIG, range, TODAY)
-    const normal = totals.find((t) => t.date === '2026-12-03')!
-    const ekadasi = totals.find((t) => t.date === '2026-12-04')!
-    // 25 rounds at 7.5 minutes is 188, against the regular 120.
-    expect(ekadasi.budget - normal.budget).toBe(68)
   })
 })
 
@@ -204,22 +122,6 @@ describe('sādhana statistics', () => {
 })
 
 describe('what the review found in Insights', () => {
-  const range = WEEK
-
-  it('leaves today out of a box’s totals as well as its counts', () => {
-    const lookup = days({ '2026-12-02': { log: { read: 40 * 60 } }, [TODAY]: { log: { read: 90 * 60 } } })
-    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
-    expect(reading.totalMinutes).toBe(40)
-    expect(reading.beyondMinutes).toBe(10)
-  })
-
-  it('measures a box against the minimum each day asked for', () => {
-    // Two non-work days at 60, four work days at 30.
-    const lookup = days({ '2026-12-02': { off: true }, '2026-12-03': { off: true } })
-    const [reading] = boxStats(BOXES, lookup, DEFAULT_CONFIG, range, TODAY)
-    expect(reading.askedMinimum).toBe(40)
-  })
-
   it('pairs each night with the morning after it, not the one before', () => {
     const range30Days = rangeDays(resolveRange('30', TODAY))
     const entries: Record<string, Partial<Day>> = {}

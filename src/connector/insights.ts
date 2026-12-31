@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { addDays, formatDay, hm, weekday } from '../lib/date'
 import { clockOf } from '../lib/home'
 import { bloopRuns, periodFigures, sadhanaBuckets, sadhanaSeries, scoreByWeekday, sadhanaSummary, counted, median, type Run } from '../lib/insights/sadhana'
-import { dayRows, habits, settledRows, typicalDay, whatChanged, windowBefore, type DayRow } from '../lib/insights/routine'
+import { dayRows, habits, recordRows, settledRows, typicalDay, whatChanged, windowBefore, type DayRow } from '../lib/insights/routine'
 import { firstGymDay, gymStats } from '../lib/insights/gym'
 import { rangeDays } from '../lib/insights/range'
 import { bucketize, defaultGrain, type Grain } from '../lib/insights/trend'
@@ -32,7 +32,7 @@ const ABOUT: Record<Topic, (r: RecordView, w: ReturnType<typeof windowOf>) => un
     const c = whatChanged(r.activities, rows(dates), rows(windowBefore(dates, r.today)))
     if (!c) return { note: 'One of the two stretches has nothing recorded, so there is nothing to compare.' }
     return {
-      note: 'Averages over recorded days, against the same number of days just before. Biggest rise first.',
+      note: 'Averages over every past day, against the same number of days just before; a day with nothing recorded counts as nothing. Biggest rise first.',
       time_given_per_day: hm(c.now), before: hm(c.before), recorded_days: c.daysNow, recorded_days_before: c.daysBefore,
       boxes: c.boxes.map((b) => ({ box: b.activity.name, minutes_per_day: round(b.now), before: round(b.before), change: round(b.delta), ...(b.isNew ? { new: true } : {}) })),
     }
@@ -47,8 +47,8 @@ const ABOUT: Record<Topic, (r: RecordView, w: ReturnType<typeof windowOf>) => un
     }
   },
   habits: (r, w) => ({
-    note: 'A box counts as done with any time in it, whether or not its minimum was met. Runs are within this stretch only; ask for more days to see longer ones.',
-    boxes: habits(r.activities, rowsOf(r, w), r.today).map((h) => ({
+    note: 'A box counts as done with any time in it, whether or not its minimum was met. Runs, and when it was last done, are read over the whole record; the rest is of this stretch.',
+    boxes: habits(r.activities, rowsOf(r, w), r.today, recordRows(r.activities, r.days, r.dayFor, r.config, r.today)).map((h) => ({
       box: h.activity.name, days_done: h.doneDays, times_a_week: one(h.perWeek), usual_minutes: minutes(h.usual),
       days_in_a_row_now: h.current, longest_run: h.longest, last_done: h.lastDone, days_since: h.daysSince,
     })),

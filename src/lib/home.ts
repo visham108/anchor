@@ -4,9 +4,9 @@ import { budget, givenMinutes, isTracked, japaRoundTarget, met, minutesReader, t
 import { percent } from './percent'
 import { scoreDay, barometerTier, type BarometerTier } from './sadhana/scoring'
 import { sadhanaShare } from './sadhana/immersion'
-import { median, sadhanaSummary, type SadhanaRow } from './insights/sadhana'
+import { median, nightLength, sadhanaSummary, shareOfBase, type SadhanaRow } from './insights/sadhana'
 import { firstHeld } from './insights/catchup'
-import { dayRows, habits, type DayRow } from './insights/routine'
+import { dayRows, habits, recordRows, type DayRow } from './insights/routine'
 import { rangeDays, type Range } from './insights/range'
 import type { VaisnavaCalendar } from './calendar'
 
@@ -46,7 +46,7 @@ export interface Kpis {
   loggedDays: number
   score: Kpi & { tier: BarometerTier | null }
   /** Days the japa target was met, of the past days in the window. */
-  japa: Kpi & { runNow: number }
+  japa: Kpi & { runNow: number; metToday: boolean }
   /** Median waking, minutes past midnight. */
   wake: Kpi
   /** Minutes a day in sādhana, an unlogged day counting as zero; its share of all time given, in per cent. */
@@ -90,6 +90,7 @@ export function kpis(now: SadhanaRow[], before: SadhanaRow[], dayFor: (date: str
       // level with an ordinary day kept in full.
       spark: pNow.map((r) => (r.logged ? Math.min(JAPA_SPARK_CAP, (r.rounds ?? 0) / (r.roundTarget || 1)) : null)),
       runNow: japaRun(dayFor, config, today),
+      metToday: japaMet(dayFor(today), config),
     },
     wake: {
       value: wake(pNow),
@@ -110,44 +111,57 @@ export function kpis(now: SadhanaRow[], before: SadhanaRow[], dayFor: (date: str
   }
 }
 
-/** How far back the runs look; a run longer than this reads as this long. */
-const RUN_LIMIT = 400
+/** The record is taken to begin where this many days in a row hold nothing. */
+const BLANK_LIMIT = 400
+
+/** Today and the days before it, one by one, back to where the record begins. */
+function* backwards(dayFor: (date: string) => Day, today: string): Generator<{ i: number; date: string; day: Day }> {
+  for (let i = 0, blank = 0; blank < BLANK_LIMIT; i++) {
+    const date = addDays(today, -i)
+    const day = dayFor(date)
+    blank = isTracked(day) ? 0 : blank + 1
+    yield { i, date, day }
+  }
+}
+
+const japaMet = (d: Day, config: Config) => isTracked(d) && d.japaRounds != null && d.japaRounds >= japaRoundTarget(d, config)
 
 /**
  * Days in a row the japa target was met, counted back from yesterday, and
  * from today once today meets it. An unlogged day ends the run.
  */
 export function japaRun(dayFor: (date: string) => Day, config: Config, today: string): number {
-  const ok = (d: Day) => isTracked(d) && d.japaRounds != null && d.japaRounds >= japaRoundTarget(d, config)
-  let n = ok(dayFor(today)) ? 1 : 0
-  for (let i = 1; i <= RUN_LIMIT; i++) {
-    if (!ok(dayFor(addDays(today, -i)))) break
-    n++
+  let n = 0
+  for (const { i, day } of backwards(dayFor, today)) {
+    if (japaMet(day, config)) n++
+    else if (i > 0) break
   }
   return n
 }
 
-/** The date of the most recent bloop within reach, or null when there is none. */
+/** The japa run in words. A run of one says which day it was. */
+export function japaRunSaid(run: number, metToday: boolean): string {
+  if (run > 1) return `${run} days running`
+  return run === 1 ? (metToday ? 'Met today' : 'Met yesterday') : 'No run going'
+}
+
+/** The date of the most recent bloop, or null when there is none on record. */
 export function lastBloop(dayFor: (date: string) => Day, today: string): string | null {
-  for (let i = 0; i <= RUN_LIMIT; i++) {
-    const date = addDays(today, -i)
-    if (dayFor(date).blooped) return date
-  }
+  for (const { date, day } of backwards(dayFor, today)) if (day.blooped) return date
   return null
 }
 
 /**
  * Whole days since the last bloop: 0 when today is one, 1 when it was
  * yesterday. A day left unlogged is not a bloop, so it does not end the
- * stretch. With no bloop in reach, it counts from the first day kept, and
+ * stretch. With no bloop on record, it counts from the first day kept, and
  * with nothing kept at all there is nothing to say (null).
  */
 export function bloopFreeRun(dayFor: (date: string) => Day, today: string): number | null {
   let first: number | null = null
-  for (let i = 0; i <= RUN_LIMIT; i++) {
-    const d = dayFor(addDays(today, -i))
-    if (d.blooped) return i
-    if (isTracked(d)) first = i + 1
+  for (const { i, day } of backwards(dayFor, today)) {
+    if (day.blooped) return i
+    if (isTracked(day)) first = i + 1
   }
   return first
 }
@@ -174,7 +188,7 @@ export function bloopStatus(dayFor: (date: string) => Day, today: string): Bloop
   if (since == null) return null
   const last = lastBloop(dayFor, today)
   let run = 0
-  if (last) while (run < RUN_LIMIT && dayFor(addDays(last, -run)).blooped) run++
+  if (last) while (dayFor(addDays(last, -run)).blooped) run++
   const open = since === 0 || (since === 1 && run >= 2 && !dayFor(today).entered)
   return last && open ? { blooping: true, days: run, last } : { blooping: false, days: since, last }
 }
@@ -204,16 +218,15 @@ export const EKADASI_AHEAD = 45
 /** At most three sentences: the biggest mover, the quietest box, the next Ekādaśī. */
 export function standouts(
   activities: Activity[],
+  stored: Record<string, Day>,
   dayFor: (date: string) => Day,
   config: Config,
   /** The overview of the same window, so a change here is the change shown there. */
   over: Overview | null,
   calendar: VaisnavaCalendar | null,
-  range: Range,
   today: string,
 ): Standout[] {
   const out: Standout[] = []
-  const now = dayRows(activities, dayFor, config, rangeDays(range), today)
 
   const change = over?.before == null ? [] : [...over.sadhana, ...over.routine].map((b) => ({
     activity: b.activity, now: b.perDay, delta: b.perDay - (b.before ?? 0), isNew: !b.before && b.perDay > 0,
@@ -221,8 +234,9 @@ export function standouts(
   const mover = change.filter((b) => Math.abs(b.delta) >= MOVER_MIN).sort((x, y) => Math.abs(y.delta) - Math.abs(x.delta))[0]
   if (mover) out.push({ kind: 'mover', name: mover.activity.name, delta: mover.delta, now: mover.now, isNew: mover.isNew })
 
-  const quiet = habits(activities, now, today)
-    .filter((h) => h.since && h.daysSince != null && h.daysSince >= QUIET_MIN)
+  const record = recordRows(activities, stored, dayFor, config, today)
+  const quiet = habits(activities, record, today, record)
+    .filter((h) => h.daysSince != null && h.daysSince >= QUIET_MIN)
     .sort((x, y) => (y.daysSince ?? 0) - (x.daysSince ?? 0))[0]
   if (quiet) out.push({ kind: 'quiet', name: quiet.activity.name, days: quiet.daysSince! })
 
@@ -333,6 +347,8 @@ export interface Overview {
   /** That shared time, a day: the categories below add up to this much more. */
   shared: number
   before: number | null
+  /** The part of perDay that was sādhana, as the "Sādhana a day" figure reads it. */
+  sadhanaPerDay: number
   categories: CategoryFigure[]
   sadhana: BoxFigure[]
   routine: BoxFigure[]
@@ -341,16 +357,6 @@ export interface Overview {
   sleepBefore: number | null
   /** Of every minimum asked, the share met (per cent). */
   metShare: number | null
-}
-
-/** Nights shorter or longer than these are a slip of the pen, not a night. */
-const NIGHT_MIN = 2 * 60
-const NIGHT_MAX = 14 * 60
-
-function slept(r: DayRow): number | null {
-  if (r.wake == null || r.bedBefore == null) return null
-  const m = r.wake + 24 * 60 - r.bedBefore
-  return m >= NIGHT_MIN && m <= NIGHT_MAX ? m : null
 }
 
 /**
@@ -415,7 +421,7 @@ export function overview(
   const shown = boxes.filter((b) => b.perDay > 0 || b.askedDays > 0).sort((x, y) => y.perDay - x.perDay)
 
   const inCategory = (rs: DayRow[], key: CategoryKey) =>
-    avg(rs.map((r) => live.reduce((t, a) => t + (a.category === key ? r.byBox[a.id] ?? 0 : 0), 0))) ?? 0
+    avg(rs.map((r) => activities.reduce((t, a) => t + (a.category === key ? r.byBox[a.id] ?? 0 : 0), 0))) ?? 0
   const categories = (Object.keys(CATEGORIES) as CategoryKey[])
     .map((key) => ({
       key,
@@ -425,7 +431,7 @@ export function overview(
       before: hadBefore && boxes.some((b) => b.activity.category === key && b.before != null) ? inCategory(before, key) : null,
     }))
     .filter((c) => c.perDay > 0)
-  const sleeps = (rs: DayRow[]) => median(rs.map(slept).filter((m): m is number => m != null))
+  const sleeps = (rs: DayRow[]) => median(rs.map((r) => nightLength(r.bedBefore, r.wake)).filter((m): m is number => m != null))
 
   return {
     days: now.length,
@@ -433,6 +439,7 @@ export function overview(
     perDay: avg(now.map((r) => r.minutes)) ?? 0,
     shared: avg(now.map((r) => r.shared)) ?? 0,
     before: hadBefore ? avg(before.map((r) => r.minutes)) : null,
+    sadhanaPerDay: avg(now.map((r) => r.spiritual)) ?? 0,
     categories,
     sadhana: shown.filter((b) => b.activity.category === 's'),
     routine: shown.filter((b) => b.activity.category !== 's'),
@@ -451,7 +458,7 @@ export function clockOf(m: number | null): string {
 
 /** Immersion over a window: the average day, and each day for the chart. */
 export interface ImmersionWindow {
-  /** Average shares of the base over the past days, an unlogged day as zero. Null with nothing logged. */
+  /** Shares of all the past days' base, an unlogged day as zero. Null with nothing logged. */
   avg: { total: number; sadhana: number; rest: number; minutes: number } | null
   before: { total: number; sadhana: number; rest: number } | null
   days: Array<{ date: string; logged: boolean; sadhanaPct: number; restPct: number }>
@@ -467,9 +474,9 @@ export function immersionWindow(now: SadhanaRow[], before: SadhanaRow[]): Immers
     const ps = past(rows)
     if (!ps.some((r) => r.logged) || !ps.length) return null
     const at = (pick: (r: SadhanaRow) => number) => ps.reduce((s, r) => s + (r.logged ? pick(r) : 0), 0) / ps.length
-    const total = at((r) => Math.max(r.totalImmersion, r.immersion))
-    const sadhana = at((r) => r.immersion)
-    return { total, sadhana, rest: Math.max(0, total - sadhana), minutes: at((r) => Math.max(r.totalMinutes, r.immersionMinutes)) }
+    const total = shareOfBase(ps, (r) => r.totalMinutes)
+    const sadhana = shareOfBase(ps, (r) => r.immersionMinutes)
+    return { total, sadhana, rest: total - sadhana, minutes: at((r) => r.totalMinutes) }
   }
   const a = mean(now)
   const b = mean(before)

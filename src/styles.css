@@ -1849,14 +1849,16 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .donut .centre { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; pointer-events: none }
 .donut .centre b { font-family: var(--serif); font-size: 34px; font-weight: 500; line-height: 1; font-variant-numeric: lining-nums }
 .donut .centre span { margin-top: 4px; color: var(--mute); font-size: 12px; max-width: 9em }
-.dkey { display: grid; grid-template-columns: minmax(0, 1fr) max-content 3.2em; font-size: 13.5px }
+.splitk + .cap { margin-top: 16px; font-size: var(--t-2) }
+.splitk + .cap + .tiles { margin-top: 26px }
+.dkey { display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(3.2em, max-content); font-size: 13.5px }
 .dk { display: contents }
 .dk > * { padding: 9px 0; border-bottom: 1px solid var(--line); transition: opacity .2s ease }
 .dk:last-child > * { border-bottom: 0 }
 .dk.dim > * { opacity: .4 }
 .dk .nm { display: flex; align-items: center; min-width: 0; font-weight: 500 }
 .dk .v { padding-left: 14px; text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap }
-.dk .pc { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums }
+.dk .pc { padding-left: 10px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums }
 .dot.hollow { background: repeating-linear-gradient(45deg, var(--track) 0 2px, var(--line2) 2px 3px); box-shadow: inset 0 0 0 1px var(--line2) }
 
 /* Immersion: the ring, then the four figures that read it. */

@@ -4,7 +4,7 @@ import {
   scoreMorningProgram, scoreSection, scoreInputs, barometerTier, PROGRAM_SECTIONS,
 } from '../../src/lib/sadhana/scoring'
 import {
-  immersionBase, immersionInputs, immersionPct, sadhanaMinutes, wakingMinutes,
+  immersionBase, immersionInputs, sadhanaMinutes, wakingMinutes,
 } from '../../src/lib/sadhana/immersion'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, EMPTY_PROGRAM, readProgram, type Config } from '../../src/lib/types'
 import { blankDay } from '../../src/lib/day'
@@ -152,21 +152,20 @@ describe('immersion', () => {
 
   it('counts rounds and spiritual minutes against the whole day', () => {
     // 18 × 7.5 + 40 = 175 minutes of 1440.
-    expect(immersionPct(inputs)).toBeCloseTo(12.15, 2)
+    expect((sadhanaMinutes(inputs) / 1440) * 100).toBeCloseTo(12.15, 2)
   })
 
   it('counts every spiritual minute, not only hearing, reading and sevā', () => {
     // Half an hour of kīrtana and ten minutes of śloka are sādhana too.
     const withKirtana = { ...inputs, spiritualMinutes: 40 + 30 + 10 }
     expect(sadhanaMinutes(withKirtana)).toBe(18 * 7.5 + 80)
-    expect(immersionPct(withKirtana)).toBeGreaterThan(immersionPct(inputs))
   })
 
   describe('on a whole day', () => {
     const minutes = (log: Record<string, number>) => (id: string) => log[id] ?? 0
     const sixteen = { ...blankDay('2026-12-07'), japaRounds: 16 }
     const of = (day: typeof sixteen, log: Record<string, number> = {}, config: Config = DEFAULT_CONFIG) =>
-      immersionPct(immersionInputs(day, config, minutes(log), DEFAULT_ACTIVITIES), immersionBase(day, config))
+      (sadhanaMinutes(immersionInputs(day, config, minutes(log), DEFAULT_ACTIVITIES)) / immersionBase(day, config)) * 100
 
     it('takes japa from its rounds, never from its box', () => {
       // The box holds the same time as the rounds; reading both would double it.

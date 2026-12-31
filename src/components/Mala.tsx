@@ -2,8 +2,9 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { Activity, CategoryKey, Config, Day } from '../lib/types'
 import { CATEGORIES } from '../lib/types'
 import { hm } from '../lib/date'
-import { budget, extra, isOffDay, mins, target, toward } from '../lib/day'
+import { budget, givenMinutes, isOffDay, target, toward } from '../lib/day'
 import { percent } from '../lib/percent'
+import { dayGiven } from '../lib/sadhana/immersion'
 
 /**
  * The day as a ring of its minimums.
@@ -61,8 +62,8 @@ export function tallyCategories(activities: Activity[], day: Day, config: Config
         key,
         name: CATEGORIES[key],
         want: items.reduce((n, a) => n + target(a, day, config), 0),
-        got: items.reduce((n, a) => n + Math.min(mins(a, day), target(a, day, config)), 0),
-        given: items.reduce((n, a) => n + (a.enabled ? mins(a, day) : 0), 0),
+        got: items.reduce((n, a) => n + Math.min(givenMinutes(a, day, config), target(a, day, config)), 0),
+        given: items.reduce((n, a) => n + (a.enabled ? givenMinutes(a, day, config) : 0), 0),
         boxes: items.length,
       }
     })
@@ -89,7 +90,7 @@ export function ringSections(activities: Activity[], day: Day, config: Config): 
   return asked.map((activity) => {
     const want = target(activity, day, config)
     const len = (want / whole) * span
-    const section = { activity, want, got: Math.min(mins(activity, day), want), from: angle, to: angle + len }
+    const section = { activity, want, got: Math.min(givenMinutes(activity, day, config), want), from: angle, to: angle + len }
     angle += len + GAP
     return section
   })
@@ -117,9 +118,8 @@ export function Mala({
 
   const whole = budget(activities, day, config)
   const done = toward(activities, day, config)
-  const beyond = extra(activities, day, config)
+  const { given, beyond } = dayGiven(activities, day, config)
   const open = Math.max(0, whole - done)
-  const given = done + beyond
   const pct = percent(done, whole)
   const complete = whole > 0 && open === 0
   const kind = dayKind(day, config)
@@ -228,7 +228,7 @@ export function DayRing({ activities, day, config, children }: {
 }) {
   const sections = ringSections(activities, day, config)
   const whole = budget(activities, day, config)
-  const beyond = extra(activities, day, config)
+  const { beyond } = dayGiven(activities, day, config)
   const beyondSweep = whole ? Math.min(1, beyond / whole) * 360 : 0
   return (
     <div className="dayRing">

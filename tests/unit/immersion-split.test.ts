@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { immersionInputs, immersionParts, immersionSplit, routineMinutes, sadhanaMinutes } from '../../src/lib/sadhana/immersion'
+import { immersionInputs, immersionParts, immersionSplit, dayGiven, routineMinutes, sadhanaMinutes, sadhanaOfDay } from '../../src/lib/sadhana/immersion'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
 import { blankDay, minutesReader } from '../../src/lib/day'
 import { immersionWindow } from '../../src/lib/home'
@@ -97,6 +97,31 @@ describe('immersionParts', () => {
     expect(sum(p.sadhana)).toBe(sadhana)
     expect(sum(p.sadhana) + sum(p.rest)).toBe(total)
     for (const g of p.rest) expect(sum(g.boxes)).toBe(g.minutes)
+  })
+
+  it('counts japa kept in minutes, with no rounds, as sādhana', () => {
+    const { parts: p, sadhana, total } = parts({ log: { japa: 60 * 60, gym: 30 * 60 } })
+    expect(p.sadhana.map((x) => [x.name, x.minutes])).toEqual([['Japa', 60]])
+    expect([sadhana, total]).toEqual([60, 90])
+  })
+
+  it('never counts two sādhana boxes done at once as more than the time given', () => {
+    const day: Day = { ...blankDay('2026-12-10'), japaRounds: 16, log: { hear: 60 * 60, gym: 30 * 60 }, parallel: { hear: 'all' } }
+    const of = minutesReader(DEFAULT_ACTIVITIES, day)
+    // Alongside the gym it is sādhana in full: 180 of the 180 + 30 − 60 given.
+    expect(routineMinutes(day, config, of, DEFAULT_ACTIVITIES)).toBe(150)
+    expect(sadhanaOfDay(day, config, of, DEFAULT_ACTIVITIES)).toBe(150)
+    const plain = { ...day, parallel: {} }
+    expect(sadhanaOfDay(plain, config, of, DEFAULT_ACTIVITIES)).toBe(180)
+  })
+
+  it('gives the line and the ring one figure for the time given, a resting box and shared time included', () => {
+    const day: Day = {
+      ...blankDay('2026-12-10'), japaRounds: 16, gymOff: true,
+      log: { hear: 30 * 60, gym: 40 * 60, work: 60 * 60 }, parallel: { hear: 'all' },
+    }
+    // 120 + 30 + 40 + 60, less the 30 shared; 120 + 30 + 60 of it went toward minimums.
+    expect(dayGiven(DEFAULT_ACTIVITIES, day, config)).toEqual({ given: 220, beyond: 10 })
   })
 
   it('reads japa from its rounds and lists sādhana largest first', () => {

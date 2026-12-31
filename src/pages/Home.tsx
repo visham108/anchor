@@ -9,7 +9,7 @@ import { formatDay, fromKey, hm } from '../lib/date'
 import { minutesReader, orderActivities } from '../lib/day'
 import { sadhanaSeries, type SadhanaRow } from '../lib/insights/sadhana'
 import {
-  clockOf, immersionWindow, kpis, lastBloopSaid, overview, standouts, todayState, weekStrip, windows, type HomeWindow, type ImmersionWindow, type Kpi, type Overview, type Standout,
+  clockOf, immersionWindow, japaRunSaid, kpis, lastBloopSaid, overview, standouts, todayState, weekStrip, windows, type HomeWindow, type ImmersionWindow, type Kpi, type Overview, type Standout,
 } from '../lib/home'
 import { plural } from '../lib/plural'
 import { unmarkedDays } from '../lib/entered'
@@ -79,7 +79,7 @@ export function Home() {
   const todayRow = series.now.find((r) => r.isToday) ?? null
   const todayParts = useMemo(() => immersionParts(day, config, minutesReader(activities, day), activities), [day, config, activities])
   const over = useMemo(() => overview(activities, stored, dayFor, config, win, today), [activities, stored, dayFor, config, win, today])
-  const stand = useMemo(() => standouts(activities, dayFor, config, over, calendar, win.now, today), [activities, dayFor, config, over, calendar, win, today])
+  const stand = useMemo(() => standouts(activities, stored, dayFor, config, over, calendar, today), [activities, stored, dayFor, config, over, calendar, today])
   const week = useMemo(() => weekStrip(activities, dayFor, config, today), [activities, dayFor, config, today])
   const unmarked = useMemo(() => unmarkedDays(stored, today), [stored, today])
   const firstGym = useMemo(() => firstGymDay(stored), [stored])
@@ -211,7 +211,7 @@ export function Home() {
           label="Japa target met"
           value={figures.japa.value == null ? '—' : `${figures.japa.value}`}
           unit={`of ${figures.days} days`}
-          sub={figures.japa.runNow > 1 ? `${figures.japa.runNow} days running` : figures.japa.runNow === 1 ? 'Met today' : 'No run going'}
+          sub={japaRunSaid(figures.japa.runNow, figures.japa.metToday)}
           change={delta(figures.japa, 1, (d) => plural(Math.abs(d), 'day'), stretch, true)}
           spark={figures.japa.spark}
         />
@@ -455,7 +455,7 @@ function StandoutLine({ s, stretch }: { s: Standout; stretch: string }) {
           <span className={s.delta > 0 ? 'sd up' : 'sd down'} aria-hidden="true" />
           <span>
             {s.isNew
-              ? <><b>{s.name}</b> is new: {hm(s.now)} a day</>
+              ? <><b>{s.name}</b> is new: {hm(s.now)} a day since it began</>
               : <><b>{s.name}</b> {s.delta > 0 ? 'rose' : 'fell'} {hm(Math.abs(s.delta))} a day against {stretch}</>}
           </span>
         </Link>
@@ -619,8 +619,7 @@ function HomeImmersion({ row, parts, win, earlier, today, n, stretch, waking, co
 
 function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: string }) {
   const total = o.perDay || 1
-  const sDay = o.categories.find((c) => c.key === 's')?.perDay ?? 0
-  const share = o.perDay ? Math.round((sDay / o.perDay) * 100) : null
+  const share = o.perDay ? Math.round((o.sadhanaPerDay / o.perDay) * 100) : null
   const said = o.categories.map((c) => `${c.name} ${hm(c.perDay)}`).join(', ')
   return (
     <section className="overview" aria-labelledby="over-h">
@@ -646,7 +645,7 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
               <dd>{o.metShare == null ? '—' : `${Math.round(o.metShare)}%`}</dd>
             </div>
             <div>
-              <dt>Sleep</dt>
+              <dt>Sleep, middle night</dt>
               <dd>{o.sleep == null ? '—' : hm(o.sleep)}</dd>
             </div>
           </dl>

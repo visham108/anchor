@@ -4,10 +4,11 @@ import { blankDay, budget, toward } from '../../src/lib/day'
 import { percent } from '../../src/lib/percent'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Day } from '../../src/lib/types'
 import { boxLedgers } from '../../src/lib/insights/catchup'
-import { resolveRange } from '../../src/lib/insights/range'
-import { sadhanaSeries } from '../../src/lib/insights/sadhana'
+import { rangeDays, resolveRange } from '../../src/lib/insights/range'
+import { dayRows } from '../../src/lib/insights/routine'
+import { sadhanaSeries, sadhanaSummary } from '../../src/lib/insights/sadhana'
 import {
-  bloopFreeRun, bloopStatus, japaRun, lastBloopSaid, lastBloop, kpis, overview, standouts, todayState, weekStrip, windows,
+  bloopFreeRun, bloopStatus, immersionWindow, japaRun, japaRunSaid, lastBloopSaid, lastBloop, kpis, overview, standouts, todayState, weekStrip, windows,
 } from '../../src/lib/home'
 
 const TODAY = '2026-12-10'
@@ -93,6 +94,27 @@ describe('the runs', () => {
     expect(japaRun(dayFor, C, TODAY)).toBe(2)
   })
 
+  it('follows a run for as long as it is, past a year and more', () => {
+    const entries: Record<string, Partial<Day>> = { [back(900)]: { blooped: true } }
+    for (let i = 1; i <= 800; i++) entries[back(i)] = { japaRounds: 16, type: i % 11 ? 'reg' : 'ek', ...(i % 11 ? {} : { japaRounds: 25 }) }
+    const dayFor = lookup(entries)
+    expect(japaRun(dayFor, C, TODAY)).toBe(800)
+    expect(lastBloop(dayFor, TODAY)).toBe(back(900))
+    expect(bloopFreeRun(dayFor, TODAY)).toBe(900)
+  })
+
+  it('says which day a run of one was', () => {
+    const said = (entries: Record<string, Partial<Day>>) => {
+      const dayFor = lookup(entries)
+      const j = kpis(sadhanaSeries(live, dayFor, C, windows(TODAY, 7).now, TODAY), [], dayFor, C, TODAY).japa
+      return japaRunSaid(j.runNow, j.metToday)
+    }
+    expect(said({ [back(1)]: { japaRounds: 16 } })).toBe('Met yesterday')
+    expect(said({ [TODAY]: { japaRounds: 16 } })).toBe('Met today')
+    expect(said({ [TODAY]: { japaRounds: 16 }, [back(1)]: { japaRounds: 16 } })).toBe('2 days running')
+    expect(said({ [TODAY]: { japaRounds: 4 } })).toBe('No run going')
+  })
+
   it('draws japa against each day\'s own target, so a full Ekādaśī sits level with a full day', () => {
     const dayFor = lookup({ [back(1)]: { japaRounds: 25, type: 'ek' }, [back(2)]: { japaRounds: 16 }, [back(3)]: { japaRounds: 8 } })
     const rows = sadhanaSeries(live, dayFor, C, windows(TODAY, 7).now, TODAY)
@@ -145,17 +167,16 @@ describe('what stands out', () => {
     const entries: Record<string, Partial<Day>> = {}
     for (let i = 8; i <= 13; i++) entries[back(i)] = { log: log({ read: 60, gym: 15 }) }
     for (let i = 1; i <= 6; i++) entries[back(i)] = { log: log({ read: 20 }) }
-    const s = standouts(live, lookup(entries), C, over(entries), null, w.now, TODAY)
+    const s = standouts(live, kept(entries), lookup(entries), C, over(entries), null, TODAY)
     const mover = s.find((x) => x.kind === 'mover')
     expect(mover).toMatchObject({ name: 'Reading' })
     expect(mover && mover.kind === 'mover' && mover.delta).toBeLessThan(0)
-    // Gym was last kept eight days ago, which is outside this window: a box
-    // not used in it at all is not counted as quiet.
-    expect(s.find((x) => x.kind === 'quiet')).toBeUndefined()
+    // Gym was last kept eight days ago, before this window began, and is named all the same.
+    expect(s.find((x) => x.kind === 'quiet')).toMatchObject({ name: 'Gym', days: 8 })
   })
 
   it('says nothing when nothing moved', () => {
-    expect(standouts(live, lookup({}), C, over({}), null, w.now, TODAY)).toEqual([])
+    expect(standouts(live, {}, lookup({}), C, over({}), null, TODAY)).toEqual([])
   })
 })
 
@@ -245,6 +266,38 @@ describe('where the day goes', () => {
     expect(o.sleep).toBe(6 * 60)
     expect(o.metShare).toBeGreaterThan(0)
     expect(o.metShare).toBeLessThan(100)
+  })
+
+  it('says the same sādhana, share and immersion in every figure', () => {
+    // Hearing at the gym, reading and hearing at once, a gap, and a night that cannot be one.
+    const e: Record<string, Partial<Day>> = {
+      [back(1)]: { japaRounds: 17, log: log({ hear: 60, gym: 45, work: 90 }), parallel: { hear: 'all' }, wakeAt: '04:00' },
+      [back(2)]: { japaRounds: 8, log: log({ hear: 90, read: 90 }), parallel: { hear: 'all', read: 'all' }, wakeAt: '05:00', sleepAt: '22:00' },
+      [back(3)]: { wakeAt: '04:00' },
+      [back(4)]: { log: log({ japa: 60, work: 30 }), wakeAt: '04:30', sleepAt: '13:00' },
+      [back(5)]: { sleepAt: '21:30' },
+    }
+    for (const basis of ['day', 'waking'] as const) {
+      const cfg = { ...C, immersionBasis: basis }
+      const dayFor = lookup(e)
+      const rows = sadhanaSeries(live, dayFor, cfg, w.now, TODAY)
+      const k = kpis(rows, [], dayFor, cfg, TODAY)
+      const p = overview(live, kept(e), dayFor, cfg, w, TODAY)!
+      const days = dayRows(live, dayFor, cfg, rangeDays(w.now), TODAY).filter((r) => !r.isToday)
+      const total = (pick: (r: (typeof days)[number]) => number) => days.reduce((t, r) => t + pick(r), 0)
+      expect(p.sadhanaPerDay).toBeCloseTo(k.sadhana.value!, 9)
+      expect(total((r) => r.spiritual) / 7).toBeCloseTo(k.sadhana.value!, 9)
+      expect((total((r) => r.spiritual) / total((r) => r.minutes)) * 100).toBeCloseTo(k.sadhana.share!, 9)
+      expect(p.perDay).toBeCloseTo(total((r) => r.minutes) / 7, 9)
+      expect(immersionWindow(rows, []).avg!.sadhana).toBeCloseTo(sadhanaSummary(rows).meanImmersion, 9)
+      expect(immersionWindow(rows, []).avg!.minutes).toBeCloseTo(p.perDay, 9)
+      for (const r of days) {
+        expect(r.spiritual).toBeLessThanOrEqual(r.minutes)
+        expect(r.spiritual + r.rest).toBeCloseTo(r.minutes, 9)
+      }
+      // Nights of 6 and 7 hours; 13:00 to the next waking is 15, a slip, and left out.
+      expect(p.sleep).toBe(6.5 * 60)
+    }
   })
 
   it('says nothing with nothing kept', () => {

@@ -69,6 +69,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
   // Each half as its boxes hold it. With nothing shared these are exactly the
   // split's two parts; with time shared, they add up to more than the time
   // given, by the shared time, which the line under the list accounts for.
+  const sadhanaHeld = parts.sadhana.reduce((t, p) => t + p.minutes, 0)
   const restHeld = parts.rest.reduce((t, g) => t + g.minutes, 0)
   const sharedParts = [...parts.sadhana, ...parts.rest.flatMap((g) => g.boxes)].filter((p) => p.parallel > 0)
   const label = total > 0
@@ -113,7 +114,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
       </div>
       {!brief && <div className={live ? 'immBar held' : 'immBar'} role="img" aria-label={label}>
         {split.sadhanaMinutes > 0 && (
-          <span className="half sad" style={{ flexGrow: split.sadhanaMinutes }}>
+          <span className="half sad" style={{ flexGrow: sadhanaHeld }}>
             {parts.sadhana.map((p, i) => (
               <i
                 key={p.id}
@@ -225,7 +226,7 @@ export function ImmersionBar({ split, parts, base, basis, given = 'given', empty
           <span className="sw" aria-hidden="true" />
           <span>
             <b>{hm(parts.overlap)}</b> done in parallel ({sharedParts.map((p) => p.name).join(', ')}), counted once:{' '}
-            {hm(split.sadhanaMinutes + restHeld)} in the boxes, {hm(total)} of time given.
+            {hm(sadhanaHeld + restHeld)} in the boxes, {hm(total)} of time given.
           </span>
         </p>
       )}

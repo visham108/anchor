@@ -194,8 +194,9 @@ export function gymStats(
     usual: median(trained.map((g) => g.minutes)),
     totalMinutes: trained.reduce((s, g) => s + g.minutes, 0),
     current,
-    longest,
-    longestBreak,
+    // A run still going is as long as it is, also when it began before the window.
+    longest: Math.max(longest, current),
+    longestBreak: Math.max(longestBreak, breakNow),
     breakNow,
     lastTrained,
     daysSince: lastTrained ? Math.round((fromKey(today).getTime() - fromKey(lastTrained).getTime()) / 86400000) : null,
