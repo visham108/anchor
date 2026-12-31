@@ -52,10 +52,18 @@ export function useReading(indexAt: (x: number) => number | null) {
 
 type Anchor = 'start' | 'middle' | 'end'
 
+/** The shortest step, in points, that may be one longer or shorter without looking uneven. */
+const EVEN = 5
+
+/** Points closer than this, in pixels, are drawn as the line alone: their dots would run together. */
+const DOT_ROOM = 12
+
 /**
  * Which axis labels to print so that none touches another. Labels are spaced
- * by their width, not their count; the last is always shown, and the one
- * before it gives way when the two would meet.
+ * by their width, not their count, and stand at even steps, the last always
+ * shown. The first is shown too where the steps can reach it: over a long
+ * line a point more or less in one step is not seen, over a short one it is,
+ * so there the steps are counted back from the last.
  */
 export function pickLabels(at: number[], labels: string[], anchor: (i: number) => Anchor): Set<number> {
   const n = at.length
@@ -68,20 +76,22 @@ export function pickLabels(at: number[], labels: string[], anchor: (i: number) =
     const a = anchor(i)
     return a === 'start' ? [x, x + w] : a === 'end' ? [x - w, x] : [x - w / 2, x + w / 2]
   }
-  const step = n > 1 ? Math.abs((at[1] ?? 0) - (at[0] ?? 0)) || 1 : Infinity
-  const widest = Math.max(...labels.map((_, i) => width(i)))
-  const every = Math.max(1, Math.ceil(widest / step))
-  const out: number[] = []
-  for (let i = 0; i < n; i += every) {
-    const prev = out[out.length - 1]
-    if (prev == null || span(i)[0] >= span(prev)[1]) out.push(i)
-  }
   const last = n - 1
-  if (out[out.length - 1] !== last) {
-    while (out.length && span(out[out.length - 1]!)[1] > span(last)[0]) out.pop()
-    out.push(last)
+  const fits = (out: number[]) => out.every((i, k) => k === 0 || span(i)[0] >= span(out[k - 1]!)[1])
+  let ends = [last]
+  for (let gaps = last; gaps > 0 && ends.length === 1; gaps--) {
+    if (last % gaps && last / gaps < EVEN) continue
+    const out = Array.from({ length: gaps + 1 }, (_, k) => Math.round((k * last) / gaps))
+    if (fits(out)) ends = out
   }
-  return new Set(out)
+  let back = [last]
+  for (let step = 1; step < last && back.length === 1; step++) {
+    const out = Array.from({ length: Math.floor(last / step) + 1 }, (_, k) => last - k * step).reverse()
+    // The first label starts at the axis, so it can need more room than its neighbours.
+    if (fits(out)) back = out
+    else if (fits(out.slice(1))) back = out.slice(1)
+  }
+  return new Set(back.length > ends.length ? back : ends)
 }
 
 export interface Column {
@@ -233,7 +243,7 @@ function gutter(labels: string[]): number {
  * A line over dates. Gaps in the data stay gaps — a missing day is not joined
  * across, because a joined line would claim something that was never recorded.
  */
-export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes, xLabel, tipLabel, marks, average, dots }: {
+export function TimeLine({ series, format, max, min = 0, markLast, height = 280, integer, axis, minutes, xLabel, tipLabel, marks, average, dots: dotted }: {
   series: Series[]
   format: (v: number) => string
   max?: number
@@ -257,7 +267,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
    * it the points are averaged, which weighs a two-day week like a whole one.
    */
   average?: number | null
-  /** Draws every point, for a line of few of them. */
+  /** Draws every point, where there is room to tell them apart. */
   dots?: boolean
 }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
@@ -281,6 +291,7 @@ export function TimeLine({ series, format, max, min = 0, markLast, height = 280,
   const plotW = Math.max(1, w - left - PAD.right)
   const plotH = Math.max(1, h - PAD.top - PAD.bottom)
   const xAt = (i: number) => left + (xs.length > 1 ? (i / (xs.length - 1)) * plotW : plotW / 2)
+  const dots = dotted && plotW / Math.max(1, xs.length - 1) >= DOT_ROOM
   const [read, reading] = useReading((x) => Math.max(0, Math.min(xs.length - 1, Math.round(((x - left) / plotW) * (xs.length - 1)))))
   const hover = read != null && read < xs.length ? read : null
   const yAt = (v: number) => PAD.top + plotH - ((v - min) / (top - min)) * plotH

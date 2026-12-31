@@ -39,6 +39,21 @@ export interface BoxLedger {
   lapsed: boolean
 }
 
+/** A hundred hours, past which the minutes say nothing and only take up room. */
+const LONG = 100 * 60
+
+/**
+ * A box's three times as they are read together: to the minute, or in whole
+ * hours once there are a hundred of them. What is short is then the difference
+ * of the two hours shown, so the three always add up; under an hour it keeps its minutes.
+ */
+export function ledgerTimes(l: { given: number; asked: number; short: number }): { given: string; asked: string; short: string } {
+  if (Math.max(l.given, l.asked) < LONG) return { given: hm(l.given), asked: hm(l.asked), short: hm(l.short) }
+  const given = Math.round(l.given / 60), asked = Math.round(l.asked / 60)
+  const h = (n: number) => `${n.toLocaleString('en-IN')}h`
+  return { given: h(given), asked: h(asked), short: l.short < 60 || asked <= given ? hm(l.short) : h(asked - given) }
+}
+
 /** The first day a box ever held time, or null if it never has: what is asked of it is counted from here. */
 export function firstHeld(a: Activity, stored: Record<string, Day>, config: Config, today: string): string | null {
   let first: string | null = null

@@ -155,6 +155,27 @@ describe('axis labels never touch', () => {
       expect(span(shown[k]!)[0]).toBeGreaterThanOrEqual(span(shown[k - 1]!)[1])
     }
   })
+
+  it('stands labels at even steps on a phone, however many points there are', async () => {
+    const { pickLabels } = await import('../../src/components/charts')
+    for (let n = 2; n <= 60; n++) {
+      const at = Array.from({ length: n }, (_, i) => (i * 267) / (n - 1))
+      const shown = [...pickLabels(at, at.map(() => '29 Dec'), (i) => (i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'))]
+      expect(shown.length).toBeGreaterThanOrEqual(n < 3 ? 2 : 3)
+      expect(shown.at(-1)).toBe(n - 1)
+      // Never more than a step's room left without a label at the start.
+      expect(at[shown[0]!]).toBeLessThan(120)
+      const gaps = shown.slice(1).map((x, k) => x - shown[k]!)
+      const uneven = Math.max(...gaps) - Math.min(...gaps)
+      expect(uneven).toBeLessThanOrEqual(Math.min(...gaps) >= 5 ? 1 : 0)
+    }
+  })
+
+  it('copes with one point and with none', async () => {
+    const { pickLabels } = await import('../../src/components/charts')
+    expect([...pickLabels([10], ['1 Jan'], () => 'middle')]).toEqual([0])
+    expect([...pickLabels([], [], () => 'middle')]).toEqual([])
+  })
 })
 
 describe('bloop runs', () => {

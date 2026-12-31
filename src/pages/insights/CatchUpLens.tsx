@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { DataTable, Figure } from '../../components/charts'
 import { hm } from '../../lib/date'
-import { boxLedgers } from '../../lib/insights/catchup'
+import { boxLedgers, ledgerTimes } from '../../lib/insights/catchup'
 import { bloopStatus } from '../../lib/home'
 import { settledDays, type Range } from '../../lib/insights/range'
 import { plural } from '../../lib/plural'
@@ -34,6 +34,7 @@ export function CatchUpLens({ range }: { range: Range }) {
   }
 
   const worst = ledgers[0]!
+  const behind = ledgerTimes(worst)
   // One scale for every bar: the hairline is all that was asked, wherever a bar ends.
   const scale = Math.min(1.5, Math.max(1, ...ledgers.map((l) => (l.share ?? 0) / 100)))
 
@@ -42,7 +43,7 @@ export function CatchUpLens({ range }: { range: Range }) {
       wide
       title={worst.short < 1
         ? `Every box was given all it asked over ${range.label}`
-        : `${worst.activity.name} is furthest behind: ${hm(worst.short)} short of the ${hm(worst.asked)} asked`}
+        : `${worst.activity.name} is furthest behind: ${behind.short} short of the ${behind.asked} asked`}
       note="The bar is all the time given, and the line is what was asked. A long day covers a missed one in the same box. Today and resting days are not counted against you, a day with nothing recorded counts as missed, and a box counts from the first day it was used. Missed in a row runs back as far as it goes, even past the start of the range. “Was” is the same number of days just before."
       table={
         <DataTable
@@ -73,7 +74,9 @@ export function CatchUpLens({ range }: { range: Range }) {
             </span>
           </div>
         )}
-        {ledgers.map((l) => (
+        {ledgers.map((l) => {
+          const t = ledgerTimes(l)
+          return (
           <div className="cuRow" key={l.activity.id}>
             <span className="nm">
               <span className="dot" style={{ background: `var(--${l.activity.category})` }} />
@@ -86,12 +89,13 @@ export function CatchUpLens({ range }: { range: Range }) {
               <i style={{ width: `${Math.min(100, (l.share ?? 0) / scale)}%`, background: `var(--${l.activity.category})` }} />
               <u style={{ left: `${100 / scale}%` }} />
             </span>
-            <span className="n"><b>{hm(l.given)}</b><small>of {hm(l.asked)}</small></span>
-            <span className="n"><b className={l.short >= 1 ? 'want' : undefined}>{l.short >= 1 ? hm(l.short) : '—'}</b><small>short</small></span>
+            <span className="n"><b>{t.given}</b><small>of {t.asked}</small></span>
+            <span className="n"><b className={l.short >= 1 ? 'want' : undefined}>{l.short >= 1 ? t.short : '—'}</b><small>short</small></span>
             <span className="n"><b>{pc(l.share)}</b><small>{l.shareBefore == null ? 'given' : `was ${pc(l.shareBefore)}`}</small></span>
             <span className="n"><b className={l.missedInARow >= 3 ? 'want' : undefined}>{l.missedInARow || '—'}</b><small>missed in a row</small></span>
           </div>
-        ))}
+          )
+        })}
       </div>
     </Figure>
   )

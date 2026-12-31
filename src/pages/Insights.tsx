@@ -22,6 +22,13 @@ const LENSES: Array<{ value: Lens; label: string }> = [
 
 const KEY = 'anchor.insights'
 
+/** Says which ends of the range row hold more, so only those fade. */
+const markEnds = (el: HTMLDivElement | null) => {
+  if (!el) return
+  el.classList.toggle('moreLeft', el.scrollLeft > 2)
+  el.classList.toggle('atEnd', el.scrollLeft >= el.scrollWidth - el.clientWidth - 2)
+}
+
 interface Remembered {
   preset: RangePreset
   lens: Lens
@@ -115,7 +122,7 @@ export function Insights() {
           options={LENSES}
           onChange={(lens) => setState((s) => ({ ...s, lens }))}
         />
-        <div className="rangeRow">
+        <div className="rangeRow" ref={markEnds} onScroll={(e) => markEnds(e.currentTarget)}>
           <Seg
             label="Range"
             value={state.preset}

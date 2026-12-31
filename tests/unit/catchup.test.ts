@@ -3,7 +3,7 @@ import { blankDay } from '../../src/lib/day'
 import { keysBetween } from '../../src/lib/date'
 import { DEFAULT_ACTIVITIES, DEFAULT_CONFIG, type Config, type Day } from '../../src/lib/types'
 import { resolveRange, type Range } from '../../src/lib/insights/range'
-import { boxLedgers, extraLeft, extraWord, todaysExtras } from '../../src/lib/insights/catchup'
+import { boxLedgers, ledgerTimes, extraLeft, extraWord, todaysExtras } from '../../src/lib/insights/catchup'
 
 // A Thursday. With no off days every day asks the work minimum.
 const TODAY = '2026-12-24'
@@ -110,6 +110,19 @@ describe('where each box stands', () => {
     const l = ledger('read', r)!
     expect(l.shareBefore).toBe(100)
     expect(Math.round(l.share!)).toBe(17)
+  })
+})
+
+describe('a box’s times, as they are read together', () => {
+  it('keeps the minutes under a hundred hours', () => {
+    expect(ledgerTimes({ given: 1946, asked: 3600, short: 1654 })).toEqual({ given: '32h 26m', asked: '60h 00m', short: '27h 34m' })
+  })
+  it('turns to whole hours past a hundred, and what is short is the difference shown', () => {
+    expect(ledgerTimes({ given: 397 * 60 + 56, asked: 724 * 60, short: 326 * 60 + 4 })).toEqual({ given: '398h', asked: '724h', short: '326h' })
+    expect(ledgerTimes({ given: 397 * 60 + 30, asked: 724 * 60, short: 326 * 60 + 30 })).toEqual({ given: '398h', asked: '724h', short: '326h' })
+  })
+  it('never rounds a last few minutes away', () => {
+    expect(ledgerTimes({ given: 181 * 60 - 20, asked: 181 * 60, short: 20 }).short).toBe('20m')
   })
 })
 

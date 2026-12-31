@@ -33,12 +33,12 @@ export function GymKey({ days }: { days: GymDay[] }) {
   )
 }
 
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
 /** A long calendar that scrolls opens on its latest weeks. */
 const toEnd = (el: HTMLDivElement | null) => {
   if (el) el.scrollLeft = el.scrollWidth
 }
-
-const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 /**
  * The days as a calendar, Monday first. Up to fourteen weeks read down the
@@ -78,12 +78,13 @@ export function GymCalendar({ days, summary }: { days: GymDay[]; summary: string
         )),
       ]
     : [
-        ...DOW.map((d, i) => (i % 2 === 0
-          ? <span key={`d${d}`} className="gl dw" style={{ gridRow: i + 2, gridColumn: 1 }}>{d.slice(0, 1)}</span>
-          : null)),
+        // Every other day is named; the rest hold their place, so no week shows beside the letters.
+        ...DOW.map((d, i) => (
+          <span key={`d${d}`} className="gl dw" style={{ gridRow: i + 2, gridColumn: 1 }}>{i % 2 === 0 ? d.slice(0, 1) : ''}</span>
+        )),
         ...shown.map((w, i) => {
           // A month is named over the week that holds its first day, and the first week names its own.
-          const firstIn = (week: string) => [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(week, k)).find((d) => d.endsWith('-01'))
+          const firstIn = (week: string) => [0, 1, 2, 3, 4, 5, 6].map((k) => addDays(week, k)).find((d) => d.endsWith('-01') && d <= last)
           const firstOf = firstIn(w)
           // The first week names its month only if no new month starts close enough to crowd it.
           const crowded = shown.slice(1, 3).some((x) => firstIn(x))
@@ -97,8 +98,10 @@ export function GymCalendar({ days, summary }: { days: GymDay[]; summary: string
         }),
       ]
 
+  // A calendar of another length is a new one: with motion reduced, one kept and
+  // widened would still be narrow at the moment it is moved to its end.
   return (
-    <div className={`gymCal ${tall ? 'tall' : 'wide'}`} ref={tall ? undefined : toEnd}>
+    <div key={shown.length} className={`gymCal ${tall ? 'tall' : 'wide'}`} ref={tall ? undefined : toEnd}>
       <div className="gcg" role="img" aria-label={summary} style={tall ? undefined : { gridTemplateColumns: `max-content repeat(${shown.length}, minmax(0, 22px))`, minWidth: `${shown.length * 13 + 24}px` }}>
         {heads}
         {cells}

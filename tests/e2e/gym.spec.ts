@@ -94,7 +94,7 @@ test('Home shows the gym over its window, with a way into the lens', async ({ pa
   await expect(card.locator('.hgCon')).toContainText('75%')
   await expect(card.locator('.hgCon')).toContainText('of planned days trained, 3 of 4, over the last 7 days')
   await expect(card.locator('.hgFacts')).toContainText('Sessions a week4.7')
-  await expect(card.locator('.hgFacts')).toContainText('1 planned day kept in a row')
+  await expect(card.locator('.hgFacts')).toContainText('Kept in a row1 day')
   await expect(card.locator('.hgFacts')).toContainText('Yesterday')
   await expect(card.locator('.gymStrip .gc.trained')).toHaveCount(3)
   await expect(card.locator('.gymStrip .gc.rest')).toHaveCount(1)

@@ -344,11 +344,11 @@ interface Change {
 function HomeGym({ s, n }: { s: GymStats; n: number }) {
   const days = s.days.filter((g) => g.mark !== 'before')
   const summary = gymSummary(days, s.kept, s.planned)
-  const running = s.current > 0
-    ? `${plural(s.current, 'planned day')} kept in a row`
+  const [run, runs] = s.current > 0
+    ? ['Kept in a row', plural(s.current, 'day')]
     : s.breakNow > 0
-      ? `${plural(s.breakNow, 'planned day')} missed in a row`
-      : 'Nothing running yet'
+      ? ['Missed in a row', plural(s.breakNow, 'day')]
+      : ['Kept in a row', 'None yet']
   return (
     <section className="gymSec" aria-labelledby="gym-h">
       <div className="homeBar">
@@ -363,7 +363,7 @@ function HomeGym({ s, n }: { s: GymStats; n: number }) {
         </p>
         <dl className="hgFacts">
           <div><dt>Sessions a week</dt><dd>{s.perWeek == null ? '—' : s.perWeek.toFixed(1)}</dd></div>
-          <div><dt>Now</dt><dd>{running}</dd></div>
+          <div><dt>{run}</dt><dd>{runs}</dd></div>
           <div><dt>Last trained</dt><dd>{s.daysSince == null ? 'Not yet' : s.daysSince === 0 ? 'Today' : s.daysSince === 1 ? 'Yesterday' : `${s.daysSince} days ago`}</dd></div>
         </dl>
       </div>
@@ -645,7 +645,7 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
               <dd>{o.metShare == null ? '—' : `${Math.round(o.metShare)}%`}</dd>
             </div>
             <div>
-              <dt>Sleep, middle night</dt>
+              <dt>Sleep</dt>
               <dd>{o.sleep == null ? '—' : hm(o.sleep)}</dd>
             </div>
           </dl>

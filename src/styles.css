@@ -2237,12 +2237,15 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .controls { top: calc(6px + env(safe-area-inset-top)); border-radius: var(--r-card); padding: 4px 6px 6px 16px }
   .controls .tabs { width: 100%; gap: clamp(8px, 3.2vw, 16px) }
   .controls .tabs button { font-size: 19px; min-height: 40px }
-  /* The row scrolls sideways; its far edge fades so the rest reads as more. */
+  /* The row scrolls sideways; an edge fades while there is more past it. */
   .controls .rangeRow {
     width: 100%; padding-right: 24px;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    --l: 0px; --r: 32px;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
   }
+  .controls .rangeRow.moreLeft { --l: 32px }
+  .controls .rangeRow.atEnd { --r: 0px }
   .masthead { align-items: flex-start }
   .daynav { width: 100%; justify-content: space-between }
   .daynav .dateField { flex: 1; justify-content: center }
@@ -2275,9 +2278,10 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .entry.japa input.eIn { font-size: 26px }
 
   /* Name across the top, then the four figures in a row beneath it. */
-  .hb { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px }
+  .hb { grid-template-columns: 1fr .85fr 1.05fr 1.15fr; gap: 8px 10px; align-items: start }
+  .hb b, .cuRow b { white-space: nowrap }
   .hb .nm { grid-column: 1 / -1 }
-  .cuRow { grid-template-columns: 1.15fr 1fr 1fr auto; gap: 9px 10px }
+  .cuRow { grid-template-columns: 1.15fr 1.05fr .95fr auto; gap: 9px 10px; align-items: start }
   .cuRow .nm, .cuBar { grid-column: 1 / -1 }
   .cuBloop { grid-template-columns: minmax(0, 1fr) auto }
   .cuBloop .nm, .cuBloop .n { grid-column: auto }
@@ -2291,8 +2295,11 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .hd3 { flex-wrap: wrap }
   .hd3 > .row { flex-wrap: wrap !important; width: 100%; justify-content: space-between }
   .hd3 > .row .pills button { padding-inline: 12px }
-  .byBox { grid-template-columns: minmax(0, 1fr) max-content 2.8em }
-  .byBox .bt { display: none }
+  /* Each box its own row, its bar under the name and as wide as the card. */
+  .byBox { display: block }
+  .byBox .bx { display: grid; grid-template-columns: minmax(0, 1fr) max-content 3em; gap: 6px 12px; align-items: center; padding: 9px 0 11px; border-bottom: 1px solid var(--line) }
+  .byBox .bx > * { padding: 0; border: 0 }
+  .byBox .bt { grid-row: 2; grid-column: 1 / -1; height: 6px }
   .donut { grid-template-columns: minmax(0, 1fr) }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 18px }
   .tile b { font-size: 28px }
@@ -2420,7 +2427,8 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 .gymCal .gl { font-size: 12px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums }
 .gymCal .gl.dw { text-align: center }
 .gymCal.tall .gl.wk { padding-right: 8px }
-.gymCal.wide .gl.dw { padding-right: 6px; text-align: right }
+/* The days of the week stay in sight while the weeks slide under them. */
+.gymCal.wide .gl.dw { position: sticky; left: 0; z-index: 1; align-self: stretch; padding-right: 6px; text-align: right; background: var(--panel) }
 .gymCal.wide .gl.mo { overflow: visible }
 
 .gymKey { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 16px 0 0; font-size: 12.5px; color: var(--mute) }
@@ -2443,6 +2451,10 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
 .homeGym .hgFacts dt { font-size: 12.5px; color: var(--mute) }
 .homeGym .hgFacts dd { margin: 0; font-weight: 600; font-size: var(--t-3) }
 .homeGym .gymKey { margin-top: -6px }
+@media (max-width: 480px) {
+  .homeGym .hgFacts { display: grid; grid-template-columns: max-content 1fr 1fr; gap: 12px; width: 100% }
+  .homeGym .hgFacts dt { font-size: 12px }
+}
 
 /* ---------- Time done in parallel ----------
    Two overlapping rings mark it wherever it shows: the toggle on a box, the
@@ -2522,7 +2534,12 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
   button, .toggle, .btn:not(.small) { min-height: 44px }
   .setIndex button { min-height: 44px }
   .malaKey button { min-height: 38px }
-  .controls .tabs button { min-height: 44px }
+  .controls .tabs button { min-height: 44px; min-width: 34px }
+  /* The tabs share out the space between them, so a short name is no smaller to tap. */
+  .controls .tabs button::before { content: ''; position: absolute; inset: 0 -6px }
+  /* Taller to tap, no taller to look at. */
+  .stepper input { min-width: 44px; min-height: 44px; height: 44px; margin-block: -3px }
+  .tagAdd input { min-height: 44px; margin-block: -8px }
   .jcard .meta .jacts .icon { width: 40px; min-height: 40px }
   .dots button { min-height: 44px; width: 28px; margin-block: -8px }
   .boxes label.on { min-height: 44px }
@@ -2552,7 +2569,14 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
 @media (max-width: 719px) { .wd .dn { font-size: 12px } }
 
 /* The narrowest phones, and any phone set to show things larger. */
+@media (max-width: 380px) {
+  .gauge svg text { font-size: 14px }
+  /* "Missed in a row" folds, so the three times beside it have room. */
+  .cuRow:not(.cuBloop) { grid-template-columns: 1.2fr 1.1fr 1fr 54px; column-gap: 8px }
+}
 @media (max-width: 350px) {
+  .gauge svg text { font-size: 15.5px }
+  .cuRow .n b, .hb b { font-size: 13px; letter-spacing: -.01em }
   .controls { padding-inline: 12px 4px }
   .controls .tabs { gap: 9px }
   .controls .tabs button { font-size: 17px }
