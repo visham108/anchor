@@ -34,9 +34,9 @@ test('five days of reading skipped is added up, on a single card', async ({ page
 })
 
 test('the gym stands with the rest, and the lens links nowhere', async ({ page }) => {
-  await log(page, '2026-12-04', { Gym: 60 })
+  await log(page, '2026-12-04', { 'Fitness and yoga': 60 })
   await open(page)
-  await expect(page.locator('.cuRow').filter({ hasText: 'Gym' })).toContainText('5missed in a row')
+  await expect(page.locator('.cuRow').filter({ hasText: 'Fitness and yoga' })).toContainText('5missed in a row')
   await expect(page.locator('.ins a')).toHaveCount(0)
 })
 

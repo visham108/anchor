@@ -628,7 +628,7 @@ test('a note is written once the notes are opened', async ({ page }) => {
 
 test('a folded group counts all the time given, beyond its minimum too', async ({ page }) => {
   await open(page, `day/${REGULAR}`)
-  await page.getByLabel('Gym minutes').fill('65')
+  await page.getByLabel('Fitness and yoga minutes').fill('65')
   await page.getByRole('button', { name: 'Body', exact: true }).click()
   await expect(page.locator('#cat-b .chead .lab')).toHaveText('1h 05m given, every minimum met')
 })
@@ -638,10 +638,10 @@ test('on a gym rest day the gym still takes time, and says so', async ({ page })
   const given = page.locator('.statement')
   await expect(given).not.toContainText('beyond')
 
-  await page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Gym rest' }).click()
-  const row = page.getByRole('listitem').filter({ hasText: 'Gym' })
+  await page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Fitness rest' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: 'Fitness and yoga' })
   await expect(row).toContainText('Resting today')
-  await row.getByLabel('Gym minutes').fill('65')
+  await row.getByLabel('Fitness and yoga minutes').fill('65')
   await expect(row).toContainText('Resting today, 1h 05m given')
   await expect(given).toContainText('1h 05m of it beyond the minimums')
 
@@ -764,7 +764,7 @@ test('the immersion band gives the time, sādhana practice by practice and the r
 
   // An hour of professional study and a gym session are the rest, each under its category.
   await page.getByLabel('Professional study minutes').fill('60')
-  await page.getByLabel('Gym minutes').fill('45')
+  await page.getByLabel('Fitness and yoga minutes').fill('45')
   await expect(band.locator('.immBig')).toHaveText('2h 15m given')
   await expect(band.locator('.immCap b.tot')).toHaveText('9.4%')
   // 30 of the 1440 minutes are sādhana.
@@ -777,7 +777,7 @@ test('the immersion band gives the time, sādhana practice by practice and the r
   await expect(rest.locator('.gh small')).toHaveText('78%')
   await expect(rest.locator('.r .n')).toHaveText(['Professional and growth', 'Body'])
   await expect(rest.locator('dd.t')).toHaveText(['1h 00m', '45m'])
-  await expect(rest.locator('.r .of')).toHaveText(['Professional study', 'Gym'])
+  await expect(rest.locator('.r .of')).toHaveText(['Professional study', 'Fitness and yoga'])
 
   // The bar is the time given, cut the same way, and says so.
   await expect(band.locator('.immBar .half.sad i')).toHaveCount(1)

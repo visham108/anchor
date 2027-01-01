@@ -41,7 +41,7 @@ test('every row of cards on Insights and Home is full, and its cards are one siz
     await page.goto(`/#/day/${date}`)
     await unfold(page)
     await page.getByLabel('Reading minutes').fill('30')
-    await page.getByLabel('Gym minutes').fill('45')
+    await page.getByLabel('Fitness and yoga minutes').fill('45')
     await page.waitForTimeout(700)
   }
   await page.goto('/#/journal')

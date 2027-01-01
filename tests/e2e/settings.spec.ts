@@ -30,8 +30,8 @@ test('a box can be renamed, recategorised, reordered and turned off', async ({ p
   await openBox(page, 'Hearing')
   await page.getByLabel('Hearing work-day minimum in minutes').fill('45')
   await page.getByLabel('Hearing name').fill('Śravaṇam')
-  await openBox(page, 'Gym')
-  await page.getByLabel('Gym category').selectOption('f')
+  await openBox(page, 'Fitness and yoga')
+  await page.getByLabel('Fitness and yoga category').selectOption('f')
   await expect(page.getByText('A work day asks for 11h 20m across 14 boxes.')).toBeVisible()
 
   await page.getByLabel('Japa is tracked').uncheck()
@@ -438,7 +438,7 @@ test('on a phone each box is one line that opens to its fields, one at a time', 
   await page.getByLabel('Hearing work-day minimum in minutes').blur()
   await expect(hearing).toHaveText('Change Hearing 40m, 1h 00m on a non-work day')
 
-  await page.getByRole('button', { name: 'Change Gym' }).click()
-  await expect(page.getByLabel('Gym name')).toBeVisible()
+  await page.getByRole('button', { name: 'Change Fitness and yoga' }).click()
+  await expect(page.getByLabel('Fitness and yoga name')).toBeVisible()
   await expect(page.getByLabel('Hearing name')).toBeHidden()
 })

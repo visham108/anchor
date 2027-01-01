@@ -238,7 +238,8 @@ describe('writing', () => {
 
   it('starts a day that had nothing', async () => {
     await db.root('delete from days where date = $1', [today])
-    expect((await call('log_time', { box: 'Gym', minutes: 45 })).bad).toBe(false)
+    // The box answers to its old name too, whatever it is called now.
+    expect((await call('log_time', { box: 'gym', minutes: 45 })).bad).toBe(false)
     expect((await row(today))!.log).toEqual({ gym: 2700 })
   })
 
@@ -362,8 +363,8 @@ describe('everything that can be changed by hand', () => {
 
   it('corrects a past day when asked, down to zero, but does not empty it', async () => {
     const past = { date: ago(2), change_locked_day: true }
-    expect((await call('log_time', { ...past, box: 'Gym', minutes: 60 })).bad).toBe(false)
-    expect((await call('log_time', { ...past, box: 'Gym', minutes: 0, set_total: true })).data).toMatchObject({ was_minutes: 60, now_minutes: 0 })
+    expect((await call('log_time', { ...past, box: 'Fitness and yoga', minutes: 60 })).bad).toBe(false)
+    expect((await call('log_time', { ...past, box: 'Fitness and yoga', minutes: 0, set_total: true })).data).toMatchObject({ was_minutes: 60, now_minutes: 0 })
     expect((await call('log_time', { ...past, box: 'Hearing', minutes: 0, set_total: true })).bad).toBe(false)
     expect((await call('log_time', { ...past, box: 'Hearing', minutes: 20 })).data).toMatchObject({ was_minutes: 0, now_minutes: 20 })
     for (const args of [{ japa_rounds: 0 }, { bloop: false }, { wake_time: '04:00' }, { clear: ['wake_time'] }]) expect((await call('record_day', { ...past, ...args })).bad).toBe(false)
@@ -372,13 +373,13 @@ describe('everything that can be changed by hand', () => {
     expect(last.text).toContain('leave nothing recorded')
     expect((await row(ago(2)))!.log).toMatchObject({ hear: 1200 })
     // Nor by undoing the only thing in it.
-    const only = (await call('log_time', { date: ago(9), change_locked_day: true, box: 'Gym', minutes: 30 })).data.undo_id
+    const only = (await call('log_time', { date: ago(9), change_locked_day: true, box: 'Fitness and yoga', minutes: 30 })).data.undo_id
     expect((await undo(only)).text).toContain('would delete something')
     expect((await row(ago(9)))!.log).toMatchObject({ gym: 1800 })
   })
 
   it('marks time as parallel, all of it, part of it or none', async () => {
-    await call('log_time', { box: 'Gym', minutes: 60 })
+    await call('log_time', { box: 'Fitness and yoga', minutes: 60 })
     // The day's four rounds are half an hour of it.
     expect((await call('set_parallel_time', { box: 'Reading' })).data).toMatchObject({ in_parallel: 'all of it', time_given_that_day: '1h 30m' })
     expect((await row(today))!.parallel).toEqual({ read: 'all' })
@@ -427,7 +428,7 @@ describe('everything that can be changed by hand', () => {
 
   it('changes, moves and switches off a box, and restores the originals', async () => {
     const { data } = await call('change_box', { box: 'gym', name: 'Strength', minimum_minutes_work_day: 60, place: 1, category: 'Projects' })
-    expect(data).toMatchObject({ was: { box: 'Gym', place: 13 }, now: { box: 'Strength', minimum_minutes_work_day: 60, place: 1, category: 'Projects' } })
+    expect(data).toMatchObject({ was: { box: 'Fitness and yoga', place: 13 }, now: { box: 'Strength', minimum_minutes_work_day: 60, place: 1, category: 'Projects' } })
     let list = (await call('list_boxes')).data
     expect(list.boxes.slice(0, 2).map((b: { box: string }) => b.box)).toEqual(['Strength', 'Japa'])
     await call('change_box', { box: 'Podcasts', switched_on: false })

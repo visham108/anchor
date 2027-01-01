@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { DateField, Seg } from '../components/ui'
+import { type Choice, DateField, Seg } from '../components/ui'
 import { PRESETS, resolveRange, type RangePreset } from '../lib/insights/range'
 import { useStore } from '../state/store'
 import { SadhanaLens } from './insights/SadhanaLens'
@@ -12,11 +12,12 @@ import { GymLens } from './insights/GymLens'
 
 type Lens = 'sadhana' | 'day' | 'catchup' | 'gym' | 'journal'
 
-const LENSES: Array<{ value: Lens; label: string }> = [
+const LENSES: Array<Choice<Lens>> = [
   { value: 'sadhana', label: 'Sādhana' },
   { value: 'day', label: 'Day' },
   { value: 'catchup', label: 'Catch up' },
-  { value: 'gym', label: 'Gym' },
+  // Five names share a phone's width, so there this one is cut to its first word.
+  { value: 'gym', label: <span>Fitness<span className="wideOnly"> and yoga</span></span> },
   { value: 'journal', label: 'Journal' },
 ]
 
@@ -165,7 +166,7 @@ export function Insights() {
           {state.lens === 'day' && 'Sādhana beside the rest: work, family, body and projects. Every past day counts, one not filled in as zero. Today is shown but never counted.'}
           {state.lens === 'sadhana' && 'Every past day counts, one not filled in as zero. Today is shown but never counted.'}
           {state.lens === 'catchup' && 'Where each box stands against what was asked.'}
-          {state.lens === 'gym' && 'How steady the gym is: every day not marked a rest day is a planned day.'}
+          {state.lens === 'gym' && 'How steady fitness and yoga are: every day not marked a rest day is a planned day.'}
           {state.lens === 'journal' && 'What was written, and what it was about.'}
         </p>
       </div>

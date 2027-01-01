@@ -15,7 +15,7 @@ import { runTool, toolsFor } from './tools'
  * Settings; everything after that is the same.
  */
 
-const ABOUT = `Anchor is one person's daily record: time given to each "box" (reading, work, gym and so on) against its minimum, their sādhana (spiritual practice: japa rounds, waking, sleep, morning program) and their journal.
+const ABOUT = `Anchor is one person's daily record: time given to each "box" (reading, work, fitness and yoga, and so on) against its minimum, their sādhana (spiritual practice: japa rounds, waking, sleep, morning program) and their journal.
 
 How to use it well:
 - Dates are the person's own. Say "today" or "yesterday" rather than working a date out.

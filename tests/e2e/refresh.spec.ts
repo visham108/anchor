@@ -63,7 +63,7 @@ test('signed in, it brings what changed in the account, and owns up when the acc
   const acc = await signedIn(page)
   await page.goto('/#/today')
   await unfold(page)
-  await page.getByLabel('Gym minutes', { exact: true }).fill('20')
+  await page.getByLabel('Fitness and yoga minutes', { exact: true }).fill('20')
   await expect.poll(() => acc.tables.days.length).toBe(1)
   // Logged by a connected AI, on the same day.
   const day = acc.tables.days[0]
@@ -73,7 +73,7 @@ test('signed in, it brings what changed in the account, and owns up when the acc
   await expect(page.getByText('Refreshed. Anchor is up to date.')).toBeVisible()
   await unfold(page)
   await expect(page.getByLabel('Reading minutes', { exact: true })).toHaveValue('25')
-  await expect(page.getByLabel('Gym minutes', { exact: true })).toHaveValue('20')
+  await expect(page.getByLabel('Fitness and yoga minutes', { exact: true })).toHaveValue('20')
 
   for (const t of ['settings', 'activities', 'days', 'journal_entries']) acc.missing.add(t)
   await button(page).click()

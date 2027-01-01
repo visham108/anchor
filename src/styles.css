@@ -1661,7 +1661,13 @@ button.fchip[aria-busy=true] { opacity: .7 }
 .controls .tabs { border-bottom: 0; gap: 22px }
 .controls .tabs button { min-height: 44px; font-size: 21px }
 .controls .tabs button[aria-pressed=true]::after { bottom: 6px; left: 20%; right: 20% }
-.controls .rangeRow { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none }
+.controls .rangeRow { display: flex; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none;
+  --l: 0px; --r: 32px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
+}
+.controls .rangeRow.moreLeft { --l: 32px }
+.controls .rangeRow.atEnd { --r: 0px }
 .controls .rangeRow::-webkit-scrollbar { display: none }
 .controls .pills { flex-wrap: nowrap; max-width: none; flex: none }
 .controls .pills button { flex: none }
@@ -2236,16 +2242,12 @@ button.danger.on { background: var(--danger); border-color: var(--danger); color
   .tabs button { font-size: 18px; min-height: 44px }
   .controls { top: calc(6px + env(safe-area-inset-top)); border-radius: var(--r-card); padding: 4px 6px 6px 16px }
   .controls .tabs { width: 100%; gap: clamp(8px, 3.2vw, 16px) }
+  .controls .tabs .wideOnly { display: none }
   .controls .tabs button { font-size: 19px; min-height: 40px }
   /* The row scrolls sideways; an edge fades while there is more past it. */
   .controls .rangeRow {
     width: 100%; padding-right: 24px;
-    --l: 0px; --r: 32px;
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
-    mask-image: linear-gradient(to right, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent);
   }
-  .controls .rangeRow.moreLeft { --l: 32px }
-  .controls .rangeRow.atEnd { --r: 0px }
   .masthead { align-items: flex-start }
   .daynav { width: 100%; justify-content: space-between }
   .daynav .dateField { flex: 1; justify-content: center }
@@ -2537,6 +2539,7 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
   .controls .tabs button { min-height: 44px; min-width: 34px }
   /* The tabs share out the space between them, so a short name is no smaller to tap. */
   .controls .tabs button::before { content: ''; position: absolute; inset: 0 -6px }
+  .controls .tabs button:last-child::before { right: 0 }
   /* Taller to tap, no taller to look at. */
   .stepper input { min-width: 44px; min-height: 44px; height: 44px; margin-block: -3px }
   .tagAdd input { min-height: 44px; margin-block: -8px }
@@ -2571,6 +2574,7 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
 /* The narrowest phones, and any phone set to show things larger. */
 @media (max-width: 380px) {
   .gauge svg text { font-size: 14px }
+  .controls .tabs button { font-size: 18px }
   /* "Missed in a row" folds, so the three times beside it have room. */
   .cuRow:not(.cuBloop) { grid-template-columns: 1.2fr 1.1fr 1fr 54px; column-gap: 8px }
 }
@@ -2578,8 +2582,8 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
   .gauge svg text { font-size: 15.5px }
   .cuRow .n b, .hb b { font-size: 13px; letter-spacing: -.01em }
   .controls { padding-inline: 12px 4px }
-  .controls .tabs { gap: 9px }
-  .controls .tabs button { font-size: 17px }
+  .controls .tabs { gap: 8px }
+  .controls .tabs button { font-size: 16px }
   .malaMid .sm { max-width: 11em }
   .entry { grid-template-areas: "name name stat" "thread thread val" "acts acts acts" }
 }

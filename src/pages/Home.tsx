@@ -352,8 +352,8 @@ function HomeGym({ s, n }: { s: GymStats; n: number }) {
   return (
     <section className="gymSec" aria-labelledby="gym-h">
       <div className="homeBar">
-        <h2 id="gym-h">The gym</h2>
-        <Link className="more" to={`/insights?lens=gym&over=${n}`}>More on the gym</Link>
+        <h2 id="gym-h">Fitness and yoga</h2>
+        <Link className="more" to={`/insights?lens=gym&over=${n}`} aria-label="More on fitness and yoga">More</Link>
       </div>
       <div className="card2 homeGym">
       <div className="hgBody">

@@ -120,7 +120,7 @@ describe('what an app may do', () => {
   it('changes boxes and settings only when allowed, and only to what Anchor can read', async () => {
     const set = (c: unknown) => db.as(app, 'select connector_save_settings($1)', [JSON.stringify(c)])
     const boxes = (b: unknown) => db.as(app, 'select connector_save_boxes($1)', [JSON.stringify([b])])
-    const gym = { id: 'gym', name: 'Gym', description: '', category: 'b', min_work: 45, min_off: 45, position: 13, enabled: true }
+    const gym = { id: 'gym', name: 'Fitness and yoga', description: '', category: 'b', min_work: 45, min_off: 45, position: 13, enabled: true }
     expect(await code(set({ theme: 'dark' }))).toBe('PT403')
     expect(await code(boxes(gym))).toBe('PT403')
     expect(await code(db.as(app, 'select connector_reminder(true, 7::smallint)'))).toBe('PT403')

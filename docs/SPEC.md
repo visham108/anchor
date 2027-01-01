@@ -34,10 +34,10 @@ A personal daily-minimums tracker. Each core activity has a **daily minimum in m
 | teach | Teaching children | Lessons, one-to-one time | Family | 30 | 30 |
 | story | Story time | Stories told or read together (asked from 24 December 2026) | Family | 15 | 15 |
 | arati | Ārati and kīrtana | Preferably with the children | Spiritual | 15 | 15 |
-| gym | Gym | Strength and conditioning | Body | 45 | 45 |
+| gym | Fitness and yoga | Strength and conditioning | Body | 45 | 45 |
 
 - **Japa on Ekādaśī:** 195 min (26 rounds × 7.5 min). Overrides work/non-work value.
-- **Gym on a rest day:** 0 (box shows "Rest day", input disabled).
+- **Fitness and yoga on a rest day:** 0 (box shows "Rest day", input disabled).
 - **Daily totals:** work day 10h 28m · non-work day 10h 28m (the 90 min cut from work moves to hearing, reading, seva) · Ekādaśī 11h 35m.
 - Display order = table order above.
 
@@ -59,9 +59,9 @@ Three labelled segmented controls — the selected option is filled (ink backgro
 
 - **Day:** Regular | Ekādaśī → Ekādaśī switches japa to 195 min.
 - **Schedule:** Work day | Non-work day → switches every box to its non-work minimum.
-- **Gym:** Gym day | Rest day → rest day sets gym minimum to 0.
+- **Fitness and yoga:** Training day | Rest day → rest day sets its minimum to 0.
 
-Defaults: Regular, Work day, Gym day. Settings has **"Non-work days by default"** weekday checkboxes (Mon–Sun, none ticked); a date with no explicit choice uses that weekday default. An explicit per-date choice always wins.
+Defaults: Regular, Work day, Training day. Settings has **"Non-work days by default"** weekday checkboxes (Mon–Sun, none ticked); a date with no explicit choice uses that weekday default. An explicit per-date choice always wins.
 
 ---
 

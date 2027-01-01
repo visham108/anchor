@@ -54,7 +54,7 @@ test('a note alone is enough of a record to read', async ({ page }) => {
 
 test('logged minutes reach the Day lens, and it speaks in days and hours', async ({ page }) => {
   await logMinutes(page, 'Professional study', 120)
-  await logMinutes(page, 'Gym', 45)
+  await logMinutes(page, 'Fitness and yoga', 45)
 
   await openInsights(page, 'Day')
   // One day of 30 past days, the others counting as zero, as on Home; the typical day is of days filled in.
@@ -62,7 +62,7 @@ test('logged minutes reach the Day lens, and it speaks in days and hours', async
   await expect(page.locator('.tile', { hasText: 'A typical day' })).toContainText('2h 45m')
   const rest = page.locator('.side', { hasText: 'The rest' })
   await expect(rest.locator('.bx', { hasText: 'Professional study' })).toContainText('4m')
-  await expect(rest.locator('.bx', { hasText: 'Gym' })).toContainText('2m')
+  await expect(rest.locator('.bx', { hasText: 'Fitness and yoga' })).toContainText('2m')
   // The habit, and how long ago it was kept: 12 November to 10 December.
   await expect(page.getByRole('heading', { name: 'Professional study has not been touched in 28 days' })).toBeVisible()
   // Nothing on this lens counts minimums met.
@@ -71,7 +71,7 @@ test('logged minutes reach the Day lens, and it speaks in days and hours', async
 
 test('a part of the split can be picked out by tap or key, and let go again', async ({ page }, info) => {
   await logMinutes(page, 'Professional study', 120)
-  await logMinutes(page, 'Gym', 45)
+  await logMinutes(page, 'Fitness and yoga', 45)
   await openInsights(page, 'Day')
 
   const key = page.locator('.splitk .sk', { hasText: 'Body' })
@@ -251,7 +251,7 @@ test('a lens that was folded away opens the Day lens, and there are five lenses'
     await page.evaluate((lens) => localStorage.setItem('anchor.insights', JSON.stringify({ preset: '30', lens })), old)
     await openInsights(page)
     const lenses = page.getByRole('group', { name: 'View' }).getByRole('button')
-    await expect(lenses).toHaveText(['Sādhana', 'Day', 'Catch up', 'Gym', 'Journal'])
+    await expect(lenses).toHaveText(['Sādhana', 'Day', 'Catch up', 'Fitness and yoga', 'Journal'])
     await expect(lenses.filter({ hasText: 'Day' })).toHaveAttribute('aria-pressed', 'true')
   }
 })

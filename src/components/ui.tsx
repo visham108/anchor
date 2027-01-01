@@ -40,7 +40,7 @@ export function Mark({ size = 34, title }: { size?: number; title?: string }) {
 
 export interface Choice<T extends string> {
   value: T
-  label: string
+  label: ReactNode
 }
 
 /**

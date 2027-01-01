@@ -22,8 +22,8 @@ test.beforeEach(async ({ page }) => {
 async function logGym(page: Page, date: string, minutes: number | null, rest = false) {
   await page.goto(`/#/day/${date}`)
   await unfold(page)
-  if (rest) await page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Gym rest' }).click()
-  if (minutes != null) await page.getByLabel('Gym minutes').fill(String(minutes))
+  if (rest) await page.getByRole('group', { name: 'This day' }).getByRole('button', { name: 'Fitness rest' }).click()
+  if (minutes != null) await page.getByLabel('Fitness and yoga minutes').fill(String(minutes))
   await page.waitForTimeout(700)
 }
 
@@ -41,8 +41,8 @@ test('the Gym lens reads planned days, leaving rest days out, and counts a rest-
   await seed(page)
   await page.goto('/#/insights?lens=gym&over=7')
 
-  await expect(page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Gym' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('heading', { name: 'The gym: 75% of planned days trained' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'View' }).getByRole('button', { name: /^Fitness/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: 'Fitness and yoga: 75% of planned days trained' })).toBeVisible()
   await expect(tile(page, 'Consistency')).toContainText('75%')
   await expect(tile(page, 'Consistency')).toContainText('3 of 4 planned days trained')
   await expect(tile(page, 'Sessions a week')).toContainText('4.7')
@@ -89,8 +89,8 @@ test('Home shows the gym over its window, with a way into the lens', async ({ pa
   await page.goto('/#/')
   await page.getByRole('group', { name: 'Over the last' }).getByRole('button', { name: '7 days' }).click()
 
-  const card = page.getByRole('region', { name: 'The gym' })
-  await expect(card.getByRole('heading', { name: 'The gym' })).toBeVisible()
+  const card = page.getByRole('region', { name: 'Fitness and yoga' })
+  await expect(card.getByRole('heading', { name: 'Fitness and yoga' })).toBeVisible()
   await expect(card.locator('.hgCon')).toContainText('75%')
   await expect(card.locator('.hgCon')).toContainText('of planned days trained, 3 of 4, over the last 7 days')
   await expect(card.locator('.hgFacts')).toContainText('Sessions a week4.7')
@@ -99,9 +99,9 @@ test('Home shows the gym over its window, with a way into the lens', async ({ pa
   await expect(card.locator('.gymStrip .gc.trained')).toHaveCount(3)
   await expect(card.locator('.gymStrip .gc.rest')).toHaveCount(1)
 
-  await card.getByRole('link', { name: 'More on the gym' }).click()
+  await card.getByRole('link', { name: 'More on fitness and yoga' }).click()
   await expect(page).toHaveURL(/#\/insights\?lens=gym&over=7$/)
-  await expect(page.getByRole('heading', { name: 'The gym: 75% of planned days trained' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Fitness and yoga: 75% of planned days trained' })).toBeVisible()
 })
 
 test('with no gym recorded, Home has no gym card and the lens says how to begin', async ({ page }) => {
@@ -111,8 +111,8 @@ test('with no gym recorded, Home has no gym card and the lens says how to begin'
   await page.waitForTimeout(700)
 
   await page.goto('/#/')
-  await expect(page.getByRole('heading', { name: 'The gym' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Fitness and yoga' })).toHaveCount(0)
   await page.goto('/#/insights?lens=gym')
-  await expect(page.getByText('No gym time recorded yet.')).toBeVisible()
+  await expect(page.getByText('No fitness or yoga recorded yet.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Log a session on Today' })).toHaveAttribute('href', '#/today')
 })

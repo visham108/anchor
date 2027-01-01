@@ -25,8 +25,8 @@ const left = (page: Page, css: string) => page.locator(css).evaluate((e) => Math
 for (const reducedMotion of ['reduce', 'no-preference'] as const) {
   test(`a year of the gym opens on its latest weeks, the weekdays still named (motion: ${reducedMotion})`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
-    await log(page, '2026-01-05', 'Gym', 45)
-    await log(page, '2026-12-09', 'Gym', 45)
+    await log(page, '2026-01-05', 'Fitness and yoga', 45)
+    await log(page, '2026-12-09', 'Fitness and yoga', 45)
     await page.goto('/#/insights?lens=gym&over=30')
     await expect(page.locator('.gymCal.tall')).toBeVisible()
     await range(page, 'This year').click()
@@ -39,7 +39,7 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
 }
 
 test('the range row fades only where there is more past its edge', async ({ page }) => {
-  await log(page, '2026-12-09', 'Gym', 45)
+  await log(page, '2026-12-09', 'Fitness and yoga', 45)
   await page.goto('/#/insights?lens=gym&over=30')
   const row = page.locator('.rangeRow')
   await expect(row).not.toHaveClass(/moreLeft|atEnd/)
@@ -52,7 +52,7 @@ test('the range row fades only where there is more past its edge', async ({ page
 
 test('each box keeps its bar, and a row of figures stands on one line', async ({ page }) => {
   await log(page, '2026-12-08', 'Reading', 30)
-  await log(page, '2026-12-09', 'Gym', 45)
+  await log(page, '2026-12-09', 'Fitness and yoga', 45)
   await page.goto('/#/insights?lens=day&over=30')
   const bar = page.locator('.byBox .bx').filter({ hasText: 'Reading' }).locator('.bt i')
   await expect(bar).toBeVisible()
@@ -71,7 +71,7 @@ test('each box keeps its bar, and a row of figures stands on one line', async ({
 })
 
 test('on Home the gym’s three figures share a line, and the strip above the bar keeps to its card', async ({ page }) => {
-  await log(page, '2026-12-09', 'Gym', 45)
+  await log(page, '2026-12-09', 'Fitness and yoga', 45)
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/#/')
   const tops = await page.locator('.hgFacts dt').evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)))

@@ -326,9 +326,9 @@ export function Today() {
               <Toggle
                 pressed={day.gymOff}
                 onChange={(on) => change((d) => ({ ...d, gymOff: on }))}
-                title="The gym box is not asked for"
+                title="Fitness and yoga is not asked for"
               >
-                Gym rest
+                Fitness rest
               </Toggle>
             </fieldset>
 

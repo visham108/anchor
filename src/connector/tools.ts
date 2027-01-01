@@ -200,7 +200,7 @@ export const TOOLS: Tool[] = [
     needs: 'can_log',
     writes: true,
     input: {
-      box: z.string().describe('The box, by name: for example "Reading", "Gym" or "Professional work".'),
+      box: z.string().describe('The box, by name: for example "Reading", "Fitness and yoga" or "Professional work".'),
       minutes: z.number().min(0).max(BOX_MAX_MINUTES).describe('Minutes, as a number. One and a half hours is 90.'),
       set_total: z.boolean().optional().describe('True to make this the day\'s total for the box instead of adding to it.'),
       date: dateArg,
@@ -243,7 +243,7 @@ export const TOOLS: Tool[] = [
       japa_session: z.boolean().optional().describe('Attended the japa session.'),
       guru_puja: z.boolean().optional().describe('Attended Guru Pūjā.'),
       bhagavatam_class: z.boolean().optional().describe('Attended Śrīmad Bhāgavatam class.'),
-      gym_rest_day: z.boolean().optional().describe('True when the gym is not asked for that day.'),
+      gym_rest_day: z.boolean().optional().describe('True when fitness and yoga are not asked for that day.'),
       ekadasi: z.boolean().optional().describe('Whether the day is Ekādaśī, which asks for more rounds. Anchor sets this from the calendar; give it only to correct that.'),
       work_day: z.boolean().optional().describe('True for a work day, false for a non-work day, which has other minimums. The weekday decides when this was never set.'),
       bloop: z.boolean().optional().describe('Whether there was a bloop (a slip). Set only when the person says so.'),
@@ -297,7 +297,7 @@ export const TOOLS: Tool[] = [
   tool({
     name: 'set_parallel_time',
     title: 'Mark time as done in parallel',
-    description: 'Says that time in a box was spent alongside another box, such as hearing while at the gym. It still counts for its own box, but only once in the day\'s total.',
+    description: 'Says that time in a box was spent alongside another box, such as hearing while exercising. It still counts for its own box, but only once in the day\'s total.',
     needs: 'can_log',
     writes: true,
     idempotent: true,

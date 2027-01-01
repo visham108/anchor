@@ -29,14 +29,14 @@ export function GymLens({ range }: { range: Range }) {
   if (!s) {
     return (
       <p className="empty wide">
-        The Gym box is switched off. <Link to="/settings">Switch it on in Settings</Link> to see how the gym is going.
+        The Fitness and yoga box is switched off. <Link to="/settings">Switch it on in Settings</Link> to see how it is going.
       </p>
     )
   }
   if (!first) {
     return (
       <p className="empty wide">
-        No gym time recorded yet. <Link to="/today">Log a session on Today</Link>, or mark a gym rest day, and this view starts to fill.
+        No fitness or yoga recorded yet. <Link to="/today">Log a session on Today</Link>, or mark a rest day, and this view starts to fill.
       </p>
     )
   }
@@ -86,8 +86,8 @@ export function GymLens({ range }: { range: Range }) {
     <>
       <Figure
         wide
-        title={s.consistency == null ? 'The gym: nothing planned in this range yet' : `The gym: ${pc(s.consistency)} of planned days trained`}
-        note="Every day not marked a gym rest day is a planned day. A rest day never counts against you; a session on one is a bonus, counted as a session but not as a planned day kept. Today is planned only once trained, and days before the gym was first recorded are left out."
+        title={s.consistency == null ? 'Fitness and yoga: nothing planned in this range yet' : `Fitness and yoga: ${pc(s.consistency)} of planned days trained`}
+        note="Every day not marked a rest day is a planned day. A rest day never counts against you; a session on one is a bonus, counted as a session but not as a planned day kept. Today is planned only once trained, and days before the first one recorded are left out."
         table={
           <DataTable
             columns={[{ key: 'k', label: 'Figure', lead: true }, { key: 'v', label: 'Value' }]}
@@ -96,7 +96,7 @@ export function GymLens({ range }: { range: Range }) {
               { k: 'Planned days trained', v: String(s.kept) },
               { k: 'Consistency', v: pc(s.consistency) },
               { k: 'Sessions, rest days included', v: String(s.sessions) },
-              { k: 'Time in the gym', v: hm(s.totalMinutes) },
+              { k: 'Time in all', v: hm(s.totalMinutes) },
               { k: 'Rest days', v: String(s.restDays) },
               { k: 'Sessions on rest days', v: String(s.onRest) },
               { k: 'Longest run kept', v: plural(s.longest, 'day') },

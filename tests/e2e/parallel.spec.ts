@@ -21,7 +21,7 @@ async function logDay(page: Page) {
   await page.goto('/#/day/2026-12-10')
   await unfold(page)
   await page.getByLabel('Hearing minutes', { exact: true }).fill('50')
-  await page.getByLabel('Gym minutes', { exact: true }).fill('60')
+  await page.getByLabel('Fitness and yoga minutes', { exact: true }).fill('60')
   await page.waitForTimeout(400)
 }
 
@@ -73,7 +73,7 @@ test('marking hearing as done during the gym counts it once in the time given, a
 test('shared time can never take the day below its longest box', async ({ page }) => {
   await logDay(page)
   await entry(page, 'Hearing').getByRole('button', { name: 'In parallel' }).click()
-  await entry(page, 'Gym').getByRole('button', { name: 'In parallel' }).click()
+  await entry(page, 'Fitness and yoga').getByRole('button', { name: 'In parallel' }).click()
   // Both marked: still the gym's hour, never less.
   await expect(page.locator('.statement b')).toHaveText('1h 00m')
 })

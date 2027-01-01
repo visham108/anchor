@@ -9,7 +9,7 @@ export const MARK_NAME: Record<GymMark | 'bonus', string> = {
   rest: 'Rest day',
   missed: 'Missed',
   open: 'Today, still open',
-  before: 'Before the gym was kept',
+  before: 'Before this was kept',
 }
 
 const kindOf = (g: GymDay): GymMark | 'bonus' => (g.mark === 'trained' && g.rest ? 'bonus' : g.mark)

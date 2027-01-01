@@ -101,9 +101,9 @@ const ABOUT: Record<Topic, (r: RecordView, w: ReturnType<typeof windowOf>) => un
   },
   gym: (r, w) => {
     const g = gymStats(r.activities, r.dayFor, rangeDays(w.now), r.today, firstGymDay(r.days))
-    if (!g) return { note: 'The gym box is switched off.' }
+    if (!g) return { note: 'The Fitness and yoga box is switched off.' }
     return {
-      note: 'Days marked as gym rest days are not counted against consistency.',
+      note: 'Fitness and yoga. Days marked as rest days are not counted against consistency.',
       sessions: g.sessions, planned_days: g.planned, planned_days_trained: g.kept, consistency_percent: minutes(g.consistency),
       rest_days: g.restDays, times_a_week: one(g.perWeek), usual_minutes: minutes(g.usual), total_time: hm(g.totalMinutes),
       planned_days_in_a_row_now: g.current, longest_run: g.longest, missed_in_a_row_now: g.breakNow, longest_break: g.longestBreak,
@@ -126,7 +126,7 @@ export const INSIGHT_TOOLS: Tool[] = [
   tool({
     name: 'get_insights',
     title: 'Look for patterns',
-    description: 'The app\'s insights on one topic. what_changed: against the days before. typical_day: how full a usual day is. habits: how regular each box is, and runs. weekdays: which weekdays go well. sadhana: score by part, and averages. bloops: runs and what follows a slip. gym: consistency. seals: runs being kept up.',
+    description: 'The app\'s insights on one topic. what_changed: against the days before. typical_day: how full a usual day is. habits: how regular each box is, and runs. weekdays: which weekdays go well. sadhana: score by part, and averages. bloops: runs and what follows a slip. gym: how consistent fitness and yoga are. seals: runs being kept up.',
     needs: 'see_figures',
     writes: false,
     input: { topic: z.enum(TOPICS).describe('Which one.'), days: daysArg, from: fromArg, to: toArg },

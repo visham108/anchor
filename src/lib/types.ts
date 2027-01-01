@@ -237,7 +237,7 @@ export const DEFAULT_ACTIVITIES: Activity[] = [
   { id: 'teach', name: 'Teaching children', description: 'Lessons, one-to-one time', category: 'f', minWork: 30, minOff: 30, position: 10, enabled: true },
   { id: 'story', name: 'Story time', description: 'Stories told or read together', category: 'f', minWork: 15, minOff: 15, position: 11, enabled: true },
   { id: 'arati', name: 'Ārati and kīrtana', description: 'Preferably with the children', category: 's', minWork: 15, minOff: 15, position: 12, enabled: true },
-  { id: 'gym', name: 'Gym', description: 'Strength and conditioning', category: 'b', minWork: 45, minOff: 45, position: 13, enabled: true },
+  { id: 'gym', name: 'Fitness and yoga', description: 'Strength and conditioning', category: 'b', minWork: 45, minOff: 45, position: 13, enabled: true },
   { id: 'proj', name: 'Project work', description: 'Building your own: apps, writing, ventures', category: 'p', minWork: 30, minOff: 30, position: 14, enabled: true },
 ]
 

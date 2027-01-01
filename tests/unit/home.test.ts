@@ -172,7 +172,7 @@ describe('what stands out', () => {
     expect(mover).toMatchObject({ name: 'Reading' })
     expect(mover && mover.kind === 'mover' && mover.delta).toBeLessThan(0)
     // Gym was last kept eight days ago, before this window began, and is named all the same.
-    expect(s.find((x) => x.kind === 'quiet')).toMatchObject({ name: 'Gym', days: 8 })
+    expect(s.find((x) => x.kind === 'quiet')).toMatchObject({ name: 'Fitness and yoga', days: 8 })
   })
 
   it('says nothing when nothing moved', () => {
