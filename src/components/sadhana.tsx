@@ -56,7 +56,7 @@ function Diya({ lit }: { lit: boolean }) {
 
 /** A time, with its score drawn as a ring around the sun or the moon. */
 function TimeDial({
-  id, label, value, score, icon, onChange, suggested,
+  id, label, value, score, icon, onChange,
 }: {
   id: string
   label: string
@@ -64,15 +64,11 @@ function TimeDial({
   score: number | null
   icon: 'sun' | 'moon'
   onChange: (v: string | null) => void
-  /** The usual time, shown in the empty field until it is kept or changed. */
-  suggested?: string | null
 }) {
   const circ = 2 * Math.PI * 21
   const share = score == null ? 0 : Math.max(0, Math.min(100, score)) / 100
-  const offer = value == null && suggested ? suggested : null
-  const hintId = `${id}-hint`
   return (
-    <div className={offer ? `dial ${icon} offered` : `dial ${icon}`}>
+    <div className={`dial ${icon}`}>
       <span className="dialRing" aria-hidden="true">
         <svg viewBox="0 0 48 48">
           <circle cx="24" cy="24" r="21" className="track" />
@@ -91,24 +87,13 @@ function TimeDial({
         <input
           id={id}
           type="time"
-          className={offer ? 'suggested' : undefined}
-          value={value ?? offer ?? ''}
-          aria-describedby={offer ? hintId : undefined}
+          value={value ?? ''}
           onChange={(e) => {
             const v = e.target.value
             onChange(isTime(v) ? v : null)
           }}
         />
-        {offer ? (
-          <span className="offer">
-            <span className="hint" id={hintId}>Your usual, not saved</span>
-            <button type="button" className="go mini" aria-label={`Keep ${offer} as your ${icon === 'sun' ? 'wake-up time' : 'bedtime'}`} onClick={() => onChange(offer)}>
-              Keep
-            </button>
-          </span>
-        ) : (
-          <span className="hint">{score == null ? 'Not recorded' : `Scores ${score}`}</span>
-        )}
+        <span className="hint">{score == null ? 'Not recorded' : `Scores ${score}`}</span>
       </div>
     </div>
   )
@@ -119,12 +104,10 @@ function TimeDial({
  * noon on today's page it is last night's, which is filed on the day that
  * night ended, not on the morning after it.
  */
-export function WakeAndBed({ day, onChange, bed, usual }: {
+export function WakeAndBed({ day, onChange, bed }: {
   day: Day
   onChange: (change: (d: Day) => Day) => void
   bed?: { label: string; day: Day; onChange: (change: (d: Day) => Day) => void }
-  /** Usual times to offer in empty fields; kept only when asked. */
-  usual?: { wake: string | null; bed: string | null }
 }) {
   const bedDay = bed?.day ?? day
   const bedChange = bed?.onChange ?? onChange
@@ -136,7 +119,6 @@ export function WakeAndBed({ day, onChange, bed, usual }: {
         icon="sun"
         value={day.wakeAt}
         score={scoreWake(day.wakeAt)}
-        suggested={usual?.wake}
         onChange={(v) => onChange((d) => ({ ...d, wakeAt: v }))}
       />
       <TimeDial
@@ -145,7 +127,6 @@ export function WakeAndBed({ day, onChange, bed, usual }: {
         icon="moon"
         value={bedDay.sleepAt}
         score={scoreSleep(bedDay.sleepAt)}
-        suggested={usual?.bed}
         onChange={(v) => bedChange((d) => ({ ...d, sleepAt: v }))}
       />
     </div>
@@ -160,17 +141,14 @@ export function WakeAndBed({ day, onChange, bed, usual }: {
  * the same answer for anyone who would rather type it, and the only one a
  * screen reader needs.
  */
-export function JapaStrand({ day, config, onChange, usual }: {
+export function JapaStrand({ day, config, onChange }: {
   day: Day
   config: Config
   onChange: (change: (d: Day) => Day) => void
-  /** The usual rounds, offered while none are recorded; kept only when asked. */
-  usual?: number | null
 }) {
   const goal = japaRoundTarget(day, config)
   const rounds = day.japaRounds ?? 0
   const beyond = Math.max(0, rounds - goal)
-  const offer = day.japaRounds == null && usual != null && usual > 0 ? usual : null
 
   // Rounds set the japa box to the same time at the configured pace, and the
   // box, given minutes, sets the rounds: the two never disagree.
@@ -187,7 +165,7 @@ export function JapaStrand({ day, config, onChange, usual }: {
         {Array.from({ length: goal }, (_, i) => (
           <span
             key={i}
-            className={i < rounds ? 'b on' : offer != null && i < offer ? 'b ghost' : 'b'}
+            className={i < rounds ? 'b on' : 'b'}
             onClick={() => set(rounds === i + 1 ? i : i + 1)}
           />
         ))}
@@ -201,18 +179,9 @@ export function JapaStrand({ day, config, onChange, usual }: {
           step={1}
           max={200}
           value={day.japaRounds}
-          placeholder={offer != null ? String(offer) : undefined}
           onChange={set}
         />
         <span className="of">of {goal}{day.type === 'ek' ? ' on Ekādaśī' : ''}</span>
-        {offer != null && (
-          <span className="offer">
-            <span className="hint">Your usual, not saved</span>
-            <button type="button" className="go mini" aria-label={`Keep ${offer} ${offer === 1 ? 'round' : 'rounds'}`} onClick={() => set(offer)}>
-              Keep
-            </button>
-          </span>
-        )}
       </div>
     </div>
   )

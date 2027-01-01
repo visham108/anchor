@@ -18,7 +18,6 @@ import { dayGiven, immersionBase, immersionParts, immersionSplit, sadhanaOfDay }
 import { ImmersionBar } from '../components/ImmersionBar'
 import { groupSummary, japaSummary, programSummary, scoreSummary, wakeBedSummary } from '../lib/sadhana/summaries'
 import { scoreDay } from '../lib/sadhana/scoring'
-import { usualBed, usualRounds, usualWake } from '../lib/sadhana/usual'
 import { extraLeft, extraWord, todaysExtras } from '../lib/insights/catchup'
 import { newEntry } from '../lib/journal'
 import { isSaveKey, saveHint, useDraft } from '../lib/drafts'
@@ -95,19 +94,6 @@ export function Today() {
         }
       : undefined,
     [isToday, beforeNoon, dayFor, lastNightDate, updateDay],
-  )
-
-  // Today's empty fields offer what the latest 30 recorded days usually held.
-  // An offer is never saved by itself: it counts once it is kept or changed.
-  const usual = useMemo(
-    () => isToday
-      ? {
-          wake: usualWake(date, dayFor),
-          bed: usualBed(lastNight ? lastNightDate : date, dayFor),
-          rounds: usualRounds(date, dayFor, day.type),
-        }
-      : undefined,
-    [isToday, date, dayFor, lastNight, lastNightDate, day.type],
   )
 
   const score = useMemo(() => scoreDay(day, config, minutesOf), [day, config, minutesOf])
@@ -368,23 +354,23 @@ export function Today() {
           <Fold
             id="sad-wake"
             title="Wake and bed"
-            summary={wakeBedSummary(day.wakeAt, (lastNight?.day ?? day).sleepAt, usual)}
+            summary={wakeBedSummary(day.wakeAt, (lastNight?.day ?? day).sleepAt)}
             open={isOpen('wake')}
             onToggle={() => toggle('wake')}
           >
             <fieldset className="lockSet" disabled={locked}>
-              <WakeAndBed day={day} onChange={change} bed={lastNight} usual={usual} />
+              <WakeAndBed day={day} onChange={change} bed={lastNight} />
             </fieldset>
           </Fold>
           <Fold
             id="sad-japa"
             title="Japa"
-            summary={japaSummary(day, config, usual?.rounds)}
+            summary={japaSummary(day, config)}
             open={isOpen('japa')}
             onToggle={() => toggle('japa')}
           >
             <fieldset className="lockSet" disabled={locked}>
-              <JapaStrand day={day} config={config} onChange={change} usual={usual?.rounds} />
+              <JapaStrand day={day} config={config} onChange={change} />
             </fieldset>
           </Fold>
           <Fold

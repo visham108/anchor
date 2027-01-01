@@ -927,12 +927,6 @@ section.band { padding-bottom: 110px }
   .dialText input[type=time]::-webkit-calendar-picker-indicator { display: none }
 }
 
-/* A usual value on offer: in the field, but in the quiet ink until it is kept. */
-.dialText input[type=time].suggested { color: var(--mute) }
-.offer { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 10px }
-.dialText .offer { margin-top: 2px }
-.stepper input::placeholder { color: var(--mute); opacity: 1 }
-
 .japa { display: grid; gap: 14px }
 .japaHead { margin: 0 }
 .strand {
@@ -950,11 +944,6 @@ section.band { padding-bottom: 110px }
 .strand .b.on {
   background: radial-gradient(circle at 34% 28%, light-dark(#fff3cf, #fff1c8) 0, var(--gold2) 38%, var(--gold) 92%);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 60%, transparent), 0 3px 8px -3px var(--goldglow);
-}
-/* The usual rounds, offered: a ring of gold, not yet a lit bead. */
-.strand .b.ghost {
-  background: color-mix(in srgb, var(--gold) 18%, var(--panel));
-  box-shadow: inset 0 0 0 1.5px var(--gold);
 }
 .japaEntry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px }
 .japaEntry .of { color: var(--mute); font-size: 14px }
