@@ -403,7 +403,7 @@ export function SadhanaLens({ range }: { range: Range }) {
           note={`When you went to bed and when you woke the next morning, ${grainWord}${grain === 'day' ? '' : ' on average, over the nights that hold both'}; the shaded band between is the night's sleep. The average is of the nights that ended on a past day in range. A night under 2 hours or over 14 is taken for a slip in the entry and left out.`}
           table={
             <DataTable
-              columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Asleep' }]}
+              columns={[{ key: 'd', label: 'Night of', lead: true }, { key: 'b', label: 'In bed' }, { key: 'w', label: 'Woke' }, { key: 'l', label: 'Night sleep' }]}
               rows={nights.map((n) => ({
                 d: tip(n.key),
                 b: n.bed == null ? '—' : clockOf(n.bed),

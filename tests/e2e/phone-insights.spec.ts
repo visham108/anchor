@@ -104,3 +104,30 @@ test('on the narrowest phones no figure in Catch up or Habits runs into the next
     }
   }
 })
+
+test('sleep is named as the night it is, and a nap is said to count outside it', async ({ page }) => {
+  for (const [date, bed, wake] of [['2026-12-08', '22:00', '04:00'], ['2026-12-09', '22:00', '04:00']] as const) {
+    await page.goto(`/#/day/${date}`)
+    await unfold(page)
+    await page.getByLabel('Woke at').fill(wake)
+    await page.getByLabel('In bed at').fill(bed)
+    await page.getByLabel('Reading minutes').fill('60')
+    await page.waitForTimeout(700)
+  }
+  await page.goto('/#/')
+  await expect(page.locator('.overStats div').filter({ hasText: 'Night sleep' })).toContainText('6h 00m')
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 700 })
+    const cramped = await page.locator('.overStats > div').evaluateAll((all) => all.filter((d) => [...d.children].some((e) => {
+      const r = document.createRange(); r.selectNodeContents(e)
+      return r.getBoundingClientRect().right > d.getBoundingClientRect().right + 0.5 || e.getClientRects()[0]!.height > 34
+    })).map((d) => d.textContent))
+    expect(cramped, `at ${width}`).toEqual([])
+  }
+  await page.goto('about:blank')
+  await page.goto('/#/insights?lens=day&over=7')
+  await expect(page.getByRole('heading', { name: /^Of the 24 hours, 6h 00m of night sleep/ })).toBeVisible()
+  const open = page.locator('.tile').filter({ hasText: 'Not in any box' })
+  await expect(open).toContainText('naps included')
+  await expect(page.locator('.tile').filter({ hasText: 'From waking to bed' })).toContainText('18h 00m')
+})

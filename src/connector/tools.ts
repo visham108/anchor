@@ -119,7 +119,7 @@ export const TOOLS: Tool[] = [
         sadhana_score: { average_out_of_100: k.score.value == null ? null : round(k.score.value), before: k.score.before == null ? null : round(k.score.before) },
         japa: { days_target_met: k.japa.value, before: k.japa.before, days_in_a_row_now: k.japa.runNow },
         wake_time: { middle: k.wake.value == null ? null : clockOf(k.wake.value), before: k.wake.before == null ? null : clockOf(k.wake.before) },
-        sleep: o ? { middle_night: o.sleep == null ? null : hm(o.sleep), before: o.sleepBefore == null ? null : hm(o.sleepBefore) } : null,
+        night_sleep: o ? { middle_night: o.sleep == null ? null : hm(o.sleep), before: o.sleepBefore == null ? null : hm(o.sleepBefore) } : null,
         sadhana_per_day: { time: k.sadhana.value == null ? null : hm(k.sadhana.value), before: k.sadhana.before == null ? null : hm(k.sadhana.before) },
         time_given_per_day: o ? { time: hm(o.perDay), before: o.before == null ? null : hm(o.before) } : null,
         categories: o?.categories.map((c) => ({ category: c.name, minutes_per_day: round(c.perDay), before: c.before == null ? null : round(c.before) })) ?? [],

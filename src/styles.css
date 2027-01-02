@@ -2563,12 +2563,18 @@ fieldset.lockSet { border: 0; margin: 0; padding: 0; min-width: 0 }
 /* The narrowest phones, and any phone set to show things larger. */
 @media (max-width: 380px) {
   .gauge svg text { font-size: 14px }
+  /* Each of Home's three figures takes the width its own words need. */
+  .overStats > div { flex: 1 1 auto; padding: 0 8px }
+  .overStats > div:last-child { padding-right: 0 }
+  .overStats dd { font-size: 18px; white-space: nowrap }
   .controls .tabs button { font-size: 18px }
   /* "Missed in a row" folds, so the three times beside it have room. */
   .cuRow:not(.cuBloop) { grid-template-columns: 1.2fr 1.1fr 1fr 54px; column-gap: 8px }
 }
 @media (max-width: 350px) {
   .gauge svg text { font-size: 15.5px }
+  .overStats > div { padding: 0 6px }
+  .overStats dd { font-size: 17px }
   .cuRow .n b, .hb b { font-size: 13px; letter-spacing: -.01em }
   .controls { padding-inline: 12px 4px }
   .controls .tabs { gap: 8px }

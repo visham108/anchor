@@ -99,7 +99,8 @@ export function DayLens({ range }: { range: Range }) {
   const sLead = lead(sBoxes)
   const rLead = lead(rBoxes)
 
-  /* ── the 24 hours: asleep from bed to waking, then the two sides, then the rest awake ── */
+  /* ── the 24 hours: the night from bed to waking, then the two sides, then what no box holds.
+        Sleep by day is not recorded, so it falls in the last ── */
   const nights = past.map((r) => nightLength(r.bedBefore, r.wake)).filter((m): m is number => m != null)
   const asleep = mean(nights)
   const open = asleep == null ? null : Math.max(0, 1440 - asleep - given)
@@ -140,12 +141,12 @@ export function DayLens({ range }: { range: Range }) {
       {asleep != null && open != null && (
         <Figure
           wide
-          title={`Of the 24 hours, ${hm(asleep)} asleep, ${hm(sDay)} in sādhana, ${hm(restDay)} in the rest`}
-          note={`Asleep is the average night, bedtime to the next waking, over the ${plural(nights.length, 'night')} that hold both; Home shows the middle night, which a few short or long ones do not move. A night under 2 hours or over 14 is taken for a slip in the entry and left out. What is left is time awake that no box holds: meals, travel, rest, the unrecorded.`}
+          title={`Of the 24 hours, ${hm(asleep)} of night sleep, ${hm(sDay)} in sādhana, ${hm(restDay)} in the rest`}
+          note={`Night sleep is the average night, bedtime to the next waking, over the ${plural(nights.length, 'night')} that hold both; Home shows the middle night, which a few short or long ones do not move. A night under 2 hours or over 14 is taken for a slip in the entry and left out. Sleep by day is not recorded, so a nap falls in what no box holds, with meals, travel and the rest.`}
           table={
             <DataTable
               columns={[{ key: 'k', label: 'Part of the day', lead: true }, { key: 'v', label: 'A day' }, { key: 's', label: 'Share' }]}
-              rows={[['Asleep', asleep], [SADHANA, sDay], [THE_REST, restDay], ['Awake, in no box', open]].map(([k, v], i, all) => ({
+              rows={[['Night sleep', asleep], [SADHANA, sDay], [THE_REST, restDay], ['Not in any box, naps included', open]].map(([k, v], i, all) => ({
                 k: k as string,
                 v: hm(v as number),
                 s: `${shares(all.map((x) => x[1] as number))[i]}%`,
@@ -159,18 +160,18 @@ export function DayLens({ range }: { range: Range }) {
               format={hm}
               centre={<><b>{hm(given)}</b><span>in the boxes</span></>}
               slices={[
-                { key: 'sleep', name: 'Asleep', value: asleep, colour: 'var(--ink)' },
+                { key: 'sleep', name: 'Night sleep', value: asleep, colour: 'var(--ink)' },
                 { key: 's', name: SADHANA, value: sDay, colour: 'var(--s)' },
                 { key: 'rest', name: THE_REST, value: restDay, colour: 'var(--imm-rest)' },
-                { key: 'open', name: 'Awake, in no box', value: open, colour: 'var(--track)', hollow: true },
+                { key: 'open', name: 'Not in any box', value: open, colour: 'var(--track)', hollow: true },
               ]}
             />
             <Tiles
               items={[
-                { key: 'awake', value: hm(1440 - asleep), label: 'Awake a day' },
-                { key: 'boxed', value: pc((given / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in a box', lit: true },
-                { key: 'sad', value: pc((sDay / Math.max(1, 1440 - asleep)) * 100), label: 'Of waking hours in sādhana' },
-                { key: 'open', value: hm(open), label: 'Awake, in no box' },
+                { key: 'awake', value: hm(1440 - asleep), label: 'From waking to bed' },
+                { key: 'boxed', value: pc((given / Math.max(1, 1440 - asleep)) * 100), label: 'Of that, in a box', lit: true },
+                { key: 'sad', value: pc((sDay / Math.max(1, 1440 - asleep)) * 100), label: 'Of that, in sādhana' },
+                { key: 'open', value: hm(open), label: 'Not in any box', note: 'naps included' },
               ]}
             />
           </div>

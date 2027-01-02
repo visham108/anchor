@@ -645,7 +645,7 @@ function DayOverview({ o, n, stretch }: { o: Overview; n: number; stretch: strin
               <dd>{o.metShare == null ? '—' : `${Math.round(o.metShare)}%`}</dd>
             </div>
             <div>
-              <dt>Sleep</dt>
+              <dt>Night sleep</dt>
               <dd>{o.sleep == null ? '—' : hm(o.sleep)}</dd>
             </div>
           </dl>
